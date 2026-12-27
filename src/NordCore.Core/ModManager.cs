@@ -14,14 +14,16 @@ public sealed class ModManager
     private readonly ProfileStore _profiles;
     private readonly ModLibrary _library;
     private readonly ModDeployer _deployer;
+    private readonly AnimationBuilder? _animations;
 
     private sealed record Item(string Id, bool Enabled);
 
     // Plugins: die zuletzt eingetragenen. Nur sie darf NordCore wieder aus Plugins.txt entfernen.
     private sealed record ModList(List<Item> Mods, List<string> Plugins);
 
-    public ModManager(ProfileStore profiles, ModLibrary library, ModDeployer deployer, Version? gameVersion = null)
+    public ModManager(ProfileStore profiles, ModLibrary library, ModDeployer deployer, Version? gameVersion = null, AnimationBuilder? animations = null)
     {
+        _animations = animations;
         GameVersion = gameVersion;
         _profiles = profiles;
         _library = library;
@@ -36,8 +38,22 @@ public sealed class ModManager
             profiles,
             new ModLibrary(Path.Combine(root, "mods")),
             new ModDeployer(game.Folder, Path.Combine(root, "deployed", key + ".json"), Path.Combine(root, "replaced")),
-            game.Version);
+            game.Version,
+            new AnimationBuilder(Path.Combine(root, "generated", key), new PandoraTool(Path.Combine(root, "tools", "pandora"))));
     }
+
+    /// <summary>Das Werkzeug für Animationen, falls es noch fehlt und eine aktive Mod es braucht.</summary>
+    public IAnimationTool? MissingAnimationTool => NeedsAnimations && _animations is { Tool.IsInstalled: false } builder ? builder.Tool : null;
+
+    /// <summary>Vor dem nächsten Start müssen Animationen neu eingebaut werden.</summary>
+    public bool AnimationsOutdated =>
+        NeedsAnimations && _animations is { } builder && builder.Find(_profiles.Active.Id, FilesOf(Mods)) is null;
+
+    /// <summary>Animationen, die Pandora nicht einbauen konnte.</summary>
+    public IReadOnlyList<string> FailedAnimations =>
+        NeedsAnimations && _animations is { } builder ? builder.MissingIn(_profiles.Active.Id, FilesOf(Mods)) : [];
+
+    private bool NeedsAnimations => Mods.Any(entry => entry.Enabled && entry.Mod.HasAnimations);
 
     public Version? GameVersion { get; }
 
@@ -58,10 +74,18 @@ public sealed class ModManager
     }
 
     /// <summary>Entpackt eine Mod mit Auswahl-Installer. Danach folgen OpenInstaller und Import.</summary>
-    public UnpackedMod Unpack(ModArchive archive, IProgress<double>? progress = null, CancellationToken cancel = default) =>
-        _library.Unpack(archive, progress, cancel);
+    /// <param name="replaced">Die Mod, die neu installiert wird.</param>
+    public UnpackedMod Unpack(
+        ModArchive archive, IProgress<double>? progress = null, CancellationToken cancel = default, Mod? replaced = null) =>
+        _library.Unpack(archive, progress, cancel, replaced);
 
-    public FomodInstaller OpenInstaller(UnpackedMod unpacked) => FomodInstaller.Load(unpacked.Folder, StateOf, GameVersion);
+    /// <summary>Bei einer Neuinstallation ist die bisherige Auswahl vorgegeben.</summary>
+    public FomodInstaller OpenInstaller(UnpackedMod unpacked, Mod? replaced = null)
+    {
+        var installer = FomodInstaller.Load(unpacked.Folder, file => StateOf(file, replaced?.Id), GameVersion);
+        installer.Preselect(replaced?.Choices ?? []);
+        return installer;
+    }
 
     public Mod Import(UnpackedMod unpacked, ModAnalysis resolved)
     {
@@ -69,14 +93,56 @@ public sealed class ModManager
         return Register(_library.Import(unpacked, resolved), entries);
     }
 
-    private FomodFileState StateOf(string file)
+    /// <summary>
+    /// Ersetzt eine Mod durch eine frisch entpackte. Platz und Schalter bleiben in allen Profilen erhalten.
+    /// Schlägt etwas fehl, gilt wieder der bisherige Stand.
+    /// </summary>
+    public Mod Reinstall(Mod mod, ModArchive archive, ModAnalysis analysis, IProgress<double>? progress = null, CancellationToken cancel = default) =>
+        Reinstall(mod, analysis, apply => _library.Import(archive, analysis, progress, cancel, mod, apply));
+
+    public Mod Reinstall(Mod mod, UnpackedMod unpacked, ModAnalysis resolved) =>
+        Reinstall(mod, resolved, apply => _library.Import(unpacked, resolved, mod, apply));
+
+    private Mod Reinstall(Mod mod, ModAnalysis analysis, Func<Action, Mod> replace)
+    {
+        if (mod.IsSkse != Skse.IsSkse(analysis.Files.Select(file => file.Target)))
+        {
+            throw new InvalidDataException($"Dieses Archiv gehört nicht zu „{mod.Name}“.");
+        }
+
+        var before = Problems(Mods).ToList();
+        var applied = false;
+        try
+        {
+            var result = replace(() =>
+            {
+                if (Problems(Mods).Except(before).FirstOrDefault() is { } problem)
+                {
+                    throw new InvalidDataException(problem);
+                }
+
+                applied = true;
+                Deploy(Mods);
+            });
+            Log.Write($"Mod neu installiert: {result.Name} ({result.Files.Count} Dateien)");
+            return result;
+        }
+        catch when (applied)
+        {
+            Log.Write("Neuinstallation fehlgeschlagen, bisheriger Stand wird wiederhergestellt.");
+            Deploy(Mods);
+            throw;
+        }
+    }
+
+    private FomodFileState StateOf(string file, string? ignored)
     {
         if (file.StartsWith("data/", StringComparison.OrdinalIgnoreCase))
         {
             file = file["data/".Length..];
         }
 
-        bool Contains(Mod mod) => mod.Files.Contains(file, StringComparer.OrdinalIgnoreCase);
+        bool Contains(Mod mod) => mod.Id != ignored && mod.Files.Contains(file, StringComparer.OrdinalIgnoreCase);
         return Mods.Any(entry => entry.Enabled && Contains(entry.Mod)) || _deployer.HasForeign(file) ? FomodFileState.Active
             : _library.Mods.Any(Contains) ? FomodFileState.Inactive
             : FomodFileState.Missing;
@@ -142,12 +208,18 @@ public sealed class ModManager
 
     /// <summary>Stellt den Spielordner auf das aktive Profil ein, etwa nach einem Profilwechsel oder vor dem Start.</summary>
     /// <exception cref="InvalidDataException">Eine Mod passt nicht, die Meldung nennt den Grund.</exception>
-    public void Sync()
+    /// <param name="buildAnimations">Baut vorher die Animationen neu, falls sie sich geändert haben. Das dauert einige Sekunden.</param>
+    public void Sync(bool buildAnimations = false)
     {
         var entries = Mods;
         if (Problems(entries).FirstOrDefault() is { } problem)
         {
             throw new InvalidDataException(problem);
+        }
+
+        if (buildAnimations && AnimationsOutdated)
+        {
+            _animations!.Build(_profiles.Active.Id, FilesOf(entries));
         }
 
         Deploy(entries);
@@ -179,25 +251,41 @@ public sealed class ModManager
     private void Deploy(IReadOnlyList<ModEntry> entries)
     {
         var active = entries.Where(entry => entry.Enabled).Select(entry => entry.Mod).ToList();
-        var files = new Dictionary<string, DeployFile>(StringComparer.OrdinalIgnoreCase);
-        foreach (var mod in active)
+        var files = FilesOf(entries).ToDictionary(file => file.Target, StringComparer.OrdinalIgnoreCase);
+        if (NeedsAnimations && _animations?.Find(_profiles.Active.Id, files.Values) is { } generated)
         {
-            foreach (var file in mod.Files)
+            // Erzeugte Verhaltensdateien enthalten die aller Mods und gelten deshalb immer.
+            foreach (var file in generated)
             {
-                files[file] = new DeployFile(file, mod.Id, _library.FileOf(mod, file));
+                files[file.Target] = file;
             }
         }
 
         _deployer.Sync(files.Values);
 
         // Bei gleichnamigen Plugins gilt das der letzten Mod, denn nur dieses liegt im Spielordner.
-        var plugins = active.SelectMany(mod => mod.Plugins.Where(plugin => files[plugin.Name].ModId == mod.Id));
+        var plugins = active.SelectMany(mod => mod.Plugins.Where(plugin => files[plugin.Name].ModId == mod.DeployId));
         var sorted = PluginList.Sort(plugins);
         var list = Read(_profiles.Active);
         // Erst die Vereinigung merken: Bricht das Schreiben ab, bleibt bekannt, welche Zeilen von NordCore sind.
         Write(list with { Plugins = list.Plugins.Union(sorted, StringComparer.OrdinalIgnoreCase).ToList() });
         PluginList.Update(_profiles.PluginsFile, list.Plugins, sorted);
         Write(list with { Plugins = sorted });
+    }
+
+    // Je Datei nur die der weiter unten stehenden Mod, geordnet nach der Reihenfolge der Mods.
+    private List<DeployFile> FilesOf(IEnumerable<ModEntry> entries)
+    {
+        var files = new Dictionary<string, (int Place, DeployFile File)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (place, mod) in entries.Where(entry => entry.Enabled).Select(entry => entry.Mod).Index())
+        {
+            foreach (var file in mod.Files)
+            {
+                files[file] = (place, new DeployFile(file, mod.DeployId, _library.FileOf(mod, file)));
+            }
+        }
+
+        return files.Values.OrderBy(item => item.Place).Select(item => item.File).ToList();
     }
 
     private bool IsFittingSkse(Mod mod) => mod.IsSkse && Skse.Fits(mod.Files, GameVersion);

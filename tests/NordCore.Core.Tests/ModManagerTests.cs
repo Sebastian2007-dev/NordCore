@@ -287,4 +287,79 @@ public sealed class ModManagerTests : IDisposable
         Assert.Equal(before, File.GetLastWriteTimeUtc(_plugins));
         Assert.False(File.Exists(StateFile));
     }
+
+    private Mod Reinstall(ModManager manager, Mod mod, string name, params (string Path, byte[] Content)[] files)
+    {
+        using var archive = ModArchive.Open(Zip(_temp, name + ".zip", files));
+        return manager.Reinstall(mod, archive, ModAnalysis.Of(archive));
+    }
+
+    [Fact]
+    public void Neu_installieren_behaelt_Platz_und_Schalter()
+    {
+        var manager = Open();
+        var a = Import(manager, "A", ("textures/a.dds", Text("alt")), ("textures/weg.dds", Text("weg")));
+        var b = Import(manager, "B", ("textures/b.dds", Text("b")));
+        manager.SetEnabled(a, true);
+        manager.SetEnabled(b, true);
+
+        var next = Reinstall(manager, a, "A2", ("textures/a.dds", Text("neu")), ("A.esp", Plugin(false, "Skyrim.esm")));
+        Assert.Equal([(a.Id, true), (b.Id, true)], manager.Mods.Select(entry => (entry.Mod.Id, entry.Enabled)));
+        Assert.Equal("neu", Data("textures/a.dds"));
+        Assert.False(File.Exists(Path.Combine(_data, "textures", "weg.dds")));
+        Assert.Contains("*A.esp", File.ReadAllText(_plugins));
+        Assert.Equal("A2.zip", next.ArchiveName);
+
+        // Auch nach dem Neuladen und mit demselben Archiv noch einmal.
+        manager = Open();
+        using (var archive = ModArchive.Open(Path.Combine(_temp, "A2.zip")))
+        {
+            Assert.Equal(2, manager.Reinstall(manager.Mods[0].Mod, archive, ModAnalysis.Of(archive)).Revision);
+        }
+
+        manager.SetEnabled(manager.Mods[0].Mod, false);
+        manager.SetEnabled(manager.Mods[1].Mod, false);
+        Assert.Equal(_vanilla, DataContent());
+        Assert.Equal(2, Directory.GetDirectories(Path.Combine(_temp, "mods")).Length);
+    }
+
+    [Fact]
+    public void Neu_installieren_repariert_beschaedigte_Ablage()
+    {
+        var manager = Open();
+        var mod = Import(manager, "A", ("textures/a.dds", Text("gut")));
+        File.Delete(Path.Combine(_temp, "mods", mod.Id, "files", "textures", "a.dds"));
+        using var archive = ModArchive.Open(Path.Combine(_temp, "A.zip"));
+        manager.SetEnabled(manager.Reinstall(mod, archive, ModAnalysis.Of(archive)), true);
+        Assert.Equal("gut", Data("textures/a.dds"));
+    }
+
+    [Fact]
+    public void Gescheiterte_Neuinstallation_laesst_die_alte_Mod_bestehen()
+    {
+        File.WriteAllText(Path.Combine(_data, "Fremd.ini"), "fremd");
+        var manager = Open();
+        var mod = Import(manager, "A", ("textures/a.dds", Text("alt")));
+        manager.SetEnabled(mod, true);
+
+        Assert.Throws<InvalidDataException>(() => Reinstall(manager, mod, "Master", ("A.esp", Plugin(false, "Fehlt.esm"))));
+        Assert.Throws<InvalidDataException>(() => Reinstall(manager, mod, "Fremd", ("Fremd.ini", Text("mod")), ("textures/a.dds", Text("neu"))));
+        Assert.Throws<InvalidDataException>(() => Reinstall(manager, mod, "Skse", ("x/skse64_loader.exe", Text("x"))));
+
+        Assert.Equal(mod, manager.Mods.Single().Mod);
+        Assert.Equal("alt", Data("textures/a.dds"));
+        Assert.Equal("fremd", Data("Fremd.ini"));
+        Assert.True(Open().Mods.Single().Enabled);
+        Assert.Single(Directory.GetDirectories(Path.Combine(_temp, "mods")));
+    }
+
+    [Fact]
+    public void Unterbrochenes_Ersetzen_stellt_die_alte_Mod_wieder_her()
+    {
+        var mod = Import(Open(), "A", ("textures/a.dds", Text("a")));
+        var folder = Path.Combine(_temp, "mods", mod.Id);
+        Directory.Move(folder, Path.Combine(_temp, "mods", ".old-" + mod.Id));
+        Assert.Equal(mod.Id, Open().Mods.Single().Mod.Id);
+        Assert.True(Directory.Exists(folder));
+    }
 }

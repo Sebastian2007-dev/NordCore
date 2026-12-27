@@ -12,17 +12,26 @@ public partial class ImportDialog : Window
 
     private readonly ModManager _manager;
     private readonly string _file;
+    private readonly Mod? _replaced;
     private readonly CancellationTokenSource _cancel = new();
     private ModArchive? _archive;
     private ModAnalysis? _analysis;
     private UnpackedMod? _unpacked;
     private bool _busy;
 
-    public ImportDialog(ModManager manager, string file)
+    /// <param name="replaced">Diese Mod wird neu installiert, statt eine weitere anzulegen.</param>
+    public ImportDialog(ModManager manager, string file, Mod? replaced = null)
     {
         InitializeComponent();
         _manager = manager;
         _file = file;
+        _replaced = replaced;
+        if (replaced is not null)
+        {
+            Title = "Mod neu installieren";
+            ImportButton.Content = "Neu installieren";
+        }
+
         NameText.Text = Path.GetFileName(file);
         ShowText("Archiv wird gelesen …", "", "");
         ShowButtons(false);
@@ -33,6 +42,9 @@ public partial class ImportDialog : Window
     public Mod? Imported { get; private set; }
 
     public bool EnableAfterImport { get; private set; }
+
+    /// <summary>Statt dieses Archivs soll ein anderes die Mod ersetzen, etwa eine neue Version.</summary>
+    public bool WantsOtherArchive { get; private set; }
 
     private Task Analyze() => Run(async () =>
     {
@@ -55,6 +67,9 @@ public partial class ImportDialog : Window
     private void ShowAnalysis(ModAnalysis analysis)
     {
         NameText.Text = analysis.Name;
+        ReplacedText.Visibility = _replaced is null ? Visibility.Collapsed : Visibility.Visible;
+        ReplacedText.Text = _replaced is null ? "" : $"Ersetzt „{_replaced.Name}“{(_replaced.Version is null ? "" : $" {_replaced.Version}")}. "
+            + "Der Platz in der Liste bleibt erhalten, und die Mod ist weiter in denselben Profilen aktiv.";
         SourceText.Text = (analysis.Version is null ? "Version unbekannt" : $"Version {analysis.Version}")
             + (analysis.Author is null ? "" : $"  ·  von {analysis.Author}");
         if (analysis.Problem is { } problem)
@@ -83,11 +98,35 @@ public partial class ImportDialog : Window
             $"{analysis.Files.Count} {(analysis.Files.Count == 1 ? "Datei" : "Dateien")}, {(size < 0.1 ? "unter 0,1" : size.ToString("0.#"))} MB"
                 + (plugins.Count == 0 ? "" : $"\nPlugins: {string.Join(", ", plugins)}")
                 + (folders.Count == 0 ? "" : $"\nOrdner: {string.Join(", ", folders)}"),
-            string.Join("\n", analysis.NeedsSkse ? analysis.Hints.Append("Diese Mod braucht SKSE. Du kannst es im Fenster „Mods“ einrichten.") : analysis.Hints),
+            string.Join("\n", HintsOf(analysis)),
             analysis.Skipped.Count == 0 ? "" : $"Wird nicht übernommen ({analysis.Skipped.Count}):\n"
                 + string.Join("\n", analysis.Skipped.Take(ShownFiles))
                 + (analysis.Skipped.Count > ShownFiles ? "\n…" : ""));
         ShowButtons(true);
+    }
+
+    private static IEnumerable<string> HintsOf(ModAnalysis analysis)
+    {
+        foreach (var hint in analysis.Hints)
+        {
+            yield return hint;
+        }
+
+        if (analysis.NeedsSkse)
+        {
+            yield return "Diese Mod braucht SKSE. Du kannst es im Fenster „Mods“ einrichten.";
+        }
+
+        if (analysis.HasAnimations)
+        {
+            yield return "Diese Mod bringt eigene Animationen mit. NordCore baut sie vor dem Start mit Pandora ein.";
+        }
+    }
+
+    private void Other_Click(object sender, RoutedEventArgs e)
+    {
+        WantsOtherArchive = true;
+        Close();
     }
 
     private void Enable_Click(object sender, RoutedEventArgs e) => StartImport(true);
@@ -97,13 +136,16 @@ public partial class ImportDialog : Window
     private async void StartImport(bool enable)
     {
         ShowButtons(false);
+        OtherButton.Visibility = Visibility.Collapsed;
         Progress.Visibility = Visibility.Visible;
         var progress = new Progress<double>(value => Progress.Value = value);
         await Run(async () =>
         {
             Imported = _analysis!.HasInstaller
                 ? await ImportWithChoices(progress)
-                : await Task.Run(() => _manager.Import(_archive!, _analysis, progress, _cancel.Token));
+                : await Task.Run(() => _replaced is null
+                    ? _manager.Import(_archive!, _analysis, progress, _cancel.Token)
+                    : _manager.Reinstall(_replaced, _archive!, _analysis, progress, _cancel.Token));
             EnableAfterImport = enable;
         });
         if (Imported is not null)
@@ -116,8 +158,8 @@ public partial class ImportDialog : Window
     private async Task<Mod?> ImportWithChoices(IProgress<double> progress)
     {
         var archive = _archive!;
-        _unpacked ??= await Task.Run(() => _manager.Unpack(archive, progress, _cancel.Token));
-        var installer = await Task.Run(() => _manager.OpenInstaller(_unpacked));
+        _unpacked ??= await Task.Run(() => _manager.Unpack(archive, progress, _cancel.Token, _replaced));
+        var installer = await Task.Run(() => _manager.OpenInstaller(_unpacked, _replaced));
         var resolved = _analysis!;
         if (installer.VisibleSteps.Count == 0)
         {
@@ -136,7 +178,9 @@ public partial class ImportDialog : Window
         }
 
         Progress.IsIndeterminate = true;
-        return await Task.Run(() => _manager.Import(_unpacked, resolved));
+        return await Task.Run(() => _replaced is null
+            ? _manager.Import(_unpacked, resolved)
+            : _manager.Reinstall(_replaced, _unpacked, resolved));
     }
 
     private async Task Run(Func<Task> action)
@@ -158,6 +202,7 @@ public partial class ImportDialog : Window
         finally
         {
             _busy = false;
+            OtherButton.Visibility = _replaced is null ? Visibility.Collapsed : Visibility.Visible;
             // Ohne Knopf zum Importieren gibt es nichts mehr abzubrechen.
             CancelButton.Content = ImportButton.Visibility == Visibility.Visible ? "Abbrechen" : "Schließen";
             Progress.IsIndeterminate = false;
@@ -182,7 +227,8 @@ public partial class ImportDialog : Window
 
     private void ShowButtons(bool ready)
     {
-        EnableButton.Visibility = ImportButton.Visibility = ready ? Visibility.Visible : Visibility.Collapsed;
+        ImportButton.Visibility = ready ? Visibility.Visible : Visibility.Collapsed;
+        EnableButton.Visibility = ready && _replaced is null ? Visibility.Visible : Visibility.Collapsed;
     }
 
     // Während der Arbeit erst abbrechen und aufräumen lassen, danach schließt sich das Fenster selbst.

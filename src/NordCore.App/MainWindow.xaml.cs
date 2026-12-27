@@ -95,7 +95,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (!await SyncMods("Skyrim wurde nicht gestartet"))
+        if (!await SyncMods("Skyrim wurde nicht gestartet", starting: true))
         {
             return;
         }
@@ -131,7 +131,7 @@ public partial class MainWindow : Window
     }
 
     // Bringt den Spielordner auf den Stand des aktiven Profils. Ohne Profil gibt es auch keine Mods.
-    private async Task<bool> SyncMods(string failure)
+    private async Task<bool> SyncMods(string failure, bool starting = false)
     {
         _useSkse = false;
         if (_game is not { } game || _profiles is not { } profiles)
@@ -142,10 +142,22 @@ public partial class MainWindow : Window
         IsEnabled = false;
         try
         {
+            var manager = await Task.Run(() => ModManager.Open(game, profiles));
+            if (starting && manager.MissingAnimationTool is PandoraTool tool
+                && new PandoraDialog(tool) { Owner = this }.ShowDialog() != true)
+            {
+                MessageText.Text = $"{failure}: Eine aktive Mod braucht Pandora für ihre Animationen.";
+                return false;
+            }
+
+            if (starting && await Task.Run(() => manager.AnimationsOutdated))
+            {
+                MessageText.Text = "Animationen werden eingebaut …";
+            }
+
             _useSkse = await Task.Run(() =>
             {
-                var manager = ModManager.Open(game, profiles);
-                manager.Sync();
+                manager.Sync(buildAnimations: starting);
                 return manager.ActiveSkse is not null;
             });
             return true;

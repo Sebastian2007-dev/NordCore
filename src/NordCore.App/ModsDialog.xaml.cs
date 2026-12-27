@@ -10,6 +10,8 @@ namespace NordCore.App;
 
 public partial class ModsDialog : Window
 {
+    private const string ArchiveFilter = "Mod-Archive (*.zip;*.7z;*.rar)|*.zip;*.7z;*.rar";
+
     private readonly ModManager _manager;
     private IReadOnlyList<ModEntry> _entries = [];
     private bool _busy;
@@ -49,6 +51,7 @@ public partial class ModsDialog : Window
         }
 
         SkseButton.Visibility = _manager.ActiveSkse is null ? Visibility.Visible : Visibility.Collapsed;
+        PandoraButton.Visibility = _manager.MissingAnimationTool is null ? Visibility.Collapsed : Visibility.Visible;
         EmptyText.Visibility = _entries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         DetailPanel.Visibility = _entries.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         ModList.SelectedIndex = Math.Max(_entries.ToList().FindIndex(entry => entry.Mod.Id == selectedId), _entries.Count == 0 ? -1 : 0);
@@ -72,15 +75,45 @@ public partial class ModsDialog : Window
         }.Where(text => text is not null));
         EnabledSwitch.IsChecked = enabled;
         EnabledSwitch.Content = enabled ? "Ein" : "Aus";
-        SetText(HintText, mod.IsSkse ? [] : mod.NeedsSkse && _manager.ActiveSkse is null
-            ? mod.Hints.Append("Diese Mod braucht SKSE, das in diesem Profil noch nicht aktiv ist.")
-            : mod.Hints);
+        SetText(HintText, mod.IsSkse ? [] : HintsOf(mod, enabled));
         SetText(ChoiceText, mod.Choices is { Count: > 0 } choices ? choices.Prepend("Deine Auswahl:") : []);
         SetText(ConflictText, _manager.ConflictsOf(mod).Select(conflict => conflict.Wins
             ? $"Ersetzt {FileCount(conflict.Files)} von „{conflict.Other.Name}“."
             : $"„{conflict.Other.Name}“ ersetzt {FileCount(conflict.Files)} dieser Mod."));
         UpButton.IsEnabled = ModList.SelectedIndex > 0;
         DownButton.IsEnabled = ModList.SelectedIndex < _entries.Count - 1;
+    }
+
+    private IEnumerable<string> HintsOf(Mod mod, bool enabled)
+    {
+        foreach (var hint in mod.Hints)
+        {
+            yield return hint;
+        }
+
+        if (mod.NeedsSkse && _manager.ActiveSkse is null)
+        {
+            yield return "Diese Mod braucht SKSE, das in diesem Profil noch nicht aktiv ist.";
+        }
+
+        if (!enabled || !mod.HasAnimations)
+        {
+            yield break;
+        }
+
+        if (_manager.MissingAnimationTool is not null)
+        {
+            yield return "Diese Mod bringt eigene Animationen mit. Dafür braucht NordCore Pandora.";
+        }
+        else if (_manager.AnimationsOutdated)
+        {
+            yield return "Die Animationen baut NordCore beim nächsten Start ein.";
+        }
+        else if (_manager.FailedAnimations.Where(name => mod.Files.Any(file => file.Contains($"/{name}/", StringComparison.OrdinalIgnoreCase))).ToList()
+            is { Count: > 0 } failed)
+        {
+            yield return $"Diese Animationen ließen sich nicht einbauen: {string.Join(", ", failed)}";
+        }
     }
 
     private static string FileCount(int count) => count == 1 ? "1 Datei" : $"{count} Dateien";
@@ -96,7 +129,7 @@ public partial class ModsDialog : Window
         var dialog = new OpenFileDialog
         {
             Title = "Mod-Archiv auswählen",
-            Filter = "Mod-Archive (*.zip;*.7z;*.rar)|*.zip;*.7z;*.rar",
+            Filter = ArchiveFilter,
             Multiselect = true,
         };
         if (dialog.ShowDialog(this) == true)
@@ -118,6 +151,43 @@ public partial class ModsDialog : Window
         {
             Import([dialog.Archive!]);
         }
+    }
+
+    private void Pandora_Click(object sender, RoutedEventArgs e)
+    {
+        if (_manager.MissingAnimationTool is PandoraTool tool)
+        {
+            new PandoraDialog(tool) { Owner = this }.ShowDialog();
+            Try(() => ShowMods(Selected.Mod.Id));
+        }
+    }
+
+    private void Reinstall_Click(object sender, RoutedEventArgs e)
+    {
+        var mod = Selected.Mod;
+        ErrorText.Text = "";
+        if (GameLauncher.IsGameRunning())
+        {
+            ErrorText.Text = "Skyrim läuft gerade. Beende das Spiel, bevor du Mods änderst.";
+            return;
+        }
+
+        var archive = new[] { mod.ArchivePath, Path.Combine(Skse.DownloadFolder, mod.ArchiveName) }.FirstOrDefault(File.Exists)
+            ?? ChooseArchive($"Archiv von „{mod.Name}“ auswählen");
+        while (archive is not null)
+        {
+            var dialog = new ImportDialog(_manager, archive, mod) { Owner = this };
+            dialog.ShowDialog();
+            archive = dialog.WantsOtherArchive ? ChooseArchive($"Archiv für „{mod.Name}“ auswählen") : null;
+        }
+
+        Try(() => ShowMods(mod.Id));
+    }
+
+    private string? ChooseArchive(string title)
+    {
+        var dialog = new OpenFileDialog { Title = title, Filter = ArchiveFilter };
+        return dialog.ShowDialog(this) == true ? dialog.FileName : null;
     }
 
     private void Window_DragOver(object sender, DragEventArgs e)

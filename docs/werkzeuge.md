@@ -49,6 +49,8 @@ Skyrim kennt nur Animationen, die in seinen Verhaltensdateien (`.hkx`) stehen. D
 
 **Empfehlung: Pandora.** Es ist in C# geschrieben, lässt sich vollständig per Befehl steuern und steht mit Prüfsumme direkt auf GitHub. Importiert jemand FNIS oder Nemesis, soll NordCore das Werkzeug erkennen und erklären, dass Pandora die Aufgabe übernimmt. Es darf immer nur ein solches Werkzeug aktiv sein.
 
+**Eingebunden und geprüft (2026-12-27):** Pandora 5.0.0-beta baut Pamas Möbel in etwa 6 Sekunden ein, ohne sichtbares Fenster und ohne Ton. Es ist ein Fensterprogramm ohne eigenen stillen Modus, deshalb startet NordCore es auf einem unsichtbaren Windows-Desktop. Es endet auch nach einem Fehlschlag normal; ob es geklappt hat, zeigt nur `Engine.log`. In `%LOCALAPPDATA%` legt es selbst zwei kleine Einstellungsordner an.
+
 Zu beachten: `--auto_run` verwendet die Mod-Auswahl des letzten erfolgreichen Laufs aus `Pandora_Engine/ActiveMods.json`. NordCore muss diese Auswahl vor dem Start selbst festlegen, sonst fehlen neue Mods oder der erste Lauf bleibt leer. Den Spielordner gibt NordCore mit `--tesv` an, weil Pandora sonst laut Anleitung FNIS-Mods übersehen kann.
 
 Beispiel: *Pamas Deadly Furniture* enthält eine FNIS-Liste und braucht deshalb diesen Schritt.
@@ -100,11 +102,11 @@ Regeln dafür:
 
 ## Noch zu klären
 
-- **Praxistest:** Laufen BodySlide und Pandora wirklich ohne sichtbares Fenster, und finden sie Mods außerhalb des Spielordners?
-- **Pandoras Auswahl:** Aufbau von `ActiveMods.json` prüfen und testen, ob NordCore sie zuverlässig vorgeben kann.
+- **Praxistest:** Läuft BodySlide wirklich ohne sichtbares Fenster, und findet es Mods außerhalb des Spielordners?
+- **Pandora mit Nemesis-Mods:** Die Auswahl über `ActiveMods.json` ist eingebaut, aber noch nicht mit einer echten Nemesis-Mod geprüft.
 - **Pandora und FNIS:** Wie vollständig ist die Unterstützung bei Möbel- und Kreaturen-Animationen?
 - **Archive:** Windows' eigenes `tar` meldete bei FNIS und Nemesis unlesbare Dateinamen. NordCore braucht eine Bibliothek, die 7z und RAR mit Sonderzeichen sicher liest.
-- **GPL:** Welche Pflichten entstehen, wenn NordCore BodySlide oder Pandora mitliefert, statt sie nur zu starten?
+- **GPL:** Welche Pflichten entstehen, wenn NordCore BodySlide mitliefert, statt es nur zu starten? (Pandora lädt der Nutzer direkt von GitHub.)
 - **Nexus:** Genaue Bedingungen für die Anmeldung einer eigenen Anwendung. Bisher liegen dazu nur Quellen aus zweiter Hand vor.
 
 ## Quellen

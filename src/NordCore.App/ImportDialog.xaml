@@ -7,6 +7,7 @@
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,22,0,0">
             <Button x:Name="EnableButton" Content="Importieren und aktivieren" Margin="0,0,26,0" Click="Enable_Click" />
             <Button x:Name="ImportButton" Content="Nur importieren" Margin="0,0,26,0" Click="Import_Click" />
+            <Button x:Name="OtherButton" Content="Anderes Archiv" Margin="0,0,26,0" Visibility="Collapsed" Click="Other_Click" />
             <Button x:Name="CancelButton" Content="Abbrechen" IsCancel="True" />
         </StackPanel>
         <ProgressBar x:Name="Progress" DockPanel.Dock="Bottom" Maximum="1" Margin="0,18,0,0" />
@@ -14,6 +15,7 @@
             <StackPanel>
                 <TextBlock x:Name="NameText" FontSize="27" TextWrapping="Wrap" TextAlignment="Center" />
                 <TextBlock x:Name="SourceText" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,0" />
+                <TextBlock x:Name="ReplacedText" Visibility="Collapsed" Foreground="{StaticResource IceBrush}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,8,0,0" />
                 <TextBlock x:Name="ContentText" TextWrapping="Wrap" TextAlignment="Center" Margin="0,16,0,0" />
                 <TextBlock x:Name="HintText" Foreground="{StaticResource WarningBrush}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,14,0,0" />
                 <TextBlock x:Name="SkippedText" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,14,0,0" />

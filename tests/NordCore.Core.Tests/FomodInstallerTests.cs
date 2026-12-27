@@ -170,4 +170,23 @@ public sealed class FomodInstallerTests : IDisposable
         Assert.Throws<InvalidDataException>(() => Load("<offen>"));
         Assert.Throws<InvalidDataException>(() => Load("""<moduleDependencies><fileDependency file="Fehlt.esm" state="Active"/></moduleDependencies>"""));
     }
+
+    [Fact]
+    public void Fruehere_Auswahl_ist_vorgegeben()
+    {
+        var config = Steps(Step("S", Group("SelectAny",
+            Option("A, B", "Optional", Files("x")), Option("A", "Recommended"), Option("C"), Option("D", "Recommended"))));
+        Put("x/textures/a.dds");
+        var installer = Load(config);
+        installer.Preselect(["Andere: C", "G: A, B, C"]);
+        installer.Enter(installer.VisibleSteps[0]);
+        Assert.Equal(["A, B", "C"], installer.VisibleSteps[0].Groups[0].Options.Where(installer.IsSelected).Select(option => option.Name));
+        Assert.Equal(["G: A, B, C"], installer.Resolve(Basis).Choices);
+
+        // Passt die alte Auswahl nicht mehr, gelten die Empfehlungen.
+        installer = Load(config);
+        installer.Preselect(["G: C, Gibt es nicht mehr"]);
+        installer.Enter(installer.VisibleSteps[0]);
+        Assert.Equal(["A", "D"], installer.VisibleSteps[0].Groups[0].Options.Where(installer.IsSelected).Select(option => option.Name));
+    }
 }

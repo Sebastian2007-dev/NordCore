@@ -50,7 +50,7 @@ Rückfragen laufen über `ConfirmDialog` statt `MessageBox`, weil diese einen Wi
 - **Reihenfolge:** Bei gleichen Dateien gewinnt die weiter unten stehende Mod. Fehlende Master-Plugins verhindern das Aktivieren.
 - **Abgleich:** nach jeder Änderung, nach einem Profilwechsel und vor jedem Start. Schlägt er fehl, startet Skyrim nicht.
 - **Nicht geraten wird:** Version (nur aus `info.xml` oder dem Nexus-Dateinamen) und die Wahl zwischen mehreren Varianten.
-- **Noch abgelehnt**, mit Erklärung: FNIS, Nemesis, Pandora, BodySlide, ENB.
+- **Abgelehnt**, mit Erklärung: FNIS, Nemesis und Pandora (Pandora richtet NordCore selbst ein), noch auch BodySlide und ENB.
 
 ## 2026-12-27: ENB nur über die offizielle Seite
 
@@ -87,3 +87,15 @@ Der Schalter auf der Startseite schaltet nur Skyrim stumm, über dieselbe Window
 ## Offen
 
 Die offenen Fragen stehen im [Entwicklungsplan](../NordCore_Entwicklungsplan.md), Abschnitt 9.
+
+## 2026-12-27: Pandora baut Animationen vor dem Start ein
+
+- **Download statt Mitliefern:** Nach Zustimmung lädt NordCore genau eine geprüfte Ausgabe (5.0.0-beta) von GitHub und vergleicht die SHA-256-Summe. Eine neue Ausgabe kommt erst nach eigenem Test. Gewählt ist die kleine Fassung, sie braucht die .NET-Laufzeit, die NordCore ebenfalls benötigt. Wird NordCore einmal eigenständig ausgeliefert, muss das geprüft werden.
+- **Unsichtbar:** Pandora läuft auf einem eigenen Windows-Desktop und endet spätestens mit NordCore.
+- **Nie im Spielordner:** Es sieht nur einen nachgebauten Ordner mit den Animationsdateien der aktiven Mods. Das Ergebnis liegt je Profil unter `%LOCALAPPDATA%\NordCore\generated` und wird wie eine Mod eingesetzt, mit Vorrang vor allen anderen.
+- **Zeitpunkt:** beim Klick auf Spielen und nur, wenn sich Animationen geändert haben. So bleibt das Umschalten von Mods schnell.
+- **Fehler:** Ohne Pandora oder nach einem Fehlschlag startet Skyrim nicht. Einzelne ausgelassene Animationen nennt das Fenster „Mods“.
+
+## 2026-12-27: Mods neu installieren
+
+NordCore merkt sich den Ort des Archivs, sucht es sonst im Download-Ordner und fragt erst dann danach. Die Mod behält Platz und Schalter in allen Profilen. Bei Auswahl-Installern sind die früheren Antworten vorgegeben. Über „Anderes Archiv“ lässt sich so auch eine neue Version einspielen. Die alte Fassung wird erst gelöscht, wenn die neue eingesetzt ist.

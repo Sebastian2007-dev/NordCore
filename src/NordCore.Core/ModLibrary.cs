@@ -4,11 +4,22 @@ using System.Text.RegularExpressions;
 
 namespace NordCore.Core;
 
-/// <summary>Eine importierte Mod. Files sind Pfade unter Skyrims Data-Ordner.</summary>
+/// <summary>
+/// Eine importierte Mod. Files sind Pfade unter Skyrims Data-Ordner. ArchivePath ist der Ort des Archivs beim
+/// Import, es kann inzwischen fehlen. Revision zählt die Neuinstallationen.
+/// </summary>
 public sealed record Mod(
     string Id, string Name, string? Version, string? Author, string ArchiveName, string ArchiveHash, DateTime Imported,
-    List<string> Files, List<ModPlugin> Plugins, List<string> Skipped, List<string> Hints, List<string>? Choices = null)
+    List<string> Files, List<ModPlugin> Plugins, List<string> Skipped, List<string> Hints, List<string>? Choices = null,
+    string? ArchivePath = null, int Revision = 0)
 {
+    // Nach einer Neuinstallation sind alle Dateien neu einzusetzen, auch wenn sie gleich heißen.
+    [JsonIgnore]
+    internal string DeployId => Revision == 0 ? Id : $"{Id}-{Revision}";
+
+    [JsonIgnore]
+    public bool HasAnimations => AnimationBuilder.IsNeededBy(Files);
+
     [JsonIgnore]
     public bool IsSkse => Skse.IsSkse(Files);
 
@@ -17,11 +28,11 @@ public sealed record Mod(
 }
 
 /// <summary>Ein vollständig entpacktes Archiv, aus dem noch ausgewählt wird. Dispose räumt es weg.</summary>
-public sealed class UnpackedMod(string folder, string archiveName, string archiveHash) : IDisposable
+public sealed class UnpackedMod(string folder, string archivePath, string archiveHash) : IDisposable
 {
     public string Folder { get; } = folder;
 
-    internal string ArchiveName { get; } = archiveName;
+    internal string ArchivePath { get; } = archivePath;
 
     internal string ArchiveHash { get; } = archiveHash;
 
@@ -32,6 +43,7 @@ public sealed class UnpackedMod(string folder, string archiveName, string archiv
 public sealed class ModLibrary
 {
     private const string StagingPrefix = ".staging-";
+    private const string OldPrefix = ".old-";
     private const long SpaceReserve = 1L << 30;
 
     private readonly string _root;
@@ -41,6 +53,7 @@ public sealed class ModLibrary
     {
         _root = root;
         Directory.CreateDirectory(root);
+        RecoverReplaced();
         foreach (var folder in Directory.GetDirectories(root))
         {
             var name = Path.GetFileName(folder);
@@ -64,16 +77,20 @@ public sealed class ModLibrary
     public string FileOf(Mod mod, string target) => Path.Combine(_root, mod.Id, "files", target);
 
     /// <summary>Entpackt eine geprüfte Mod in die Ablage. Bricht etwas ab, bleibt nichts zurück.</summary>
-    public Mod Import(ModArchive archive, ModAnalysis analysis, IProgress<double>? progress = null, CancellationToken cancel = default)
+    /// <param name="replaced">Diese Mod wird ersetzt und behält ihre Kennung.</param>
+    /// <param name="apply">Setzt die ersetzte Mod ein. Schlägt das fehl, bleibt die bisherige.</param>
+    public Mod Import(
+        ModArchive archive, ModAnalysis analysis, IProgress<double>? progress = null, CancellationToken cancel = default,
+        Mod? replaced = null, Action? apply = null)
     {
         if (analysis.Problem is { } problem)
         {
             throw new InvalidDataException(problem);
         }
 
-        var hash = RequireNew(archive);
+        var hash = RequireNew(archive, replaced);
         RequireSpace(analysis.Files.Sum(file => file.Size));
-        return Store(analysis, Path.GetFileName(archive.FullPath), hash, folder => archive.Extract(
+        return Store(analysis, archive.FullPath, hash, replaced, apply, folder => archive.Extract(
             analysis.Files.ToDictionary(file => file.Source, file => file.Target), folder, progress, cancel));
     }
 
@@ -81,11 +98,11 @@ public sealed class ModLibrary
     /// Entpackt ein Archiv mit Auswahl-Installer vollständig. Bei zusammenhängend gepackten Archiven liegen
     /// Fragen und Bilder oft ganz hinten, einzeln gelesen würde alles doppelt entpackt.
     /// </summary>
-    public UnpackedMod Unpack(ModArchive archive, IProgress<double>? progress = null, CancellationToken cancel = default)
+    public UnpackedMod Unpack(ModArchive archive, IProgress<double>? progress = null, CancellationToken cancel = default, Mod? replaced = null)
     {
-        var hash = RequireNew(archive);
+        var hash = RequireNew(archive, replaced);
         RequireSpace(archive.Files.Sum(file => file.Size));
-        var unpacked = new UnpackedMod(Path.Combine(_root, $"{StagingPrefix}{Guid.NewGuid():N}"), Path.GetFileName(archive.FullPath), hash);
+        var unpacked = new UnpackedMod(Path.Combine(_root, $"{StagingPrefix}{Guid.NewGuid():N}"), archive.FullPath, hash);
         try
         {
             Directory.CreateDirectory(unpacked.Folder);
@@ -100,8 +117,8 @@ public sealed class ModLibrary
     }
 
     /// <summary>Übernimmt die ausgewählten Dateien aus einem entpackten Archiv.</summary>
-    public Mod Import(UnpackedMod unpacked, ModAnalysis resolved) =>
-        Store(resolved, unpacked.ArchiveName, unpacked.ArchiveHash, folder =>
+    public Mod Import(UnpackedMod unpacked, ModAnalysis resolved, Mod? replaced = null, Action? apply = null) =>
+        Store(resolved, unpacked.ArchivePath, unpacked.ArchiveHash, replaced, apply, folder =>
         {
             foreach (var group in resolved.Files.GroupBy(file => file.Source, StringComparer.OrdinalIgnoreCase))
             {
@@ -115,11 +132,11 @@ public sealed class ModLibrary
             }
         });
 
-    private string RequireNew(ModArchive archive)
+    private string RequireNew(ModArchive archive, Mod? replaced)
     {
         var hash = HashOf(archive.FullPath);
-        return _mods.Find(mod => mod.ArchiveHash == hash) is { } known
-            ? throw new InvalidDataException($"Dieses Archiv ist schon importiert: {known.Name}")
+        return _mods.Find(mod => mod.ArchiveHash == hash && mod.Id != replaced?.Id) is { } known
+            ? throw new InvalidDataException($"Dieses Archiv ist schon importiert: {known.Name}. Unter Mods kannst du sie neu installieren.")
             : hash;
     }
 
@@ -132,29 +149,82 @@ public sealed class ModLibrary
         }
     }
 
-    private Mod Store(ModAnalysis analysis, string archiveName, string hash, Action<string> fill)
+    private Mod Store(ModAnalysis analysis, string archive, string hash, Mod? replaced, Action? apply, Action<string> fill)
     {
-        var id = Guid.NewGuid().ToString("N")[..8];
-        var staging = Path.Combine(_root, StagingPrefix + id);
+        var id = replaced?.Id ?? Guid.NewGuid().ToString("N")[..8];
+        var staging = Path.Combine(_root, $"{StagingPrefix}{Guid.NewGuid():N}");
         try
         {
             var files = Path.Combine(staging, "files");
             Directory.CreateDirectory(files);
             fill(files);
             var mod = new Mod(
-                id, analysis.Name, analysis.Version, analysis.Author, archiveName, hash, DateTime.UtcNow,
+                id, analysis.Name, analysis.Version, analysis.Author, Path.GetFileName(archive), hash, replaced?.Imported ?? DateTime.UtcNow,
                 analysis.Files.Select(file => file.Target).ToList(),
                 analysis.Plugins.Select(plugin => ModPlugin.Read(Path.Combine(files, plugin))).ToList(),
-                analysis.Skipped.ToList(), analysis.Hints.ToList(), analysis.Choices?.ToList());
+                analysis.Skipped.ToList(), analysis.Hints.ToList(), analysis.Choices?.ToList(),
+                Path.GetFullPath(archive), replaced is null ? 0 : replaced.Revision + 1);
             JsonFile.Write(Path.Combine(staging, "mod.json"), mod);
-            Directory.Move(staging, Path.Combine(_root, id));
-            _mods.Add(mod);
+            if (replaced is null)
+            {
+                Directory.Move(staging, Path.Combine(_root, id));
+                _mods.Add(mod);
+            }
+            else
+            {
+                Replace(replaced, mod, staging, apply);
+            }
+
             return mod;
         }
         catch
         {
             TryDelete(staging);
             throw;
+        }
+    }
+
+    private void Replace(Mod old, Mod mod, string staging, Action? apply)
+    {
+        var folder = Path.Combine(_root, mod.Id);
+        var kept = Path.Combine(_root, OldPrefix + mod.Id);
+        var index = _mods.FindIndex(known => known.Id == mod.Id);
+        Directory.Move(folder, kept);
+        try
+        {
+            Directory.Move(staging, folder);
+            _mods[index] = mod;
+            apply?.Invoke();
+        }
+        catch
+        {
+            _mods[index] = old;
+            if (Directory.Exists(folder))
+            {
+                Directory.Move(folder, staging);
+            }
+
+            Directory.Move(kept, folder);
+            throw;
+        }
+
+        TryDelete(kept);
+    }
+
+    // Nach einem Absturz beim Ersetzen: Fehlt die neue Mod, gilt wieder die alte, sonst ist sie überflüssig.
+    private void RecoverReplaced()
+    {
+        foreach (var kept in Directory.GetDirectories(_root, OldPrefix + "*"))
+        {
+            var folder = Path.Combine(_root, Path.GetFileName(kept)[OldPrefix.Length..]);
+            if (Directory.Exists(folder))
+            {
+                TryDelete(kept);
+            }
+            else
+            {
+                Directory.Move(kept, folder);
+            }
         }
     }
 
@@ -178,6 +248,8 @@ public sealed class ModLibrary
             }
 
             mod.Files.ForEach(file => SafePath.Normalize(file));
+            // Stammt aus der Zeit, bevor NordCore Pandora kannte.
+            mod.Hints.RemoveAll(hint => hint.EndsWith("wenn NordCore Pandora einbindet.", StringComparison.Ordinal));
             _mods.Add(mod);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)

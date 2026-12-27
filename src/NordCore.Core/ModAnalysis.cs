@@ -16,7 +16,7 @@ public sealed record ModAnalysis(
     {
         "meshes", "textures", "scripts", "sound", "music", "interface", "skse", "seq", "strings", "video",
         "shadersfx", "lodsettings", "grass", "dialogueviews", "materials", "calientetools", "source",
-        "nemesis_engine", "mcm", "facegen", "platform", "lightplacer", "pbrnifpatcher",
+        "nemesis_engine", "pandora_engine", "mcm", "facegen", "platform", "lightplacer", "pbrnifpatcher",
     };
 
     private static readonly HashSet<string> PluginTypes = new(StringComparer.OrdinalIgnoreCase) { ".esp", ".esm", ".esl" };
@@ -29,9 +29,9 @@ public sealed record ModAnalysis(
     // Werkzeuge gehören nicht als Mod in den Data-Ordner.
     private static readonly (string File, string Message)[] Tools =
     [
-        ("GenerateFNISforUsers.exe", "Das ist FNIS. Diese Aufgabe soll in NordCore später Pandora übernehmen, du brauchst FNIS also nicht."),
-        ("Nemesis Unlimited Behavior Engine.exe", "Das ist Nemesis. Diese Aufgabe soll in NordCore später Pandora übernehmen, du brauchst Nemesis also nicht."),
-        ("Pandora Behaviour Engine+.exe", "Das ist Pandora. NordCore soll es später selbst einrichten."),
+        ("GenerateFNISforUsers.exe", "Das ist FNIS. Diese Aufgabe übernimmt in NordCore Pandora, du brauchst FNIS also nicht."),
+        ("Nemesis Unlimited Behavior Engine.exe", "Das ist Nemesis. Diese Aufgabe übernimmt in NordCore Pandora, du brauchst Nemesis also nicht."),
+        ("Pandora Behaviour Engine+.exe", "Das ist Pandora. NordCore richtet es selbst ein, sobald eine Mod es braucht."),
         ("BodySlide.exe", "Das ist BodySlide. NordCore soll es später als Werkzeug einbinden."),
         ("d3dcompiler_46e.dll", "Das ist ENB. Es gehört nicht in den Data-Ordner, sondern direkt neben Skyrim. Das unterstützt NordCore noch nicht."),
         ("BodySlide x64.exe", "Das ist BodySlide. NordCore soll es später als Werkzeug einbinden."),
@@ -43,6 +43,8 @@ public sealed record ModAnalysis(
     public bool HasInstaller { get; private init; }
 
     public bool NeedsSkse => Skse.IsNeededBy(Files.Select(file => file.Target));
+
+    public bool HasAnimations => AnimationBuilder.IsNeededBy(Files.Select(file => file.Target));
 
     public IEnumerable<string> Plugins => Files.Select(file => file.Target).Where(IsPlugin);
 
@@ -110,7 +112,7 @@ public sealed record ModAnalysis(
 
         return files.Count == 0
             ? Refuse("Das Archiv enthält keine Dateien, die NordCore installieren kann.")
-            : new ModAnalysis(name, version, author, null, files, skipped, FindHints(files));
+            : new ModAnalysis(name, version, author, null, files, skipped, []);
     }
 
     // SKSE besteht aus Programmdateien neben SkyrimSE.exe und Skripten im Data-Ordner.
@@ -194,18 +196,6 @@ public sealed record ModAnalysis(
             || target[..slash].Equals("fomod", StringComparison.OrdinalIgnoreCase)
             || target.StartsWith(Skse.GameFolderPrefix, StringComparison.OrdinalIgnoreCase)
             || (type == ".dll" && !target.StartsWith("skse/plugins/", StringComparison.OrdinalIgnoreCase)));
-    }
-
-    internal static List<string> FindHints(List<ModFile> files)
-    {
-        var hints = new List<string>();
-        if (files.Any(file => file.Target.StartsWith("nemesis_engine/", StringComparison.OrdinalIgnoreCase)
-            || Regex.IsMatch(FileName(file.Target), "^FNIS_.+_List\\.txt$", RegexOptions.IgnoreCase)))
-        {
-            hints.Add("Diese Mod bringt eigene Animationen mit. Sie funktionieren erst, wenn NordCore Pandora einbindet.");
-        }
-
-        return hints;
     }
 
     // Nexus benennt Dateien nach dem Muster "Name-ModId-Version-Zeitstempel", neuerdings auch

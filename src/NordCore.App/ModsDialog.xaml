@@ -17,6 +17,7 @@
             <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
                 <Button Content="+  Mod importieren" HorizontalAlignment="Left" Click="Import_Click" />
                 <Button x:Name="SkseButton" Content="SKSE einrichten" HorizontalAlignment="Left" Margin="0,6,0,0" Click="Skse_Click" />
+                <Button x:Name="PandoraButton" Content="Pandora einrichten" HorizontalAlignment="Left" Margin="0,6,0,0" Click="Pandora_Click" />
                 <TextBlock Text="Oder ein Archiv hierher ziehen (ZIP, 7z, RAR)." Foreground="{StaticResource MutedBrush}"
                            Margin="0,8,0,0" />
             </StackPanel>
@@ -42,11 +43,12 @@
                     <TextBlock x:Name="HintText" Foreground="{StaticResource WarningBrush}" TextWrapping="Wrap" Margin="0,12,0,0" />
                     <TextBlock x:Name="ChoiceText" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,12,0,0" />
                     <TextBlock x:Name="ConflictText" TextWrapping="Wrap" Margin="0,12,0,0" />
-                    <StackPanel Orientation="Horizontal" Margin="0,22,0,0">
-                        <Button x:Name="UpButton" Content="Nach oben" Margin="0,0,26,0" Click="Up_Click" />
-                        <Button x:Name="DownButton" Content="Nach unten" Margin="0,0,26,0" Click="Down_Click" />
+                    <WrapPanel Margin="0,22,0,0">
+                        <Button x:Name="UpButton" Content="Nach oben" Margin="0,0,12,0" Click="Up_Click" />
+                        <Button x:Name="DownButton" Content="Nach unten" Margin="0,0,12,0" Click="Down_Click" />
+                        <Button x:Name="ReinstallButton" Content="Neu installieren" Margin="0,0,12,0" Click="Reinstall_Click" />
                         <Button x:Name="RemoveButton" Content="Entfernen" Click="Remove_Click" />
-                    </StackPanel>
+                    </WrapPanel>
                     <TextBlock Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,12,0,0"
                                Text="Enthalten zwei Mods dieselbe Datei, gilt die der Mod, die weiter unten steht." />
                 </StackPanel>

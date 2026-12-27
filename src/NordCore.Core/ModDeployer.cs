@@ -131,11 +131,16 @@ public sealed class ModDeployer
 
     private void PutIn(DeployFile file)
     {
-        var target = PathOf(file.Target);
+        Place(file.Source, PathOf(file.Target));
+    }
+
+    /// <summary>Verlinkt große Spieldateien und kopiert alles andere.</summary>
+    internal static void Place(string source, string target)
+    {
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-        if (!LinkedTypes.Contains(Path.GetExtension(target)) || !CreateHardLink(target, file.Source, 0))
+        if (!LinkedTypes.Contains(Path.GetExtension(target)) || !CreateHardLink(target, source, 0))
         {
-            File.Copy(file.Source, target);
+            File.Copy(source, target);
         }
     }
 

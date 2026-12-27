@@ -78,6 +78,7 @@ public sealed class FomodInstaller
     private readonly List<(Func<FomodContext, bool> Condition, List<FomodFile> Files)> _conditional;
     private readonly HashSet<FomodOption> _selected = [];
     private readonly HashSet<FomodStep> _entered = [];
+    private readonly List<string> _previous = [];
 
     private FomodInstaller(string folder, Func<string, FomodFileState> fileState, Version? game)
     {
@@ -132,12 +133,44 @@ public sealed class FomodInstaller
     public FomodOptionType TypeOf(FomodOption option) =>
         option.Type(ContextAt(_steps.First(step => step.Groups.Any(group => group.Options.Contains(option)))));
 
+    /// <summary>Übernimmt die Auswahl einer früheren Installation als Vorgabe, wie sie in Choices steht.</summary>
+    public void Preselect(IEnumerable<string> choices) => _previous.AddRange(choices);
+
+    // Liefert null, wenn es für diese Gruppe keine frühere Auswahl gibt oder sie nicht mehr passt.
+    private List<FomodOption>? TakePrevious(FomodGroup group)
+    {
+        foreach (var line in _previous.Where(line => line.StartsWith($"{group.Name}: ", StringComparison.Ordinal)))
+        {
+            var rest = line[(group.Name.Length + 2)..] + ", ";
+            var options = new List<FomodOption>();
+            foreach (var option in group.Options.Where(option => option.Name.Length > 0))
+            {
+                if (rest.StartsWith(option.Name + ", ", StringComparison.Ordinal))
+                {
+                    options.Add(option);
+                    rest = rest[(option.Name.Length + 2)..];
+                }
+            }
+
+            if (rest.Length == 0)
+            {
+                // Gruppen verschiedener Seiten können gleich heißen, jede Zeile gilt nur einmal.
+                _previous.Remove(line);
+                return options;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>Beim ersten Betreten gelten die Empfehlungen der Mod, später bleibt die eigene Auswahl erhalten.</summary>
     public void Enter(FomodStep step)
     {
         var first = _entered.Add(step);
         foreach (var group in step.Groups)
         {
+            var previous = first ? TakePrevious(group) : null;
+            previous?.ForEach(option => Add(group, option));
             foreach (var option in group.Options)
             {
                 var type = TypeOf(option);
@@ -146,7 +179,7 @@ public sealed class FomodInstaller
                     _selected.Remove(option);
                 }
                 else if (type == FomodOptionType.Required || group.Type == FomodGroupType.SelectAll
-                    || (first && type == FomodOptionType.Recommended && !(group.IsExclusive && group.Options.Any(IsSelected))))
+                    || (first && previous is null && type == FomodOptionType.Recommended && !(group.IsExclusive && group.Options.Any(IsSelected))))
                 {
                     Add(group, option);
                 }
@@ -267,7 +300,6 @@ public sealed class FomodInstaller
             Author = info.Author,
             Files = files,
             Skipped = skipped.Distinct().ToList(),
-            Hints = ModAnalysis.FindHints(files),
             Choices = choices,
         };
     }

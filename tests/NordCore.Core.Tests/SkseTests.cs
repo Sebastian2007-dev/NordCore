@@ -77,7 +77,7 @@ public sealed class SkseTests : IDisposable
 
         var manager = Open(Game);
         Assert.Null(manager.ActiveSkse);
-        Assert.Contains("passt nicht", Assert.Throws<InvalidDataException>(manager.Sync).Message);
+        Assert.Contains("passt nicht", Assert.Throws<InvalidDataException>(() => manager.Sync()).Message);
 
         var update = Import(manager, SkseZip("2_03_01", "1_7_104"));
         manager.SetEnabled(update, true);

@@ -61,3 +61,9 @@ Nach jeder Sitzung kurz notieren: Was funktioniert, was ist offen, womit geht es
 - **Funktioniert:** FOMOD-Installer mit Bildern und Großansicht, geprüft mit CBBE in einem nachgebauten Spielordner. Skyrim lässt sich in NordCore stumm schalten.
 - **Offen:** CBBE und den Tonschalter im echten Spiel prüfen. Auswahl nachträglich ändern.
 - **Nächste Quest:** Pandora für Animationen, danach BodySlide.
+
+## 2026-12-27: Pandora und Neuinstallation
+
+- **Funktioniert:** Pandora laden, prüfen und unsichtbar ausführen; Ergebnis einsetzen und restlos entfernen. Mit der echten Pama-Mod in einem nachgebauten Spielordner geprüft. Mods neu installieren, geprüft mit Pama und CBBE samt vorgegebener Auswahl.
+- **Offen:** Im echten Spiel prüfen, ob Pamas Animationen laufen. Eine echte Nemesis-Mod testen.
+- **Nächste Quest:** BodySlide für Körper und Kleidung.
