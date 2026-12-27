@@ -75,6 +75,7 @@ public partial class ModsDialog : Window
         SetText(HintText, mod.IsSkse ? [] : mod.NeedsSkse && _manager.ActiveSkse is null
             ? mod.Hints.Append("Diese Mod braucht SKSE, das in diesem Profil noch nicht aktiv ist.")
             : mod.Hints);
+        SetText(ChoiceText, mod.Choices is { Count: > 0 } choices ? choices.Prepend("Deine Auswahl:") : []);
         SetText(ConflictText, _manager.ConflictsOf(mod).Select(conflict => conflict.Wins
             ? $"Ersetzt {FileCount(conflict.Files)} von „{conflict.Other.Name}“."
             : $"„{conflict.Other.Name}“ ersetzt {FileCount(conflict.Files)} dieser Mod."));

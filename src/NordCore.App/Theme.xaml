@@ -14,6 +14,11 @@
     <SolidColorBrush x:Key="WarningBrush" Color="#F0A08C" />
     <FontFamily x:Key="TitleFont">Palatino Linotype, Georgia</FontFamily>
 
+    <LinearGradientBrush x:Key="GlowBrush" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#408FC1DE" Offset="0" />
+        <GradientStop Color="#008FC1DE" Offset="1" />
+    </LinearGradientBrush>
+
     <!-- Schmale Schrift wie in Skyrims Menüs. Tw Cen MT kommt mit Office, Bahnschrift mit Windows. -->
     <FontFamily x:Key="MenuFont">Tw Cen MT Condensed, Bahnschrift, Segoe UI</FontFamily>
     <app:UpperCase x:Key="UpperCase" />
@@ -271,14 +276,7 @@
                         <Trigger Property="IsSelected" Value="True">
                             <Setter Property="Foreground" Value="White" />
                             <Setter TargetName="Marker" Property="Visibility" Value="Visible" />
-                            <Setter TargetName="Row" Property="Background">
-                                <Setter.Value>
-                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                        <GradientStop Color="#408FC1DE" Offset="0" />
-                                        <GradientStop Color="#008FC1DE" Offset="1" />
-                                    </LinearGradientBrush>
-                                </Setter.Value>
-                            </Setter>
+                            <Setter TargetName="Row" Property="Background" Value="{StaticResource GlowBrush}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -364,6 +362,57 @@
                             <Setter TargetName="Symbol" Property="Fill" Value="{StaticResource IceBrush}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Auswahlmöglichkeit: volle Raute heißt gewählt -->
+    <Style x:Key="OptionStyle" TargetType="ToggleButton">
+        <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+        <Setter Property="FontSize" Value="21" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <DockPanel x:Name="Row" Background="Transparent">
+                        <Polygon x:Name="Marker" Points="7,0 14,7 7,14 0,7" Fill="{StaticResource StoneSolidBrush}" Stroke="{StaticResource MutedBrush}"
+                                 VerticalAlignment="Center" Margin="6,2,12,0" />
+                        <TextBlock Text="{TemplateBinding Content}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,5,8,5" />
+                    </DockPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter Property="Foreground" Value="White" />
+                            <Setter TargetName="Marker" Property="Fill" Value="{StaticResource IceBrush}" />
+                            <Setter TargetName="Marker" Property="Stroke" Value="{StaticResource IceBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Row" Property="Background" Value="{StaticResource GlowBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Row" Property="Background" Value="{StaticResource GlowBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.35" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Anklickbares Bild ohne sichtbaren Knopf -->
+    <Style x:Key="PictureStyle" TargetType="Button">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusFrame}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid Background="{TemplateBinding Background}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

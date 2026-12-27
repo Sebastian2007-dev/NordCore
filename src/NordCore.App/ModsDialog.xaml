@@ -40,6 +40,7 @@
                         <TextBlock Text="In diesem Profil aktiv" VerticalAlignment="Center" />
                     </DockPanel>
                     <TextBlock x:Name="HintText" Foreground="{StaticResource WarningBrush}" TextWrapping="Wrap" Margin="0,12,0,0" />
+                    <TextBlock x:Name="ChoiceText" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,12,0,0" />
                     <TextBlock x:Name="ConflictText" TextWrapping="Wrap" Margin="0,12,0,0" />
                     <StackPanel Orientation="Horizontal" Margin="0,22,0,0">
                         <Button x:Name="UpButton" Content="Nach oben" Margin="0,0,26,0" Click="Up_Click" />

@@ -53,5 +53,11 @@ Nach jeder Sitzung kurz notieren: Was funktioniert, was ist offen, womit geht es
 ## 2026-12-27: SKSE
 
 - **Funktioniert:** SKSE über die offizielle Seite holen, im Download-Ordner erkennen, einsetzen, entfernen und Version prüfen. Mit den offiziellen Archiven für 1.5.97, 1.6.1170 und 1.6.1179 (GOG) in einem nachgebauten Spielordner geprüft. Eigenes Programmsymbol, besser sichtbare Fensterknöpfe.
-- **Offen:** SKSE 2.3.1 für 1.7.104 gibt es nur auf Nexus, deshalb ist der echte Spielstart über SKSE noch nicht getestet.
+- **Offen:** SKSE 2.3.1 für 1.7.104 gibt es nur auf Nexus, deshalb war der echte Spielstart zunächst offen. Am selben Abend vom Nutzer geprüft: Skyrim startet normal, `skse64.log` meldet Version 2.3.1.
 - **Nächste Quest:** FOMOD-Installer (CBBE), danach Address Library und Pandora.
+
+## 2026-12-27: Auswahl-Installer und Spielton
+
+- **Funktioniert:** FOMOD-Installer mit Bildern und Großansicht, geprüft mit CBBE in einem nachgebauten Spielordner. Skyrim lässt sich in NordCore stumm schalten.
+- **Offen:** CBBE und den Tonschalter im echten Spiel prüfen. Auswahl nachträglich ändern.
+- **Nächste Quest:** Pandora für Animationen, danach BodySlide.

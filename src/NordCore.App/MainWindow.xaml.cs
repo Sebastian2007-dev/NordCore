@@ -18,6 +18,7 @@ public partial class MainWindow : Window
     private ProfileStore? _profiles;
     private bool _showingProfile;
     private bool _useSkse;
+    private bool _soundApplied;
 
     // Startzeit eines Spiels mit SKSE, bis SKSE sein Protokoll geschrieben hat.
     private DateTime? _awaitingSkse;
@@ -26,6 +27,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         LoadArtwork();
+        ShowSound();
         ShowGame();
         ContentRendered += (_, _) => RestoreOrScan();
         _timer.Tick += (_, _) => UpdateSession();
@@ -299,6 +301,7 @@ public partial class MainWindow : Window
     {
         var before = _session.State;
         var message = _session.Update(GameLauncher.IsGameRunning(), GameLauncher.IsLauncherOpen(), DateTime.UtcNow);
+        ApplySound();
         if (_awaitingSkse is { } started && IsSkseLoaded(started))
         {
             _awaitingSkse = null;
@@ -319,6 +322,35 @@ public partial class MainWindow : Window
         Log.Write($"Spielstatus: {before} -> {_session.State}. {message}");
         MessageText.Text = message ?? "";
         ShowState();
+    }
+
+    private void Sound_Click(object sender, RoutedEventArgs e)
+    {
+        _settings = _settings with { MuteGame = SoundSwitch.IsChecked != true };
+        _soundApplied = false;
+        SaveSettings();
+        ShowSound();
+        ApplySound();
+    }
+
+    private void ShowSound()
+    {
+        SoundSwitch.IsChecked = !_settings.MuteGame;
+        SoundSwitch.Content = _settings.MuteGame ? "Spiel stumm" : "Spielton an";
+    }
+
+    // Skyrim meldet seinen Ton erst nach dem Start an, manchmal auch neu, etwa nach dem Wechsel des Kopfhörers.
+    // Stumm wird deshalb laufend geprüft. Laut wird nur einmal gesetzt, danach gilt der Mixer von Windows.
+    private void ApplySound()
+    {
+        if (_session.State != GameState.Running)
+        {
+            _soundApplied = false;
+        }
+        else if (_settings.MuteGame || !_soundApplied)
+        {
+            _soundApplied = GameSound.SetMuted(GameLauncher.GameProcessIds(), _settings.MuteGame);
+        }
     }
 
     // SKSE schreibt dieses Protokoll bei jedem Spielstart neu.
@@ -391,13 +423,18 @@ public partial class MainWindow : Window
         ShowGame();
 
         _settings = _settings with { GameFolder = game.Folder };
+        SaveSettings();
+    }
+
+    private void SaveSettings()
+    {
         try
         {
             _settings.Save(AppSettings.DefaultFile);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            MessageText.Text = $"Die Auswahl konnte nicht gespeichert werden: {e.Message}";
+            MessageText.Text = $"Die Einstellung konnte nicht gespeichert werden: {e.Message}";
         }
     }
 

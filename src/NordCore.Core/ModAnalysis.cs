@@ -1,6 +1,5 @@
 using System.Text.RegularExpressions;
 using System.Xml;
-using System.Xml.Linq;
 
 namespace NordCore.Core;
 
@@ -10,7 +9,8 @@ public sealed record ModFile(string Source, string Target, long Size);
 /// <summary>Ergebnis der Archivprüfung. Problem nennt den Grund, falls NordCore die Mod nicht importieren kann.</summary>
 public sealed record ModAnalysis(
     string Name, string? Version, string? Author, string? Problem,
-    IReadOnlyList<ModFile> Files, IReadOnlyList<string> Skipped, IReadOnlyList<string> Hints)
+    IReadOnlyList<ModFile> Files, IReadOnlyList<string> Skipped, IReadOnlyList<string> Hints,
+    IReadOnlyList<string>? Choices = null)
 {
     private static readonly HashSet<string> DataFolders = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -38,6 +38,9 @@ public sealed record ModAnalysis(
     ];
 
     public bool CanImport => Problem is null;
+
+    /// <summary>Die Mod stellt vor dem Import Fragen. Die Dateien stehen erst danach fest.</summary>
+    public bool HasInstaller { get; private init; }
 
     public bool NeedsSkse => Skse.IsNeededBy(Files.Select(file => file.Target));
 
@@ -67,9 +70,9 @@ public sealed record ModAnalysis(
             }
         }
 
-        if (paths.Any(path => $"/{path}".EndsWith("/fomod/ModuleConfig.xml", StringComparison.OrdinalIgnoreCase)))
+        if (paths.Any(FomodInstaller.IsConfig))
         {
-            return Refuse("Diese Mod hat einen Installer mit Auswahlmöglichkeiten (FOMOD). Den unterstützt NordCore noch nicht.");
+            return new ModAnalysis(name, version, null, null, [], [], []) { HasInstaller = true };
         }
 
         if (paths.FirstOrDefault(path => $"/{path}".EndsWith("/fomod/info.xml", StringComparison.OrdinalIgnoreCase)) is { } info)
@@ -163,6 +166,22 @@ public sealed record ModAnalysis(
 
     private static bool BelongsInData(string target, List<string> paths, string root)
     {
+        var slash = target.IndexOf('/');
+        if (!IsAllowed(target) || slash < 0)
+        {
+            return IsAllowed(target);
+        }
+
+        // Ein unbekannter Ordner, der selbst wieder wie Data aussieht, ist eine Zusatzvariante.
+        var folder = target[..slash];
+        return DataFolders.Contains(folder) || FindRoots(paths
+            .Where(path => path.StartsWith($"{root}{folder}/", StringComparison.OrdinalIgnoreCase))
+            .Select(path => path[(root.Length + folder.Length + 1)..])).Count == 0;
+    }
+
+    /// <summary>Programme, Anleitungen und Dateien außerhalb von Data werden nie übernommen.</summary>
+    internal static bool IsAllowed(string target)
+    {
         var type = Path.GetExtension(target).ToLowerInvariant();
         var slash = target.IndexOf('/');
         if (slash < 0)
@@ -171,22 +190,13 @@ public sealed record ModAnalysis(
             return PluginTypes.Contains(type) || type is ".bsa" or ".ini";
         }
 
-        var folder = target[..slash];
-        if (ProgramTypes.Contains(type)
-            || folder.Equals("fomod", StringComparison.OrdinalIgnoreCase)
+        return !(ProgramTypes.Contains(type)
+            || target[..slash].Equals("fomod", StringComparison.OrdinalIgnoreCase)
             || target.StartsWith(Skse.GameFolderPrefix, StringComparison.OrdinalIgnoreCase)
-            || (type == ".dll" && !target.StartsWith("skse/plugins/", StringComparison.OrdinalIgnoreCase)))
-        {
-            return false;
-        }
-
-        // Ein unbekannter Ordner, der selbst wieder wie Data aussieht, ist eine Zusatzvariante.
-        return DataFolders.Contains(folder) || FindRoots(paths
-            .Where(path => path.StartsWith($"{root}{folder}/", StringComparison.OrdinalIgnoreCase))
-            .Select(path => path[(root.Length + folder.Length + 1)..])).Count == 0;
+            || (type == ".dll" && !target.StartsWith("skse/plugins/", StringComparison.OrdinalIgnoreCase)));
     }
 
-    private static List<string> FindHints(List<ModFile> files)
+    internal static List<string> FindHints(List<ModFile> files)
     {
         var hints = new List<string>();
         if (files.Any(file => file.Target.StartsWith("nemesis_engine/", StringComparison.OrdinalIgnoreCase)
@@ -213,15 +223,18 @@ public sealed record ModAnalysis(
             : (file.Replace('_', ' ').Trim(), null);
     }
 
-    private static (string? Name, string? Version, string? Author) ReadInfo(byte[] content)
+    internal static (string? Name, string? Version, string? Author) ReadInfo(byte[]? content)
     {
+        if (content is null)
+        {
+            return default;
+        }
+
         try
         {
-            using var reader = XmlReader.Create(
-                new MemoryStream(content), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit });
-            var root = XDocument.Load(reader).Root;
+            var root = FomodInstaller.LoadXml(content);
             string? Value(string name) =>
-                root?.Elements().FirstOrDefault(e => e.Name.LocalName.Equals(name, StringComparison.OrdinalIgnoreCase))
+                root.Elements().FirstOrDefault(e => e.Name.LocalName.Equals(name, StringComparison.OrdinalIgnoreCase))
                     ?.Value.Trim() is { Length: > 0 and <= 200 } value ? value : null;
             return (Value("Name"), Value("Version"), Value("Author"));
         }

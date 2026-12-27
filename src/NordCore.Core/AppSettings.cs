@@ -10,6 +10,8 @@ public sealed record AppSettings
 
     public string? GameFolder { get; init; }
 
+    public bool MuteGame { get; init; }
+
     /// <summary>Fehlende oder beschädigte Dateien ergeben Standardwerte; das Spiel wird dann neu gesucht.</summary>
     public static AppSettings Load(string file)
     {

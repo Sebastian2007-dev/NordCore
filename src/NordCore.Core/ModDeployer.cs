@@ -43,6 +43,10 @@ public sealed class ModDeployer
             .Where(file => ModAnalysis.IsPlugin(file) && !own.Contains(file)).ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
+    /// <summary>Liegt die Datei in Data, ohne von NordCore zu stammen?</summary>
+    public bool HasForeign(string path) =>
+        File.Exists(Path.Combine(_data, path)) && Load().Files.All(file => !file.Target.Equals(path, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>Bringt den Data-Ordner auf genau diesen Stand. Jede Zieldatei darf nur einmal vorkommen.</summary>
     /// <exception cref="InvalidDataException">Eine fremde Datei ist im Weg. Dann wurde nichts verändert.</exception>
     public void Sync(IReadOnlyCollection<DeployFile> wanted)

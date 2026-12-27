@@ -15,6 +15,7 @@ public partial class ImportDialog : Window
     private readonly CancellationTokenSource _cancel = new();
     private ModArchive? _archive;
     private ModAnalysis? _analysis;
+    private UnpackedMod? _unpacked;
     private bool _busy;
 
     public ImportDialog(ModManager manager, string file)
@@ -63,6 +64,17 @@ public partial class ImportDialog : Window
             return;
         }
 
+        if (analysis.HasInstaller)
+        {
+            var unpacked = _archive!.Files.Sum(file => file.Size) / 1024 / 1024;
+            ShowText(
+                $"Bei dieser Mod kannst du auswählen, was installiert wird. NordCore entpackt sie zuerst ({unpacked} MB), danach folgen die Fragen."
+                    + (unpacked > 500 ? "\nBei dieser Größe dauert das einen Moment." : ""),
+                "", "");
+            ShowButtons(true);
+            return;
+        }
+
         var size = analysis.Files.Sum(file => file.Size) / 1024.0 / 1024.0;
         var folders = analysis.Files.Where(file => file.Target.Contains('/') && !file.Target.StartsWith('@')).Select(file => file.Target.Split('/')[0].ToLowerInvariant())
             .Distinct().Order().ToList();
@@ -89,13 +101,42 @@ public partial class ImportDialog : Window
         var progress = new Progress<double>(value => Progress.Value = value);
         await Run(async () =>
         {
-            Imported = await Task.Run(() => _manager.Import(_archive!, _analysis!, progress, _cancel.Token));
+            Imported = _analysis!.HasInstaller
+                ? await ImportWithChoices(progress)
+                : await Task.Run(() => _manager.Import(_archive!, _analysis, progress, _cancel.Token));
             EnableAfterImport = enable;
         });
         if (Imported is not null)
         {
             Close();
         }
+    }
+
+    // Liefert null, wenn der Nutzer die Auswahl abbricht. Das Entpackte bleibt dann für einen neuen Versuch liegen.
+    private async Task<Mod?> ImportWithChoices(IProgress<double> progress)
+    {
+        var archive = _archive!;
+        _unpacked ??= await Task.Run(() => _manager.Unpack(archive, progress, _cancel.Token));
+        var installer = await Task.Run(() => _manager.OpenInstaller(_unpacked));
+        var resolved = _analysis!;
+        if (installer.VisibleSteps.Count == 0)
+        {
+            resolved = installer.Resolve(resolved);
+        }
+        else
+        {
+            var dialog = new FomodDialog(installer, resolved) { Owner = this };
+            if (dialog.ShowDialog() != true)
+            {
+                ShowButtons(true);
+                return null;
+            }
+
+            resolved = dialog.Result!;
+        }
+
+        Progress.IsIndeterminate = true;
+        return await Task.Run(() => _manager.Import(_unpacked, resolved));
     }
 
     private async Task Run(Func<Task> action)
@@ -160,6 +201,7 @@ public partial class ImportDialog : Window
     protected override void OnClosed(EventArgs e)
     {
         _archive?.Dispose();
+        _unpacked?.Dispose();
         _cancel.Dispose();
         base.OnClosed(e);
     }

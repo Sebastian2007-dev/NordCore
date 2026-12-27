@@ -54,7 +54,36 @@ public sealed class ModManager
     {
         // Vorher festhalten, damit die neue Mod sicher am Ende steht.
         var entries = Mods;
-        var mod = _library.Import(archive, analysis, progress, cancel);
+        return Register(_library.Import(archive, analysis, progress, cancel), entries);
+    }
+
+    /// <summary>Entpackt eine Mod mit Auswahl-Installer. Danach folgen OpenInstaller und Import.</summary>
+    public UnpackedMod Unpack(ModArchive archive, IProgress<double>? progress = null, CancellationToken cancel = default) =>
+        _library.Unpack(archive, progress, cancel);
+
+    public FomodInstaller OpenInstaller(UnpackedMod unpacked) => FomodInstaller.Load(unpacked.Folder, StateOf, GameVersion);
+
+    public Mod Import(UnpackedMod unpacked, ModAnalysis resolved)
+    {
+        var entries = Mods;
+        return Register(_library.Import(unpacked, resolved), entries);
+    }
+
+    private FomodFileState StateOf(string file)
+    {
+        if (file.StartsWith("data/", StringComparison.OrdinalIgnoreCase))
+        {
+            file = file["data/".Length..];
+        }
+
+        bool Contains(Mod mod) => mod.Files.Contains(file, StringComparer.OrdinalIgnoreCase);
+        return Mods.Any(entry => entry.Enabled && Contains(entry.Mod)) || _deployer.HasForeign(file) ? FomodFileState.Active
+            : _library.Mods.Any(Contains) ? FomodFileState.Inactive
+            : FomodFileState.Missing;
+    }
+
+    private Mod Register(Mod mod, IReadOnlyList<ModEntry> entries)
+    {
         // SKSE steht vorn, damit Mods seine Skripte ersetzen können und nicht umgekehrt.
         var entry = new ModEntry(mod, false);
         Save(mod.IsSkse ? [entry, .. entries] : [.. entries, entry]);

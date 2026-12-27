@@ -50,7 +50,7 @@ Rückfragen laufen über `ConfirmDialog` statt `MessageBox`, weil diese einen Wi
 - **Reihenfolge:** Bei gleichen Dateien gewinnt die weiter unten stehende Mod. Fehlende Master-Plugins verhindern das Aktivieren.
 - **Abgleich:** nach jeder Änderung, nach einem Profilwechsel und vor jedem Start. Schlägt er fehl, startet Skyrim nicht.
 - **Nicht geraten wird:** Version (nur aus `info.xml` oder dem Nexus-Dateinamen) und die Wahl zwischen mehreren Varianten.
-- **Noch abgelehnt**, mit Erklärung: FOMOD-Installer, FNIS, Nemesis, Pandora, BodySlide, ENB.
+- **Noch abgelehnt**, mit Erklärung: FNIS, Nemesis, Pandora, BodySlide, ENB.
 
 ## 2026-12-27: ENB nur über die offizielle Seite
 
@@ -72,6 +72,17 @@ Die Startseite zeigt nur Ausgabe, Startknopf und Profilauswahl. Versionen, Store
 - **Einrichtung:** SKSE ist eine besondere Mod und gilt je Profil. Nur bei ihr dürfen Dateien neben `SkyrimSE.exe` landen, intern unter `@game/`.
 - **Passende Version:** Der DLL-Name nennt die Spielversion, etwa `skse64_1_7_104.dll`. Passt sie nicht, wird SKSE nicht aktiviert. Nach einem Spielupdate blockiert NordCore den Start mit einer Erklärung, statt Skyrim abstürzen zu lassen.
 - **Start:** Mit aktivem SKSE über `skse64_loader.exe`, das bei Bedarf auch Steam startet. Ob SKSE geladen wurde, zeigt dessen Protokoll `skse64.log`; fehlt es, meldet NordCore das nach dem Spiel.
+
+## 2026-12-27: Auswahl-Installer (FOMOD)
+
+- **Selbst umgesetzt:** Seiten, Gruppenregeln, Bilder, Empfehlungen, Merker, Abhängigkeiten von anderen Mods und Prioritäten aus `fomod/ModuleConfig.xml`. Alte Installer mit C#-Skript werden nicht unterstützt, NordCore führt keinen Code aus Mods aus.
+- **Einmal ganz entpacken:** Bei CBBE liegen Fragen und Bilder am Ende eines 1,9 GB großen Blocks. NordCore entpackt deshalb zuerst alles in einen Zwischenordner und übernimmt danach nur die gewählten Dateien.
+- **Gleiche Schutzregeln** wie bei einfachen Mods: Programme und Pfade außerhalb von `Data` werden nie übernommen.
+- Die Auswahl steht bei der Mod. Ändern geht vorerst nur durch Entfernen und erneutes Importieren.
+
+## 2026-12-27: Spielton
+
+Der Schalter auf der Startseite schaltet nur Skyrim stumm, über dieselbe Windows-Funktion wie der Lautstärkemixer. Anderer Ton läuft weiter, und der Schalter wirkt auch während des Spiels.
 
 ## Offen
 

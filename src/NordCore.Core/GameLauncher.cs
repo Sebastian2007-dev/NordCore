@@ -8,6 +8,14 @@ public static class GameLauncher
 {
     public static bool IsGameRunning() => IsRunning("SkyrimSE");
 
+    public static IReadOnlyCollection<int> GameProcessIds()
+    {
+        var processes = Process.GetProcessesByName("SkyrimSE");
+        var ids = processes.Select(process => process.Id).ToList();
+        Array.ForEach(processes, process => process.Dispose());
+        return ids;
+    }
+
     public static bool IsLauncherOpen() => IsRunning("SkyrimSELauncher");
 
     /// <summary>Liefert null bei Erfolg, sonst eine verständliche Fehlermeldung.</summary>

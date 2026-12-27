@@ -38,7 +38,6 @@ public sealed class ModAnalysisTests : IDisposable
     }
 
     [Theory]
-    [InlineData("fomod/ModuleConfig.xml", "FOMOD")]
     [InlineData("tools/GenerateFNISforUsers.exe", "FNIS")]
     [InlineData("Nemesis_Engine/Nemesis Unlimited Behavior Engine.exe", "Nemesis")]
     [InlineData("CalienteTools/BodySlide/BodySlide.exe", "BodySlide")]

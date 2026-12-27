@@ -254,6 +254,31 @@ public sealed class ModManagerTests : IDisposable
     }
 
     [Fact]
+    public void Mod_mit_Auswahl_wird_nur_mit_den_gewaehlten_Dateien_importiert()
+    {
+        const string Config = """
+            <config><requiredInstallFiles><file source="a.dds" destination="textures\eins.dds"/><file source="a.dds" destination="textures\zwei.dds"/></requiredInstallFiles>
+            <installSteps><installStep name="S"><optionalFileGroups><group name="Wahl" type="SelectAny"><plugins>
+            <plugin name="Ja"><files><file source="b.dds" destination="textures\b.dds"/></files></plugin>
+            </plugins></group></optionalFileGroups></installStep></installSteps></config>
+            """;
+        var manager = Open();
+        using var archive = ModArchive.Open(Zip(_temp, "A.zip", ("fomod/ModuleConfig.xml", Text(Config)), ("a.dds", Text("a")), ("b.dds", Text("b"))));
+        var analysis = ModAnalysis.Of(archive);
+        Assert.True(analysis.HasInstaller);
+        using (var unpacked = manager.Unpack(archive))
+        {
+            var mod = manager.Import(unpacked, manager.OpenInstaller(unpacked).Resolve(analysis));
+            manager.SetEnabled(mod, true);
+        }
+
+        Assert.Equal(("a", "a"), (Data("textures/eins.dds"), Data("textures/zwei.dds")));
+        Assert.False(File.Exists(Path.Combine(_data, "textures", "b.dds")));
+        Assert.Single(Directory.EnumerateFileSystemEntries(Path.Combine(_temp, "mods")));
+        Assert.Contains("schon importiert", Assert.Throws<InvalidDataException>(() => manager.Unpack(archive)).Message);
+    }
+
+    [Fact]
     public void Ohne_Mods_bleibt_alles_unberuehrt()
     {
         var before = File.GetLastWriteTimeUtc(_plugins);
