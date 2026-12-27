@@ -50,11 +50,16 @@ Rückfragen laufen über `ConfirmDialog` statt `MessageBox`, weil diese einen Wi
 - **Reihenfolge:** Bei gleichen Dateien gewinnt die weiter unten stehende Mod. Fehlende Master-Plugins verhindern das Aktivieren.
 - **Abgleich:** nach jeder Änderung, nach einem Profilwechsel und vor jedem Start. Schlägt er fehl, startet Skyrim nicht.
 - **Nicht geraten wird:** Version (nur aus `info.xml` oder dem Nexus-Dateinamen) und die Wahl zwischen mehreren Varianten.
-- **Abgelehnt**, mit Erklärung: FNIS, Nemesis und Pandora (Pandora richtet NordCore selbst ein), noch auch ENB. BodySlide nimmt NordCore als Werkzeug an, siehe unten.
+- **Abgelehnt**, mit Erklärung: FNIS, Nemesis und Pandora (Pandora richtet NordCore selbst ein). BodySlide nimmt NordCore als Werkzeug an, siehe unten.
 
 ## 2026-12-27: ENB nur über die offizielle Seite
 
-Die [ENB-Lizenz](http://enbdev.com/license_en.htm) (Stand 6. August 2026, Punkt 5) verbietet die Verbreitung über Download-Manager Dritter. NordCore darf ENB nach dieser Lesart weder mitliefern noch selbst herunterladen. Geplant: NordCore öffnet die offizielle Seite im Browser, und der Nutzer zieht das geladene Archiv in NordCore, das es einrichtet und wieder entfernen kann. Mehr ginge nur mit Erlaubnis des Autors Boris Vorontsov.
+Die [ENB-Lizenz](http://enbdev.com/license_en.htm) (Stand 6. August 2026, Punkt 5) verbietet die Verbreitung über Download-Manager Dritter. NordCore darf ENB nach dieser Lesart weder mitliefern noch selbst herunterladen. Direkte Abrufe des Archivs lenkt der Server außerdem absichtlich auf eine Sperrseite. Mehr ginge nur mit Erlaubnis des Autors Boris Vorontsov.
+
+- **Ablauf:** NordCore öffnet die Übersichtsseite im Browser, erkennt das Archiv im Download-Ordner und behandelt ENB danach wie eine Mod, je Profil schaltbar.
+- **Dateien:** nur die Wrapper-Ausgabe, unverändert, neben `SkyrimSE.exe`. Der Injector ist ein eigenes Programm und bleibt weg.
+- **Presets** ohne Auswahl-Installer werden an `enbseries.ini` erkannt. In den Spielordner kommen nur Dateitypen, die zu ENB gehören, der Inhalt eines beiliegenden `Data` nach `Data`.
+- **Einstellungen** in ENB-Dateien liest und ändert NordCore nicht. Wer im Spiel speichert, ändert die Kopie im Spielordner; beim Abschalten sichert NordCore sie unter `replaced`.
 
 ## 2026-12-27: Alle Fenster wie Skyrims Menüs
 
@@ -106,6 +111,7 @@ NordCore merkt sich den Ort des Archivs, sucht es sonst im Download-Ordner und f
 - **Auswahl:** Unter Mods wählt man je Profil eine Körperform. Ohne Wahl gelten die Dateien der Mods.
 - **Ablauf:** wie bei Pandora: unsichtbar, vor dem Start, nur bei Änderungen, in einem eigenen Ordner. Danach folgt Pandora.
 - **Umfang:** alle Vorlagen aus den Gruppen der gewählten Form. Vorlagen ohne Gruppe kommen dazu, wenn das Modell sonst ganz fehlen würde. Vorlagen, deren Quelldatei fehlt, werden übersprungen.
+- **Mehrere Vorlagen für dieselbe Datei:** vorgegeben ist die der Mod, die weiter unten steht. Grundkörper wie CBBE ordnet der Import deshalb vor Aufsätzen wie 3BA ein.
 - **Physik:** ein Schalter statt vieler Einzelfragen, anfangs aus, weil Physik weitere Mods braucht. Nur was danach noch mehrdeutig ist, wird gefragt.
 - **Fehler:** Scheitern einzelne Stücke, startet das Spiel trotzdem, und das Fenster „Mods“ nennt sie. Scheitert alles, startet es nicht.
 

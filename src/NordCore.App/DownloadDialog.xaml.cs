@@ -44,6 +44,20 @@ public partial class DownloadDialog : Window
         BodySlideTool.DownloadPage,
         BodySlideTool.Downloads(Skse.DownloadFolder));
 
+    public static DownloadDialog ForEnb() => new(
+        "ENB einrichten",
+        "ENB verändert Licht und Farben in Skyrim und kostet viel Grafikleistung. Der Autor verbietet die Verbreitung über Programme wie NordCore, deshalb lädst du es selbst von seiner Seite herunter. Alles Weitere erledigt NordCore.",
+        "Nimm die oberste Version in der Liste. Die Seite hat keine verschlüsselte Verbindung, deshalb kann dein Browser vor dem Download warnen. Achte darauf, dass die Adresse mit enbdev.com beginnt.",
+        Enb.DownloadPage,
+        Enb.Downloads(Skse.DownloadFolder));
+
+    public static DownloadDialog ForBody() => new(
+        "Grundkörper fehlt",
+        "Mindestens eine deiner Mods ist nur ein Aufsatz oder Kleidung für den Körper CBBE. CBBE selbst ist eine eigene Mod und bringt die Körperformen mit, aus denen du dann wählst.",
+        "Lade die Hauptdatei „Caliente's Beautiful Bodies Enhancer -CBBE-“ herunter.",
+        BodySlideTool.BodyPage,
+        BodySlideTool.BodyDownloads(Skse.DownloadFolder));
+
     private async Task Look()
     {
         _timer.Stop();

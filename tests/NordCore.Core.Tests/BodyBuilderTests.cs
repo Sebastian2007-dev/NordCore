@@ -136,6 +136,30 @@ public sealed class BodyBuilderTests : IDisposable
         Assert.Equal(["A", "C (HDT)", "Lose"], catalog.OutfitsOf(preset, new BodyChoice(preset.Name, [], Physics: true)));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Aufsatz_gewinnt_gegen_den_Grundkoerper_auch_wenn_er_zuerst_da_war(bool physics)
+    {
+        var manager = Open();
+        using (var archive = ModArchive.Open(Zip(_temp, "Aufsatz.zip",
+            (Slide + "SliderGroups/X.xml", Text("""<SliderGroups><Group name="G"><Member name="Z 3BA"/></Group></SliderGroups>""")),
+            (Slide + "SliderSets/X.osp", Text("""<SliderSetInfo><SliderSet name="Z 3BA"><DataFolder>X</DataFolder><SourceFile>x.nif</SourceFile><OutputPath>meshes/koerper</OutputPath><OutputFile>femalehands</OutputFile></SliderSet></SliderSetInfo>""")),
+            (Slide + "ShapeData/X/x.nif", Text("x")))))
+        {
+            manager.SetEnabled(manager.Import(archive, ModAnalysis.Of(archive)), true);
+        }
+
+        Assert.True(manager.NeedsBodies);
+        Assert.False(manager.HasBodies);
+
+        var body = AddBody(manager);
+        Assert.Equal(body.Id, manager.Mods[0].Mod.Id);
+        var catalog = manager.ReadBodies();
+        Assert.Contains("Z 3BA", catalog.OutfitsOf(catalog.Presets[0], new BodyChoice("Rund", [], physics)));
+        Assert.Equal(["Z 3BA", physics ? "C (HDT)" : "C"], catalog.VariantsOf(catalog.Presets[0], physics).Single(v => v.Output.EndsWith("hands")).Outfits);
+    }
+
     [Fact]
     public void Neues_Profil_uebernimmt_die_Form()
     {

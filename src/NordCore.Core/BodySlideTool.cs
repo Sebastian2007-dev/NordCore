@@ -37,6 +37,14 @@ public sealed class BodySlideTool(string root) : IBodyTool
     public string Version => ReadVersion(Folder)?.ToString() ?? "";
 
     /// <summary>Sucht in einem Ordner nach einem heruntergeladenen BodySlide.</summary>
+    /// <summary>Die Seite von CBBE, dem Körper, auf dem die meisten Körper-Mods aufbauen.</summary>
+    public const string BodyPage = "https://www.nexusmods.com/skyrimspecialedition/mods/198?tab=files";
+
+    public static DownloadWatcher BodyDownloads(string folder) => new(
+        folder,
+        name => name.Contains("Caliente", StringComparison.OrdinalIgnoreCase),
+        archive => archive.Files.Any(file => file.Path.Contains("/SliderPresets/", StringComparison.OrdinalIgnoreCase)));
+
     public static DownloadWatcher Downloads(string folder) => new(
         folder, name => name.Contains("bodyslide", StringComparison.OrdinalIgnoreCase), archive => FindProgram(archive) is not null);
 

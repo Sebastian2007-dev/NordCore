@@ -17,6 +17,7 @@ public sealed class ModManager
     private readonly ModDeployer _deployer;
     private readonly AnimationBuilder? _animations;
     private readonly BodyBuilder? _bodies;
+    private readonly string? _prefsFile;
 
     private sealed record Item(string Id, bool Enabled);
 
@@ -25,8 +26,10 @@ public sealed class ModManager
 
     public ModManager(
         ProfileStore profiles, ModLibrary library,
-        ModDeployer deployer, Version? gameVersion = null, AnimationBuilder? animations = null, BodyBuilder? bodies = null)
+        ModDeployer deployer, Version? gameVersion = null, AnimationBuilder? animations = null, BodyBuilder? bodies = null,
+        string? prefsFile = null)
     {
+        _prefsFile = prefsFile;
         _bodies = bodies;
         _animations = animations;
         GameVersion = gameVersion;
@@ -39,13 +42,15 @@ public sealed class ModManager
     {
         var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NordCore");
         var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(game.Folder.TrimEnd('\\').ToLowerInvariant())))[..16];
+        var settings = GraphicsSettings.SettingsFolder(game.Store);
         return new ModManager(
             profiles,
             new ModLibrary(Path.Combine(root, "mods")),
             new ModDeployer(game.Folder, Path.Combine(root, "deployed", key + ".json"), Path.Combine(root, "replaced")),
             game.Version,
             new AnimationBuilder(Path.Combine(root, "generated", key), new PandoraTool(Path.Combine(root, "tools", "pandora"))),
-            new BodyBuilder(Path.Combine(root, "generated", key + "-body"), new BodySlideTool(Path.Combine(root, "tools", "bodyslide"))));
+            new BodyBuilder(Path.Combine(root, "generated", key + "-body"), new BodySlideTool(Path.Combine(root, "tools", "bodyslide"))),
+            Path.Combine(settings, "SkyrimPrefs.ini"));
     }
 
     /// <summary>Das Werkzeug für Animationen, falls es noch fehlt und eine aktive Mod es braucht.</summary>
@@ -61,6 +66,9 @@ public sealed class ModManager
 
     /// <summary>Eine aktive Mod bringt Körperformen für BodySlide mit.</summary>
     public bool HasBodies => _bodies is not null && Mods.Any(entry => entry.Enabled && BodyCatalog.HasPresets(entry.Mod.Files));
+
+    /// <summary>Eine aktive Mod enthält Vorlagen, für die BodySlide gebraucht wird.</summary>
+    public bool NeedsBodies => _bodies is not null && Mods.Any(entry => entry.Enabled && entry.Mod.HasBodyTemplates);
 
     public IBodyTool? BodyTool => _bodies?.Tool;
 
@@ -95,6 +103,14 @@ public sealed class ModManager
     }
 
     private bool NeedsAnimations => Mods.Any(entry => entry.Enabled && entry.Mod.HasAnimations);
+
+    public Mod? ActiveEnb => Mods.LastOrDefault(entry => entry.Enabled && entry.Mod.IsEnb)?.Mod;
+
+    public bool HasEnbPreset => Mods.Any(entry => entry.Enabled && entry.Mod.IsEnbPreset);
+
+    /// <summary>ENB rechnet mit dem großen Farbumfang, sonst stimmen die Farben nicht.</summary>
+    public bool EnbNeedsRenderTargets => _prefsFile is not null && File.Exists(_prefsFile)
+        && !IniFile.SameValue(IniFile.Load(_prefsFile).Get(new("Display", "bUse64bitsHDRRenderTarget")), "1");
 
     public Version? GameVersion { get; }
 
@@ -146,7 +162,8 @@ public sealed class ModManager
 
     private Mod Reinstall(Mod mod, ModAnalysis analysis, Func<Action, Mod> replace)
     {
-        if (mod.IsSkse != Skse.IsSkse(analysis.Files.Select(file => file.Target)))
+        var targets = analysis.Files.Select(file => file.Target).ToList();
+        if (mod.IsSkse != Skse.IsSkse(targets) || mod.IsEnb != Enb.IsEnb(targets))
         {
             throw new InvalidDataException($"Dieses Archiv gehört nicht zu „{mod.Name}“.");
         }
@@ -189,8 +206,13 @@ public sealed class ModManager
     private Mod Register(Mod mod, IReadOnlyList<ModEntry> entries)
     {
         // SKSE steht vorn, damit Mods seine Skripte ersetzen können und nicht umgekehrt.
-        var entry = new ModEntry(mod, false);
-        Save(mod.IsSkse ? [entry, .. entries] : [.. entries, entry]);
+        // Dasselbe gilt für ENB und seine Presets und für den Grundkörper und seine Aufsätze.
+        var first = mod.IsSkse || mod.IsEnb ? 0
+            : mod.IsBodyBase ? entries.ToList().FindIndex(entry => entry.Mod.HasBodyTemplates && !entry.Mod.IsBodyBase)
+            : -1;
+        var list = entries.ToList();
+        list.Insert(first < 0 ? list.Count : first, new ModEntry(mod, false));
+        Save(list);
         Log.Write($"Mod importiert: {mod.Name} ({mod.Files.Count} Dateien)");
         return mod;
     }
@@ -198,10 +220,10 @@ public sealed class ModManager
     /// <summary>Schaltet eine Mod im aktiven Profil um. Schlägt es fehl, gilt wieder der bisherige Stand.</summary>
     public void SetEnabled(Mod mod, bool enabled)
     {
-        // Es kann nur ein SKSE geben, ein neues löst das alte ab.
+        // Von SKSE und ENB kann es nur eines geben, ein neues löst das alte ab.
         Change(Mods.Select(entry =>
             entry.Mod.Id == mod.Id ? entry with { Enabled = enabled }
-            : enabled && mod.IsSkse && entry.Mod.IsSkse ? entry with { Enabled = false }
+            : enabled && ((mod.IsSkse && entry.Mod.IsSkse) || (mod.IsEnb && entry.Mod.IsEnb)) ? entry with { Enabled = false }
             : entry).ToList());
         Log.Write($"Mod {(enabled ? "aktiviert" : "deaktiviert")}: {mod.Name}, Profil {_profiles.Active.Name}");
     }

@@ -33,7 +33,6 @@ public sealed record ModAnalysis(
         ("Nemesis Unlimited Behavior Engine.exe", "Das ist Nemesis. Diese Aufgabe übernimmt in NordCore Pandora, du brauchst Nemesis also nicht."),
         ("Pandora Behaviour Engine+.exe", "Das ist Pandora. NordCore richtet es selbst ein, sobald eine Mod es braucht."),
         ("BodySlide.exe", "Das ist BodySlide, ein Werkzeug und keine Mod. Aktiviere eine Körper-Mod wie CBBE, dann richtet NordCore es unter „Körperform“ ein."),
-        ("d3dcompiler_46e.dll", "Das ist ENB. Es gehört nicht in den Data-Ordner, sondern direkt neben Skyrim. Das unterstützt NordCore noch nicht."),
         ("BodySlide x64.exe", "Das ist BodySlide, ein Werkzeug und keine Mod. Aktiviere eine Körper-Mod wie CBBE, dann richtet NordCore es unter „Körperform“ ein."),
     ];
 
@@ -64,6 +63,11 @@ public sealed record ModAnalysis(
             return OfSkse(archive, loader[..^Skse.LoaderName.Length]);
         }
 
+        if (Enb.ReadProgram(archive) is { } enb)
+        {
+            return enb;
+        }
+
         foreach (var (file, message) in Tools)
         {
             if (paths.Any(path => FileName(path).Equals(file, StringComparison.OrdinalIgnoreCase)))
@@ -83,6 +87,11 @@ public sealed record ModAnalysis(
             name = details.Name ?? name;
             version = details.Version ?? version;
             author = details.Author;
+        }
+
+        if (Enb.ReadPreset(archive, name, version, author) is { } preset)
+        {
+            return preset;
         }
 
         var roots = FindRoots(paths);
@@ -143,7 +152,7 @@ public sealed record ModAnalysis(
     }
 
     // Der flachste Ordner, der wie Skyrims Data-Ordner aussieht. Mehrere auf gleicher Höhe sind mehrdeutig.
-    private static List<string> FindRoots(IEnumerable<string> paths)
+    internal static List<string> FindRoots(IEnumerable<string> paths)
     {
         var roots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var path in paths)

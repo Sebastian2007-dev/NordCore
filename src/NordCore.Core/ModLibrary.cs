@@ -24,6 +24,16 @@ public sealed record Mod(
     [JsonIgnore]
     public bool HasAnimations => AnimationBuilder.IsNeededBy(Files);
 
+    /// <summary>Bringt Körperformen und Vorlagen mit und ist damit die Grundlage für andere Körper-Mods.</summary>
+    [JsonIgnore]
+    public bool IsBodyBase => HasBodyTemplates && BodyCatalog.HasPresets(Files);
+
+    [JsonIgnore]
+    public bool IsEnb => Enb.IsEnb(Files);
+
+    [JsonIgnore]
+    public bool IsEnbPreset => Enb.IsPreset(Files);
+
     [JsonIgnore]
     public bool IsSkse => Skse.IsSkse(Files);
 

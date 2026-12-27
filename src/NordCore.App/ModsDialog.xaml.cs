@@ -52,7 +52,8 @@ public partial class ModsDialog : Window
 
         SkseButton.Visibility = _manager.ActiveSkse is null ? Visibility.Visible : Visibility.Collapsed;
         PandoraButton.Visibility = _manager.MissingAnimationTool is null ? Visibility.Collapsed : Visibility.Visible;
-        BodyButton.Visibility = _manager.HasBodies ? Visibility.Visible : Visibility.Collapsed;
+        BodyButton.Visibility = _manager.HasBodies || _manager.NeedsBodies ? Visibility.Visible : Visibility.Collapsed;
+        EnbButton.Visibility = _entries.Any(entry => entry.Mod.IsEnb) ? Visibility.Collapsed : Visibility.Visible;
         EmptyText.Visibility = _entries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         DetailPanel.Visibility = _entries.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         ModList.SelectedIndex = Math.Max(_entries.ToList().FindIndex(entry => entry.Mod.Id == selectedId), _entries.Count == 0 ? -1 : 0);
@@ -87,6 +88,26 @@ public partial class ModsDialog : Window
 
     private IEnumerable<string> HintsOf(Mod mod, bool enabled)
     {
+        if (mod.IsEnb)
+        {
+            if (enabled && !_manager.HasEnbPreset)
+            {
+                yield return "ENB allein sieht unfertig aus. Importiere dazu ein ENB-Preset als weitere Mod, zum Beispiel von Nexus.";
+            }
+
+            if (enabled && _manager.EnbNeedsRenderTargets)
+            {
+                yield return "Schalte in den Grafikoptionen unter „Effekte“ die „64-Bit-Renderziele“ ein, sonst stimmen die Farben nicht.";
+            }
+
+            yield break;
+        }
+
+        if (mod.IsEnbPreset && _manager.ActiveEnb is null)
+        {
+            yield return "Das ist ein Preset für ENB. Es wirkt erst, wenn ENB in diesem Profil aktiv ist.";
+        }
+
         foreach (var hint in mod.Hints)
         {
             yield return hint;
@@ -101,7 +122,7 @@ public partial class ModsDialog : Window
         {
             if (!_manager.HasBodies)
             {
-                yield return "Diese Mod braucht eine Körper-Mod wie CBBE. Ohne sie können Modelle im Spiel fehlen.";
+                yield return "Diese Mod baut auf dem Körper CBBE auf, einer eigenen Mod, die hier noch nicht aktiv ist. Klicke links auf „Körperform“, um sie einzurichten.";
             }
             else if (_manager.Body is not { } body)
             {
@@ -167,12 +188,7 @@ public partial class ModsDialog : Window
             return;
         }
 
-        var dialog = DownloadDialog.ForSkse(_manager.GameVersion);
-        dialog.Owner = this;
-        if (dialog.ShowDialog() == true)
-        {
-            Import([dialog.Archive!]);
-        }
+        ImportFrom(DownloadDialog.ForSkse(_manager.GameVersion));
     }
 
     private void Pandora_Click(object sender, RoutedEventArgs e)
@@ -184,9 +200,35 @@ public partial class ModsDialog : Window
         }
     }
 
+    private void Enb_Click(object sender, RoutedEventArgs e) => ImportFrom(DownloadDialog.ForEnb());
+
+    private void ImportFrom(DownloadDialog dialog)
+    {
+        dialog.Owner = this;
+        if (dialog.ShowDialog() == true)
+        {
+            Import([dialog.Archive!]);
+        }
+    }
+
     private void Body_Click(object sender, RoutedEventArgs e)
     {
         var mod = Selected.Mod;
+        if (!_manager.HasBodies)
+        {
+            // Schon importiert, nur in diesem Profil noch aus.
+            if (_entries.FirstOrDefault(entry => entry.Mod.IsBodyBase) is { } body)
+            {
+                Change(body.Mod, () => _manager.SetEnabled(body.Mod, true));
+            }
+            else
+            {
+                ImportFrom(DownloadDialog.ForBody());
+            }
+
+            return;
+        }
+
         if (_manager.BodyTool is BodySlideTool { IsInstalled: false } tool)
         {
             var download = DownloadDialog.ForBodySlide();

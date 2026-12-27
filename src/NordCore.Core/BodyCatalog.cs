@@ -27,7 +27,7 @@ public sealed class BodyCatalog
     private const string TemplateFolder = Folder + "slidersets/";
 
     private readonly Dictionary<string, HashSet<string>> _groups = new(StringComparer.Ordinal);
-    private readonly List<(string Name, string Output)> _outfits = [];
+    private readonly List<(string Name, string Output, int Place)> _outfits = [];
     private readonly HashSet<string> _models;
 
     private BodyCatalog(IEnumerable<string> targets)
@@ -50,6 +50,7 @@ public sealed class BodyCatalog
     {
         var catalog = new BodyCatalog(files.Select(file => file.Target));
         var presets = new Dictionary<string, BodyPreset>(StringComparer.Ordinal);
+        var places = files.Select(file => file.ModId).Distinct().Index().ToDictionary(mod => mod.Item, mod => mod.Index);
         foreach (var file in files.Where(file => file.Target.StartsWith(Folder, StringComparison.OrdinalIgnoreCase)))
         {
             var folder = file.Target[Folder.Length..].Split('/')[0].ToLowerInvariant();
@@ -87,7 +88,7 @@ public sealed class BodyCatalog
                     break;
                 default:
                     catalog._outfits.AddRange(xml.Elements("SliderSet").Where(catalog.HasSource).Select(set => (
-                        NameOf(set), OutputOf(set))));
+                        NameOf(set), OutputOf(set), places[file.ModId])));
                     break;
             }
         }
@@ -113,9 +114,16 @@ public sealed class BodyCatalog
         .Select(variant => choice.Variants.GetValueOrDefault(variant.Output) is { } wanted && variant.Outfits.Contains(wanted) ? wanted : variant.Outfits[0])
         .Distinct().ToList();
 
-    // Gibt es nur eine Fassung, gilt sie unabhängig vom Wunsch.
-    private IEnumerable<BodyVariant> OutputsOf(BodyPreset preset, bool physics) => AllOutputsOf(preset).Select(variant =>
-        variant.Outfits.Where(name => PhysicsName.IsMatch(name) == physics).ToList() is { Count: > 0 } wanted ? variant with { Outfits = wanted } : variant);
+    // Je Mod gilt: Gibt es nur eine Fassung, bleibt sie unabhängig vom Wunsch. Sonst verlöre ein Körper wie 3BA,
+    // der sich immer bewegt, gegen den einfacheren, auf dem er aufbaut.
+    private IEnumerable<BodyVariant> OutputsOf(BodyPreset preset, bool physics) => AllOutputsOf(preset).Select(variant => variant with
+    {
+        Outfits = variant.Outfits.GroupBy(PlaceOf).SelectMany(mod =>
+            mod.Where(name => PhysicsName.IsMatch(name) == physics).ToList() is { Count: > 0 } wanted ? wanted : mod.ToList()).ToList(),
+    });
+
+    // Bei gleichen Namen gilt die weiter unten stehende Mod.
+    private int PlaceOf(string outfit) => _outfits.Where(item => item.Name == outfit).Max(item => item.Place);
 
     // Viele Mods vergessen, ihre Vorlagen einer Gruppe zuzuordnen. Fehlt das Modell sonst ganz, wäre der
     // Gegenstand im Spiel unsichtbar, deshalb werden auch solche Vorlagen gebaut.
@@ -125,7 +133,8 @@ public sealed class BodyCatalog
         var grouped = _groups.Values.SelectMany(group => group).ToHashSet(StringComparer.Ordinal);
         foreach (var group in _outfits.GroupBy(outfit => outfit.Output, StringComparer.OrdinalIgnoreCase))
         {
-            var names = group.Select(outfit => outfit.Name).Distinct().ToList();
+            // Wie bei Dateien gewinnt die Mod, die weiter unten steht. Innerhalb einer Mod zählt deren Reihenfolge.
+            var names = group.OrderByDescending(outfit => outfit.Place).Select(outfit => outfit.Name).Distinct().ToList();
             var outfits = names.Where(members.Contains).ToList();
             if (outfits.Count == 0 && !HasModel(group.Key))
             {
