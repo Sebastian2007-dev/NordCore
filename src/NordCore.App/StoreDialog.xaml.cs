@@ -8,6 +8,7 @@ public partial class StoreDialog : Window
     public StoreDialog()
     {
         InitializeComponent();
+        DarkTitleBar.Apply(this);
     }
 
     public GameStore SelectedStore { get; private set; }

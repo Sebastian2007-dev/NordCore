@@ -24,6 +24,10 @@ Weil der Direktstart den Bethesda-Launcher umgeht, bietet NordCore dessen Grafik
 
 Nicht enthalten: die Auswahl der Grafikkarte (`iAdapter`).
 
+## 2026-12-27: Düster-nordisches Design
+
+Dunkle Steintöne, Silber und Eisblau, Serifenschrift für Titel. Alle Farben und Vorlagen stehen in `src/NordCore.App/Theme.xaml`. Das Titelbild gehört Bethesda und liegt deshalb **nicht** im Repo: NordCore lädt es zur Laufzeit aus dem Steam-Zwischenspeicher des Nutzers. Fehlt es, etwa bei GOG ohne Steam, erscheint ein dunkler Verlauf. Auch Screenshots mit dem Bild gehören nicht ins Repo.
+
 ## Offen
 
 Die offenen Fragen stehen im [Entwicklungsplan](../NordCore_Entwicklungsplan.md), Abschnitt 9.

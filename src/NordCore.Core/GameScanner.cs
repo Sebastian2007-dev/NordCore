@@ -8,10 +8,12 @@ public static class GameScanner
 {
     public const string SteamAppId = "489830";
 
+    public static string? SteamRoot { get; } =
+        Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string;
+
     public static IReadOnlyList<GameInstallation> Scan()
     {
-        var steamRoot = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string;
-        var steam = steamRoot is null ? [] : FindSteamFolders(steamRoot);
+        var steam = SteamRoot is null ? [] : FindSteamFolders(SteamRoot);
 
         return Collect(
             steam.Select(folder => (folder, GameStore.Steam))

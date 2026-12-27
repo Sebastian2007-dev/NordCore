@@ -1,24 +1,55 @@
 <Window x:Class="NordCore.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="NordCore" Width="1000" Height="640"
-        WindowStartupLocation="CenterScreen">
-    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="800">
-        <TextBlock Text="NordCore" FontSize="40" HorizontalAlignment="Center" />
-        <TextBlock x:Name="VersionText" HorizontalAlignment="Center" />
+        Title="NordCore" Width="1120" Height="680" MinWidth="820" MinHeight="560"
+        Style="{StaticResource NordWindow}" WindowStartupLocation="CenterScreen">
+    <Grid x:Name="Backdrop">
+        <Grid.Background>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Color="#0D1115" Offset="0" />
+                <GradientStop Color="#2B3843" Offset="1" />
+            </LinearGradientBrush>
+        </Grid.Background>
 
-        <TextBlock x:Name="GameText" FontSize="20" Margin="0,32,0,0" HorizontalAlignment="Center" />
-        <TextBlock x:Name="FolderText" Margin="0,4,0,0" TextWrapping="Wrap" HorizontalAlignment="Center" />
-        <TextBlock x:Name="MessageText" Margin="0,12,0,0" Foreground="Firebrick" TextWrapping="Wrap"
-                   HorizontalAlignment="Center" />
+        <!-- Abdunklung, damit die Schrift auf jedem Bild lesbar bleibt -->
+        <Rectangle>
+            <Rectangle.Fill>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                    <GradientStop Color="#F20D1115" Offset="0" />
+                    <GradientStop Color="#D90D1115" Offset="0.32" />
+                    <GradientStop Color="#000D1115" Offset="0.65" />
+                </LinearGradientBrush>
+            </Rectangle.Fill>
+        </Rectangle>
 
-        <Button x:Name="PlayButton" Content="Spielen" FontSize="22" Width="240" Padding="0,12" Margin="0,24,0,0"
-                HorizontalAlignment="Center" Click="Play_Click" />
+        <DockPanel Margin="56,44,56,40">
+            <StackPanel DockPanel.Dock="Top" HorizontalAlignment="Left">
+                <TextBlock Text="N O R D C O R E" FontFamily="{StaticResource TitleFont}" FontSize="44" />
+                <Grid Margin="0,8,0,0">
+                    <Rectangle Height="1" Fill="{StaticResource MutedBrush}" />
+                    <Rectangle Width="9" Height="9" Fill="{StaticResource NightBrush}" Stroke="{StaticResource MutedBrush}"
+                               RenderTransformOrigin="0.5,0.5">
+                        <Rectangle.RenderTransform>
+                            <RotateTransform Angle="45" />
+                        </Rectangle.RenderTransform>
+                    </Rectangle>
+                </Grid>
+                <TextBlock x:Name="VersionText" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0" />
+            </StackPanel>
 
-        <StackPanel x:Name="SelectionPanel" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,24,0,0">
-            <Button Content="Neu scannen" Padding="16,8" Margin="0,0,12,0" Click="Scan_Click" />
-            <Button Content="Ordner auswählen …" Padding="16,8" Margin="0,0,12,0" Click="Browse_Click" />
-            <Button x:Name="GraphicsButton" Content="Grafikoptionen …" Padding="16,8" Click="Graphics_Click" />
-        </StackPanel>
-    </StackPanel>
+            <StackPanel x:Name="SelectionPanel" DockPanel.Dock="Bottom" Orientation="Horizontal">
+                <Button Content="Neu scannen" Margin="0,0,12,0" Click="Scan_Click" />
+                <Button Content="Ordner auswählen …" Margin="0,0,12,0" Click="Browse_Click" />
+                <Button x:Name="GraphicsButton" Content="Grafikoptionen …" Click="Graphics_Click" />
+            </StackPanel>
+
+            <StackPanel HorizontalAlignment="Left" VerticalAlignment="Center" MaxWidth="460">
+                <TextBlock x:Name="GameText" FontFamily="{StaticResource TitleFont}" FontSize="24" TextWrapping="Wrap" />
+                <TextBlock x:Name="FolderText" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0" TextWrapping="Wrap" />
+                <Button x:Name="PlayButton" Content="Spielen" Style="{StaticResource PlayButtonStyle}"
+                        HorizontalAlignment="Left" Margin="0,28,0,0" Click="Play_Click" />
+                <TextBlock x:Name="MessageText" Foreground="{StaticResource WarningBrush}" Margin="0,16,0,0" TextWrapping="Wrap" />
+            </StackPanel>
+        </DockPanel>
+    </Grid>
 </Window>

@@ -17,6 +17,7 @@ public partial class GraphicsDialog : Window
     public GraphicsDialog(GraphicsSettings settings)
     {
         InitializeComponent();
+        DarkTitleBar.Apply(this);
         _settings = settings;
         foreach (var option in settings.Options)
         {

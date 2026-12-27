@@ -1,5 +1,7 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using NordCore.Core;
@@ -16,11 +18,42 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        DarkTitleBar.Apply(this);
+        LoadArtwork();
         VersionText.Text = $"Version {AppInfo.Version}";
         ShowGame();
         ContentRendered += (_, _) => RestoreOrScan();
         _timer.Tick += (_, _) => UpdateSession();
         _timer.Start();
+    }
+
+    // Ohne Bild bleibt der dunkle Verlauf aus dem XAML stehen.
+    private void LoadArtwork()
+    {
+        if (SteamArtwork.FindHero(GameScanner.SteamRoot) is not { } file)
+        {
+            return;
+        }
+
+        try
+        {
+            var image = new BitmapImage();
+            image.BeginInit();
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.UriSource = new Uri(Path.GetFullPath(file));
+            image.EndInit();
+            Backdrop.Background = new ImageBrush(image)
+            {
+                Stretch = Stretch.UniformToFill,
+                AlignmentX = AlignmentX.Right,
+                // Rückt den Helm nach rechts, neben die Schrift.
+                RelativeTransform = new TranslateTransform(0.18, 0),
+            };
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or FormatException)
+        {
+            Log.Write($"Titelbild nicht lesbar: {file}: {e.Message}");
+        }
     }
 
     private void RestoreOrScan()

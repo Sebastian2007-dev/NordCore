@@ -93,7 +93,7 @@ Oberfläche und Spielintegration werden bewusst parallel entwickelt. Eine endgü
 
 ### 1A – Oberfläche
 
-- [ ] Eigene visuelle Richtung und Bedienkonzept ausprobieren.
+- [x] Eigene visuelle Richtung und Bedienkonzept ausprobieren.
 - [ ] Hauptfenster mit Navigation und Startseite entwickeln.
 - [ ] Spielstatus und aktive Instanz sichtbar machen.
 - [ ] Bereiche für Mods, Instanzen, Einstellungen und später benötigte Funktionen vorbereiten.

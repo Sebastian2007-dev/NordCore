@@ -25,3 +25,9 @@ Nach jeder Sitzung kurz notieren: Was funktioniert, was ist offen, womit geht es
 - **Funktioniert:** Gesamtqualität, Auflösung, Anzeigemodus, Kantenglättung und Einzeloptionen. Fenstermodus mit 1280 × 720 im echten Spiel geprüft.
 - **Offen:** Auswahl der Grafikkarte; erster Start ganz ohne INI-Dateien ist nicht praktisch getestet.
 - **Nächste Quest:** Oberfläche gestalten (Phase 1A) oder erste Profile (Phase 2).
+
+## 2026-12-27: Nordisches Design
+
+- **Funktioniert:** Einheitliches dunkles Theme in allen Fenstern, Skyrim-Titelbild aus dem Steam-Zwischenspeicher.
+- **Offen:** Eigenes Programmsymbol, Navigation.
+- **Nächste Quest:** Erste Profile (Phase 2), dabei die Navigation einführen.
