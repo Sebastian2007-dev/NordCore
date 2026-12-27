@@ -255,6 +255,7 @@ public sealed class FomodInstaller
         chosen.AddRange(_conditional.Where(item => item.Condition(final)).SelectMany(item => item.Files));
 
         // Höhere Priorität gewinnt, bei gleicher die spätere Angabe.
+        var wanted = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var targets = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var skipped = new List<string>();
         foreach (var file in chosen.OrderBy(file => file.Priority))
@@ -269,20 +270,27 @@ public sealed class FomodInstaller
                     path = path["data/".Length..];
                 }
 
-                if (ModAnalysis.IsAllowed(path))
-                {
-                    targets[path] = source;
-                }
-                else
-                {
-                    skipped.Add(source);
-                }
+                wanted[path] = source;
             }
 
             if (!found)
             {
                 // Kommt oft vor: Viele Installer verweisen für "nichts tun" auf einen leeren Ordner.
                 Log.Write($"Installer nennt etwas, das im Archiv fehlt oder leer ist: {file.Source}");
+            }
+        }
+
+        var relocate = Enb.RelocatePreset(wanted.Keys);
+        foreach (var (path, source) in wanted)
+        {
+            var target = relocate(path) ?? (ModAnalysis.IsAllowed(path) ? path : "");
+            if (target.Length > 0)
+            {
+                targets[target] = source;
+            }
+            else
+            {
+                skipped.Add(source);
             }
         }
 

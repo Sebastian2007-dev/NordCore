@@ -92,3 +92,9 @@ Nach jeder Sitzung kurz notieren: Was funktioniert, was ist offen, womit geht es
 - **Erkenntnis:** Open RaceMenu ist kein Ersatz für RaceMenu, sondern eine neue Oberfläche dafür und braucht RaceMenu 0.5.0.0.
 - **Offen:** Im echten Spiel ansehen und mit `skse64.log` vergleichen. Braucht eine Mod eine andere ohne Plugin-Eintrag, wie Open RaceMenu, erkennt NordCore das nicht.
 - **Nächste Quest:** Ergebnis aus `skse64.log` nach dem Spiel auswerten, fehlende Mods direkt über ihren Link öffnen.
+
+## 2026-12-28: Mod-Manager abgerundet
+
+- **Funktioniert:** Spielbericht mit Absturzhinweisen, automatische Sicherung der Spielstände mit Zurückholen, eigene Regeln für die Ladereihenfolge, Wege zu fehlenden Mods, ENB-Presets mit Auswahl-Installer. Auswertung mit einem echten `skse64.log` und einem echten Bericht von Crash Logger geprüft.
+- **Offen:** Im echten Spiel prüfen, vor allem ein echter Absturz über das Ereignisprotokoll von Windows. Die Adresse der Nexus-Suche ließ sich nicht automatisch prüfen. ENB-Presets sind nur mit nachgebauten Archiven getestet.
+- **Nächste Quest:** Paket 2: Nexus-Regeln klären, Downloads annehmen, Updates erkennen, Modlisten teilen.

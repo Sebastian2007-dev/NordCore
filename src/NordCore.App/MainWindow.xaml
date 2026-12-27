@@ -69,6 +69,8 @@
                 <CheckBox x:Name="SoundSwitch" Style="{StaticResource SwitchStyle}" HorizontalAlignment="Left" Margin="124,10,0,0"
                           AutomationProperties.Name="Spielton" Click="Sound_Click" />
                 <TextBlock x:Name="MessageText" Foreground="{StaticResource WarningBrush}" Margin="0,16,0,0" TextWrapping="Wrap" />
+                <Button x:Name="ReportButton" Content="Bericht ansehen" HorizontalAlignment="Left" Margin="0,10,0,0"
+                        Visibility="Collapsed" Click="Report_Click" />
             </StackPanel>
         </DockPanel>
 

@@ -7,15 +7,25 @@ namespace NordCore.Core;
 internal static class PluginSorter
 {
     public static List<string> Sort(
-        IReadOnlyList<ModPlugin> plugins, LoadOrderRules rules, RuleContext context, Func<ModPlugin, PluginContent> contentOf)
+        IReadOnlyList<ModPlugin> plugins, LoadOrderRules rules, RuleContext context, Func<ModPlugin, PluginContent> contentOf,
+        IReadOnlyList<OwnOrderRule>? own = null, Action<OwnOrderRule>? rejected = null)
     {
+        own ??= [];
+        var masters = plugins.ToLookup(plugin => plugin.IsMaster, plugin => plugin.Name);
+        foreach (var rule in own.Where(rule => masters[true].Contains(rule.Plugin, StringComparer.OrdinalIgnoreCase)
+            && masters[false].Contains(rule.After, StringComparer.OrdinalIgnoreCase)))
+        {
+            rejected?.Invoke(rule);
+        }
+
         // Skyrim lädt Master immer zuerst, deshalb werden beide Teile für sich geordnet.
         return plugins.GroupBy(plugin => plugin.IsMaster).OrderByDescending(part => part.Key)
-            .SelectMany(part => SortPart(part.ToList(), rules, context, contentOf)).ToList();
+            .SelectMany(part => SortPart(part.ToList(), rules, context, contentOf, own, rejected)).ToList();
     }
 
     private static IEnumerable<string> SortPart(
-        List<ModPlugin> plugins, LoadOrderRules rules, RuleContext context, Func<ModPlugin, PluginContent> contentOf)
+        List<ModPlugin> plugins, LoadOrderRules rules, RuleContext context, Func<ModPlugin, PluginContent> contentOf,
+        IReadOnlyList<OwnOrderRule> own, Action<OwnOrderRule>? rejected)
     {
         var graph = new Graph(plugins.Count);
         var index = plugins.Index().ToDictionary(item => item.Item.Name, item => item.Index, StringComparer.OrdinalIgnoreCase);
@@ -35,6 +45,15 @@ internal static class PluginSorter
         }
 
         order.ForEach(i => After(i, plugins[i].Masters));
+        // Eigene Regeln gehen der Liste vor, nur an Mastern kommt niemand vorbei.
+        foreach (var rule in own)
+        {
+            if (index.TryGetValue(rule.Plugin, out var plugin) && index.TryGetValue(rule.After, out var earlier) && !graph.TryAdd(earlier, plugin))
+            {
+                rejected?.Invoke(rule);
+            }
+        }
+
         order.ForEach(i => After(i, known[i].Requires.Concat(known[i].After).Where(file => context.IsTrue(file.Condition)).Select(file => file.Name)));
 
         var members = order.ToLookup(i => known[i].Group, StringComparer.Ordinal);

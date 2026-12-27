@@ -6,22 +6,35 @@ using NordCore.Core;
 
 namespace NordCore.App;
 
-/// <summary>Zeigt, in welcher Reihenfolge Skyrim die Plugins lädt und was über sie bekannt ist.</summary>
-public partial class LoadOrderDialog : Window
+/// <summary>Zeigt, in welcher Reihenfolge Skyrim die Plugins lädt, was über sie bekannt ist und eigene Regeln dazu.</summary>
+public partial class LoadOrderDialog : ManagerDialog
 {
     // Name ist null beim Eintrag für das Spiel insgesamt.
     private readonly List<(string? Name, string Title, string Source)> _items = [];
-    private readonly LoadOrder _order;
+    private string? _selected;
 
-    public LoadOrderDialog(LoadOrder order, IReadOnlyList<Mod> mods, DateTime? rulesUpdated)
+    public LoadOrderDialog(ModManager manager)
+        : base(manager)
     {
         InitializeComponent();
-        _order = order;
+        _selected = manager.Order.Notes.FirstOrDefault(note => note.IsError)?.Plugin;
+        ShowState(null);
+    }
+
+    protected override TextBlock ErrorBlock => ErrorText;
+
+    protected override void ShowState(string? selectedId)
+    {
+        var order = Manager.Order;
+        var selected = _selected;
+        _items.Clear();
+        PluginList.Items.Clear();
         if (order.Notes.Any(note => note.Plugin is null))
         {
             _items.Add((null, "Skyrim", "Allgemeine Hinweise"));
         }
 
+        var mods = Manager.Mods.Where(entry => entry.Enabled).Select(entry => entry.Mod).ToList();
         foreach (var (index, plugin) in order.Plugins.Index())
         {
             // Bei gleichnamigen Plugins gilt das der letzten Mod.
@@ -43,22 +56,65 @@ public partial class LoadOrderDialog : Window
         }
 
         RulesText.Text = order.HasRules
-            ? $"Regeln des LOOT-Projekts, Stand {rulesUpdated:dd.MM.yyyy}."
+            ? $"Regeln des LOOT-Projekts, Stand {Manager.Rules?.Updated:dd.MM.yyyy}."
             : "Die Regeln des LOOT-Projekts fehlen noch. Bis NordCore sie laden kann, gilt eine einfache Reihenfolge.";
-        PluginList.SelectedIndex = _items.Count == 0 ? -1 : Math.Max(0, _items.FindIndex(item => NotesOf(item.Name).Any(note => note.IsError)));
+        PluginList.SelectedIndex = _items.Count == 0 ? -1 : Math.Max(0, _items.FindIndex(item => item.Name == selected));
+        PluginList.ScrollIntoView(PluginList.SelectedItem);
     }
 
-    private IEnumerable<LoadOrderNote> NotesOf(string? plugin) => _order.Notes.Where(note => note.Plugin == plugin);
+    private IEnumerable<LoadOrderNote> NotesOf(string? plugin) => Manager.Order.Notes.Where(note => note.Plugin == plugin);
 
     private void Plugin_Changed(object sender, SelectionChangedEventArgs e)
     {
+        if (PluginList.SelectedIndex < 0)
+        {
+            return;
+        }
+
         var (name, title, source) = _items[PluginList.SelectedIndex];
+        _selected = name;
         NameText.Text = name ?? title;
         SourceText.Text = source;
         var notes = NotesOf(name).ToList();
-        Show(ErrorText, notes.Where(note => note.IsError));
+        Show(ProblemText, notes.Where(note => note.IsError));
         Show(WarningText, notes.Where(note => !note.IsError));
-        FineText.Visibility = notes.Count == 0 && _order.HasRules ? Visibility.Visible : Visibility.Collapsed;
+        FineText.Visibility = notes.Count == 0 && Manager.Order.HasRules ? Visibility.Visible : Visibility.Collapsed;
+        RulePanel.Visibility = name is null ? Visibility.Collapsed : Visibility.Visible;
+        if (name is not null)
+        {
+            ShowRules(name);
+        }
+    }
+
+    private void ShowRules(string plugin)
+    {
+        OwnRulePanel.Children.Clear();
+        var rules = Manager.OwnRules.Where(rule => rule.Plugin == plugin).ToList();
+        foreach (var rule in rules)
+        {
+            var button = new Button { Content = "Löschen", VerticalAlignment = VerticalAlignment.Center };
+            AutomationProperties.SetName(button, $"Regel nach {rule.After} löschen");
+            button.Click += (_, _) => Change(null, () => Manager.RemoveOwnRule(rule));
+            DockPanel.SetDock(button, Dock.Right);
+            var row = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
+            row.Children.Add(button);
+            row.Children.Add(new TextBlock { Text = $"Lädt nach {rule.After}", TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 16, 0) });
+            OwnRulePanel.Children.Add(row);
+        }
+
+        AfterPicker.ItemsSource = Manager.Order.Plugins.Where(other => other != plugin && rules.All(rule => rule.After != other)).ToList();
+        AfterPicker.SelectedIndex = -1;
+        AddButton.IsEnabled = false;
+    }
+
+    private void After_Changed(object sender, SelectionChangedEventArgs e) => AddButton.IsEnabled = AfterPicker.SelectedItem is not null;
+
+    private void Add_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selected is { } plugin && AfterPicker.SelectedItem is string after)
+        {
+            Change(null, () => Manager.AddOwnRule(new OwnOrderRule(plugin, after)));
+        }
     }
 
     private static void Show(TextBlock block, IEnumerable<LoadOrderNote> notes)

@@ -16,6 +16,24 @@ public static class GameLauncher
         return ids;
     }
 
+    /// <summary>Startzeit des laufenden Spiels, auch wenn NordCore es nicht selbst gestartet hat.</summary>
+    public static DateTime? GameStartedUtc()
+    {
+        var processes = Process.GetProcessesByName("SkyrimSE");
+        try
+        {
+            return processes.Length == 0 ? null : processes[0].StartTime.ToUniversalTime();
+        }
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException)
+        {
+            return null;
+        }
+        finally
+        {
+            Array.ForEach(processes, process => process.Dispose());
+        }
+    }
+
     public static bool IsLauncherOpen() => IsRunning("SkyrimSELauncher");
 
     /// <summary>Liefert null bei Erfolg, sonst eine verständliche Fehlermeldung.</summary>

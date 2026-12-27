@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 using Microsoft.Win32;
@@ -64,6 +65,21 @@ public partial class DownloadDialog : Window
         "Lade die Hauptdatei „Caliente's Beautiful Bodies Enhancer -CBBE-“ herunter.",
         BodySlideTool.BodyPage,
         BodySlideTool.BodyDownloads(Skse.DownloadFolder));
+
+    /// <summary>Eine Mod, die eine andere braucht. Der Name des Archivs ist unbekannt, deshalb zählt nur der Inhalt.</summary>
+    public static DownloadDialog ForMissing(string needing, MissingFile missing) => new(
+        "Fehlende Mod holen",
+        $"„{needing}“ braucht {missing.Name}. Lade die Mod herunter, NordCore übernimmt sie dann von selbst.",
+        missing.Link is null
+            ? $"Die genaue Seite kennt NordCore nicht. Es öffnet die Suche auf Nexus. Gesucht wird die Mod, die {missing.File} enthält."
+            : $"Gesucht wird das Archiv, das {missing.File} enthält.",
+        Uri.TryCreate(missing.Link, UriKind.Absolute, out var link) && link.Scheme is "https" or "http"
+            ? link.AbsoluteUri
+            : $"https://www.nexusmods.com/games/skyrimspecialedition/mods?keyword={Uri.EscapeDataString(Path.GetFileNameWithoutExtension(missing.File))}",
+        new DownloadWatcher(
+            Skse.DownloadFolder, _ => true,
+            archive => archive.Files.Any(file => $"/{file.Path}".EndsWith("/" + missing.File.Replace('\\', '/'), StringComparison.OrdinalIgnoreCase)),
+            TimeSpan.FromDays(7)));
 
     private async Task Look()
     {

@@ -3,7 +3,13 @@ using System.Text.RegularExpressions;
 namespace NordCore.Core;
 
 /// <summary>Ein Hinweis zu einem Plugin, bei Plugin = null zum Spiel insgesamt.</summary>
-public sealed record LoadOrderNote(string? Plugin, bool IsError, string Text);
+public sealed record LoadOrderNote(string? Plugin, bool IsError, string Text, MissingFile? Missing = null);
+
+/// <summary>Etwas, das ein Plugin braucht und das hier fehlt. Link führt zur Seite der Mod.</summary>
+public sealed record MissingFile(string File, string Name, string? Link);
+
+/// <summary>Eine eigene Regel: Plugin lädt nach After.</summary>
+public sealed record OwnOrderRule(string Plugin, string After);
 
 /// <summary>Die Reihenfolge, in der Skyrim die Plugins der Mods lädt. HasRules ist false, solange die Regelliste fehlt.</summary>
 public sealed record LoadOrder(IReadOnlyList<string> Plugins, IReadOnlyList<LoadOrderNote> Notes, bool HasRules)
@@ -14,26 +20,32 @@ public sealed record LoadOrder(IReadOnlyList<string> Plugins, IReadOnlyList<Load
 
     /// <param name="plugins">In der Reihenfolge der Mods.</param>
     /// <param name="fileOf">Wo das Plugin liegt.</param>
-    internal static LoadOrder Create(IReadOnlyList<ModPlugin> plugins, LoadOrderRules? rules, RuleContext context, Func<string, string> fileOf)
+    internal static LoadOrder Create(IReadOnlyList<ModPlugin> plugins, LoadOrderRules? rules, RuleContext context, Func<string, string> fileOf,
+        IReadOnlyList<OwnOrderRule>? own = null)
     {
-        if (rules is null)
+        if (rules is null && own is not { Count: > 0 })
         {
             return new LoadOrder(PluginList.Sort(plugins), [], false);
         }
 
         // Bei gleichen Namen liegt nur ein Plugin im Spielordner.
         plugins = plugins.DistinctBy(plugin => plugin.Name, StringComparer.OrdinalIgnoreCase).ToList();
-        var order = PluginSorter.Sort(plugins, rules, context, plugin => PluginContent.Read(fileOf(plugin.Name), plugin));
-        var notes = NotesOf(null, rules.Globals, context)
-            .Concat(order.SelectMany(plugin => NotesOf(plugin, rules.For(plugin), context, fileOf(plugin)))).Distinct().ToList();
-        return new LoadOrder(order, notes, true);
+        var known = rules ?? new LoadOrderRules();
+        var rejected = new List<OwnOrderRule>();
+        var order = PluginSorter.Sort(plugins, known, context, plugin => PluginContent.Read(fileOf(plugin.Name), plugin), own, rejected.Add);
+        var notes = NotesOf(null, known.Globals, context)
+            .Concat(order.SelectMany(plugin => NotesOf(plugin, known.For(plugin), context, fileOf(plugin))))
+            .Concat(rejected.Select(rule => new LoadOrderNote(rule.Plugin, false, RejectionOf(rule)))).Distinct().ToList();
+        return new LoadOrder(order, notes, rules is not null);
     }
+
+    internal static string RejectionOf(OwnOrderRule rule) => $"Deine Regel „nach {rule.After} laden“ geht nicht, weil {rule.After} selbst erst nach {rule.Plugin} laden darf.";
 
     private static IEnumerable<LoadOrderNote> NotesOf(string plugin, PluginRules rules, RuleContext context, string file)
     {
         foreach (var needed in rules.Requires.Where(item => !IsPresent(item, context) && !OwnTools.IsMatch(item.Name) && context.IsTrue(item.Condition)))
         {
-            yield return new LoadOrderNote(plugin, true, $"Braucht {NameOf(needed)}, das hier fehlt.");
+            yield return new LoadOrderNote(plugin, true, $"Braucht {NameOf(needed)}, das hier fehlt.", new MissingFile(needed.Name, needed.Display ?? needed.Name, needed.Link));
         }
 
         foreach (var other in rules.Conflicts.Where(item => IsPresent(item, context) && context.IsTrue(item.Condition)))

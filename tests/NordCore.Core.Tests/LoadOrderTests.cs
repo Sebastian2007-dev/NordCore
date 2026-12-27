@@ -112,7 +112,7 @@ public sealed class LoadOrderTests : IDisposable
         Assert.Equal(
             [
                 new(null, true, "Kein Loader"),
-                new("A.esp", true, "Braucht Die Fehlende (Fehlt.esp), das hier fehlt."),
+                new("A.esp", true, "Braucht Die Fehlende (Fehlt.esp), das hier fehlt.", new("Fehlt.esp", "Die Fehlende", "https://example.com")),
                 new("A.esp", true, "Verträgt sich nicht mit Z.esp."),
                 new("A.esp", false, "Hole Patch."),
             ],

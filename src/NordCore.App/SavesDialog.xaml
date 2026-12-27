@@ -1,0 +1,32 @@
+<local:ManagerDialog x:Class="NordCore.App.SavesDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:NordCore.App"
+        Title="Spielstände" Width="900" Height="560"
+        Style="{StaticResource NordDialog}" WindowStartupLocation="CenterOwner">
+    <DockPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+            <Button DockPanel.Dock="Right" Content="Schließen" IsCancel="True" />
+            <Button DockPanel.Dock="Left" Content="Jetzt sichern" Margin="0,0,16,0" Click="Create_Click" />
+            <TextBlock x:Name="ErrorText" Foreground="{StaticResource WarningBrush}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0" />
+        </DockPanel>
+        <ListBox x:Name="BackupList" DockPanel.Dock="Left" Width="300" Background="Transparent" BorderThickness="0"
+                 AutomationProperties.Name="Sicherungen" ItemContainerStyle="{StaticResource CategoryStyle}"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="Backup_Changed" />
+        <Rectangle DockPanel.Dock="Left" Width="1" Fill="{StaticResource LineBrush}" Margin="16,0,28,0" />
+        <Grid>
+            <TextBlock x:Name="EmptyText" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" VerticalAlignment="Center" TextAlignment="Center"
+                       Text="Noch keine Sicherung. NordCore legt sie an, wenn sich deine Mods geändert haben und du spielst." />
+            <ScrollViewer x:Name="DetailPanel" VerticalScrollBarVisibility="Auto" Focusable="False">
+                <StackPanel Margin="0,0,20,0">
+                    <TextBlock x:Name="NameText" FontSize="29" TextWrapping="Wrap" />
+                    <TextBlock x:Name="SourceText" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                    <TextBlock x:Name="ContentText" TextWrapping="Wrap" Margin="0,18,0,0" />
+                    <Button Content="Zurückholen" HorizontalAlignment="Left" Margin="0,22,0,0" Click="Restore_Click" />
+                    <TextBlock Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,18,0,0"
+                               Text="Neuere Spielstände bleiben beim Zurückholen erhalten. Mods schaltet NordCore dabei nicht um: Stelle sie so ein, wie sie zu diesem Spielstand passen." />
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </DockPanel>
+</local:ManagerDialog>

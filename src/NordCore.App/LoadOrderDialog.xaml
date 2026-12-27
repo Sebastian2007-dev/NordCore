@@ -1,12 +1,16 @@
-<Window x:Class="NordCore.App.LoadOrderDialog"
+<local:ManagerDialog x:Class="NordCore.App.LoadOrderDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Ladereihenfolge" Width="940" Height="600"
+        xmlns:local="clr-namespace:NordCore.App"
+        Title="Ladereihenfolge" Width="960" Height="640"
         Style="{StaticResource NordDialog}" WindowStartupLocation="CenterOwner">
     <DockPanel>
         <DockPanel DockPanel.Dock="Bottom" Margin="0,18,0,0">
-            <Button DockPanel.Dock="Right" Content="Schließen" IsCancel="True" IsDefault="True" />
-            <TextBlock x:Name="RulesText" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0" />
+            <Button DockPanel.Dock="Right" Content="Schließen" IsCancel="True" />
+            <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                <TextBlock x:Name="RulesText" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" />
+                <TextBlock x:Name="ErrorText" Foreground="{StaticResource WarningBrush}" TextWrapping="Wrap" />
+            </StackPanel>
         </DockPanel>
         <ListBox x:Name="PluginList" DockPanel.Dock="Left" Width="380" Background="Transparent" BorderThickness="0"
                  AutomationProperties.Name="Plugins" ItemContainerStyle="{StaticResource CategoryStyle}"
@@ -16,13 +20,20 @@
             <StackPanel Margin="0,0,20,0">
                 <TextBlock x:Name="NameText" FontSize="29" TextWrapping="Wrap" />
                 <TextBlock x:Name="SourceText" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
-                <TextBlock x:Name="ErrorText" Foreground="{StaticResource WarningBrush}" TextWrapping="Wrap" Margin="0,18,0,0" />
+                <TextBlock x:Name="ProblemText" Foreground="{StaticResource WarningBrush}" TextWrapping="Wrap" Margin="0,18,0,0" />
                 <TextBlock x:Name="WarningText" TextWrapping="Wrap" Margin="0,18,0,0" />
                 <TextBlock x:Name="FineText" Foreground="{StaticResource IceBrush}" TextWrapping="Wrap" Margin="0,18,0,0"
                            Text="Keine Probleme bekannt." />
+                <StackPanel x:Name="RulePanel" Margin="0,24,0,0">
+                    <TextBlock Text="Eigene Regel" FontSize="23" />
+                    <StackPanel x:Name="OwnRulePanel" />
+                    <TextBlock Text="Soll erst laden nach:" Foreground="{StaticResource MutedBrush}" Margin="0,12,0,4" />
+                    <ComboBox x:Name="AfterPicker" MaxDropDownHeight="260" AutomationProperties.Name="Soll laden nach" SelectionChanged="After_Changed" />
+                    <Button x:Name="AddButton" Content="Regel merken" HorizontalAlignment="Left" Margin="0,12,0,0" Click="Add_Click" />
+                </StackPanel>
                 <TextBlock Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,22,0,0"
-                           Text="NordCore sortiert von selbst. Ändern zwei Plugins dasselbe, gilt das weiter unten." />
+                           Text="NordCore sortiert von selbst, eigene Regeln brauchst du nur in Ausnahmen. Ändern zwei Plugins dasselbe, gilt das weiter unten." />
             </StackPanel>
         </ScrollViewer>
     </DockPanel>
-</Window>
+</local:ManagerDialog>

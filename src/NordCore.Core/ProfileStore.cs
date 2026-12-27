@@ -112,7 +112,7 @@ public sealed class ProfileStore
         FinishPending();
         var profile = new Profile(NewId(), name.Trim(), Active.SharedSavePath);
         Capture(profile);
-        foreach (var list in new[] { ModManager.ListName, ModManager.BodyName })
+        foreach (var list in new[] { ModManager.ListName, ModManager.BodyName, ModManager.OrderName })
         {
             CopyOrDelete(Path.Combine(ProfileFolder(Active), list), Path.Combine(ProfileFolder(profile), list));
         }
@@ -193,6 +193,9 @@ public sealed class ProfileStore
 
         ini.Save(file);
     }
+
+    /// <summary>Der Ordner, in dem Skyrim mit diesem Profil speichert.</summary>
+    public string SaveFolder(Profile profile) => Path.GetFullPath(Path.Combine(_iniFolder, ReadSavePath(CurrentSkyrimIni(profile))));
 
     private static string OwnSavePath(Profile profile) => $@"Saves\NordCore-{profile.Id}\";
 

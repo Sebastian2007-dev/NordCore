@@ -120,6 +120,16 @@ public sealed class FomodInstallerTests : IDisposable
         Assert.Equal("CEHI", Selected());
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("Root")]
+    public void ENB_Presets_landen_neben_dem_Spiel(string target)
+    {
+        Put("enb/enbseries.ini", "enb/enbseries/effekt.fx", "enb/liesmich.txt", "enb/SkyrimSE.exe", "mod/textures/a.dds", "mod/Mod.esp");
+        var files = Resolve(Load($"""<requiredInstallFiles><folder source="enb" destination="{target}"/><folder source="mod" destination=""/></requiredInstallFiles>"""));
+        Assert.Equal(["@game/enbseries.ini", "@game/enbseries/effekt.fx", "Mod.esp", "textures/a.dds"], files.Keys.Order(StringComparer.Ordinal));
+    }
+
     [Fact]
     public void Prioritaet_gewinnt_vor_Reihenfolge()
     {

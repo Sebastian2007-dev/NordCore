@@ -7,7 +7,7 @@ using YamlDotNet.RepresentationModel;
 namespace NordCore.Core;
 
 /// <summary>Eine Datei, auf die sich eine Regel bezieht. Constraint schränkt ein, wann sie als vorhanden gilt.</summary>
-internal sealed record RuleFile(string Name, string? Display, string? Condition, string? Constraint);
+internal sealed record RuleFile(string Name, string? Display, string? Condition, string? Constraint, string? Link = null);
 
 /// <summary>Ein Hinweis der Regelliste. Kind ist say, warn oder error.</summary>
 internal sealed record RuleMessage(string Kind, string Text, string? Condition);
@@ -18,7 +18,7 @@ internal sealed record DirtyPlugin(uint Checksum, string? Condition);
 /// <summary>Alles, was die Regelliste über ein Plugin weiß.</summary>
 internal sealed record PluginRules(
     string Group, List<RuleFile> After, List<RuleFile> Requires, List<RuleFile> Conflicts,
-    List<RuleMessage> Messages, List<DirtyPlugin> Dirty);
+    List<RuleMessage> Messages, List<DirtyPlugin> Dirty, List<string> Links);
 
 /// <summary>
 /// Die Regelliste des LOOT-Projekts (CC0), beschrieben unter https://loot-api.readthedocs.io. Gelesen wird nur,
@@ -96,7 +96,8 @@ internal sealed class LoadOrderRules
             group is not null && Groups.ContainsKey(group) ? group : DefaultGroup,
             Files(nodes, "after"), Files(nodes, "req"), Files(nodes, "inc"),
             nodes.SelectMany(node => Messages(node, "msg")).ToList(),
-            nodes.SelectMany(node => Items(node, "dirty")).OfType<YamlMappingNode>().SelectMany(Dirty).ToList());
+            nodes.SelectMany(node => Items(node, "dirty")).OfType<YamlMappingNode>().SelectMany(Dirty).ToList(),
+            nodes.SelectMany(node => Items(node, "url")).Select(node => node is YamlMappingNode map ? Text(map, "link") : (node as YamlScalarNode)?.Value).OfType<string>().ToList());
     }
 
     private static IEnumerable<DirtyPlugin> Dirty(YamlMappingNode node)
@@ -112,7 +113,8 @@ internal sealed class LoadOrderRules
     {
         YamlScalarNode { Value: { } name } => new RuleFile(name, null, null, null),
         YamlMappingNode map when Text(map, "name") is { } name =>
-            new RuleFile(name, Text(map, "display") is { } display ? Plain(display) : null, Text(map, "condition"), Text(map, "constraint")),
+            new RuleFile(name, Text(map, "display") is { } display ? Plain(display) : null, Text(map, "condition"), Text(map, "constraint"),
+                LinkIn(Text(map, "display"))),
         _ => null,
     }).OfType<RuleFile>().Distinct().ToList();
 
@@ -134,6 +136,9 @@ internal sealed class LoadOrderRules
 
         return Plain(text ?? "");
     }
+
+    private static string? LinkIn(string? markdown) =>
+        Regex.Match(markdown ?? "", @"\]\((https?://[^)\s]+)") is { Success: true } match ? match.Groups[1].Value : null;
 
     // Die Texte sind Markdown, gezeigt werden sie als einfacher Text.
     private static string Plain(string markdown)

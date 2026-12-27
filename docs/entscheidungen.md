@@ -137,3 +137,22 @@ SKSE, Ladereihenfolge, BodySlide, Pandora und ENB stehen im eigenen Fenster „W
 - **Werkzeug statt Mod:** Die Address Library steht unter „Werkzeuge“ und kommt wie SKSE von der offiziellen Seite. Nur eine Ausgabe ist je Profil aktiv.
 - **Prüfung ohne Ausführen:** NordCore liest die Angaben direkt aus der DLL (`SKSEPlugin_Version`) und wertet sie nach denselben Regeln aus wie SKSE 2.3.1 (`PluginManager.cpp`). Eine höhere Mindestversion von SKSE prüft es nicht.
 - **Hinweis statt Sperre:** Eine unpassende Erweiterung lädt SKSE einfach nicht, der Rest läuft weiter. NordCore nennt sie bei der Mod, verhindert den Start aber nicht.
+
+## 2026-12-28: Spielbericht nach jedem Spiel
+
+- **Quellen:** `skse64.log`, Berichte von Mods wie Crash Logger (`crash-*.log`) und das Ereignisprotokoll von Windows, begrenzt auf die Spielzeit. NordCore greift nicht in das laufende Spiel ein.
+- **Verdacht statt Urteil:** Gehört die abgestürzte Datei zu einer Mod, gilt sie als wahrscheinlich beteiligt. Alles andere heißt ausdrücklich nur Anhaltspunkt.
+- **Vergleich:** Je Profil merkt sich NordCore die Mods des letzten problemlosen Spiels ab einer Minute und nennt nach einem Absturz, was seitdem neu ist oder fehlt.
+- **Kein Fenster von selbst:** Bei Problemen erscheint auf der Startseite nur eine Meldung mit Knopf.
+
+## 2026-12-28: Spielstände sichern
+
+- **Wann:** vor dem Start, wenn sich die aktiven Mods seit dem letzten Start geändert haben, und von Hand. Geht es schief, startet das Spiel trotzdem und die Startseite warnt.
+- **Umfang:** die 10 neuesten Spielstände samt SKSE-Dateien, höchstens 10 Sicherungen je Profil unter `%LOCALAPPDATA%\NordCore\saves`. Gleiche Stände werden nicht doppelt gesichert.
+- **Zurückholen:** ersetzt nur gleichnamige Dateien und sichert sie vorher. Mods schaltet es nicht um.
+
+## 2026-12-28: Eigene Regeln, fehlende Mods, ENB-Presets mit Auswahl
+
+- **Eigene Regeln** („A lädt nach B“) gelten je Profil und gehen der LOOT-Liste vor, aber nicht den Mastern. Unmögliche Regeln lehnt NordCore beim Anlegen ab.
+- **Fehlende Mods:** Ist die nötige Datei schon in der Ablage, genügt ein Klick auf „Einschalten“. Sonst öffnet NordCore die Seite aus der LOOT-Liste oder die Nexus-Suche und erkennt das Archiv am Inhalt, nicht am Namen.
+- **ENB-Presets:** Auswahl-Installer legen sie nach `Data` oder `Root`. NordCore setzt die zu ENB gehörenden Dateien stattdessen neben `SkyrimSE.exe`.

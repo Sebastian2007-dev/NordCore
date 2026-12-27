@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <PackageReference Include="SharpCompress" Version="0.50.12" />
+    <PackageReference Include="System.Diagnostics.EventLog" Version="10.0.0" />
     <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
   <ItemGroup>

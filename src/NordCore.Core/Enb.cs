@@ -77,6 +77,22 @@ public static class Enb
         return new ModAnalysis(name, version, author, null, files, skipped, []);
     }
 
+    /// <summary>
+    /// Auswahl-Installer kennen nur den Data-Ordner und legen ein Preset deshalb dort oder in einem Unterordner wie
+    /// "Root" ab. Liefert für diese Dateien den richtigen Platz, "" für unnötige und null für alle anderen.
+    /// </summary>
+    internal static Func<string, string?> RelocatePreset(IEnumerable<string> targets)
+    {
+        if (RootsOf(targets, Settings) is not [var root])
+        {
+            return _ => null;
+        }
+
+        // Direkt in Data liegen neben dem Preset auch gewöhnliche Dateien, die dort bleiben.
+        return path => !path.StartsWith(root, StringComparison.OrdinalIgnoreCase) ? null
+            : TargetOf(path[root.Length..], withProgram: false) ?? (root.Length > 0 ? "" : null);
+    }
+
     private static (List<ModFile> Files, List<string> Skipped) Pick(ModArchive archive, string root, bool withProgram)
     {
         var files = new List<ModFile>();

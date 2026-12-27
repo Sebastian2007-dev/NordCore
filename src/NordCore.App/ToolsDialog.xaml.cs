@@ -33,7 +33,7 @@ public partial class ToolsDialog : ManagerDialog
     protected override void ShowState(string? selectedId)
     {
         var selected = Math.Max(0, ToolList.SelectedIndex);
-        _tools = [SkseTool(), AddressTool(), OrderTool(), BodyTool(), AnimationTool(), EnbTool()];
+        _tools = [SkseTool(), AddressTool(), OrderTool(), BodyTool(), AnimationTool(), EnbTool(), SavesTool(), ReportTool()];
         ToolList.Items.Clear();
         foreach (var tool in _tools)
         {
@@ -195,8 +195,34 @@ public partial class ToolsDialog : ManagerDialog
             "Sortiert die Plugins deiner Mods und kennt viele Unverträglichkeiten. Das ersetzt LOOT und läuft bei jeder Änderung von selbst.",
             order.Plugins.Count == 0 ? "Keine Plugins" : problems > 0 ? (problems == 1 ? "1 Problem" : $"{problems} Probleme") : "Sortiert",
             problems > 0, [],
-            order.Plugins.Count == 0 ? null : ("Ansehen", () => new LoadOrderDialog(
-                order, Manager.Mods.Where(entry => entry.Enabled).Select(entry => entry.Mod).ToList(), Manager.Rules?.Updated) { Owner = this }.ShowDialog()));
+            order.Plugins.Count == 0 ? null : ("Ansehen", () => Open(new LoadOrderDialog(Manager))));
+    }
+
+    private Tool SavesTool()
+    {
+        var count = Manager.Saves?.List().Count ?? 0;
+        return new Tool(
+            "Spielstände", "Sicherungen dieses Profils",
+            $"Haben sich deine Mods geändert, sichert NordCore vor dem Start die {SaveBackups.MaxSaves} neuesten Spielstände. So kommst du zurück, wenn eine Änderung einen Spielstand beschädigt.",
+            count switch { 0 => "Noch keine Sicherung", 1 => "1 Sicherung", _ => $"{count} Sicherungen" }, false, [],
+            ("Ansehen", () => Open(new SavesDialog(Manager))));
+    }
+
+    private Tool ReportTool()
+    {
+        var report = Manager.LastReport;
+        return new Tool(
+            "Letztes Spiel", report is null ? "Spielbericht" : $"{report.Started:dd.MM.yyyy HH:mm} bis {report.Ended:HH:mm}",
+            "Zeigt nach dem Spielen, welche Mods SKSE geladen hat. Nach einem Absturz sammelt NordCore Hinweise auf die Ursache.",
+            report is null ? "Noch kein Bericht" : report.Crashed ? "Abgestürzt" : report.HasProblems ? "Probleme" : "Alles in Ordnung", report?.HasProblems == true, [],
+            report is null ? null : ("Ansehen", () => Open(new ReportDialog(Manager))));
+    }
+
+    private void Open(Window dialog)
+    {
+        dialog.Owner = this;
+        dialog.ShowDialog();
+        Try(() => ShowState(null));
     }
 
     private static string StatusOf(ModEntry? entry) => entry is null ? "Nicht eingerichtet" : entry.Enabled ? "Aktiv" : "Aus";

@@ -73,6 +73,7 @@ public partial class ModsDialog : ManagerDialog
         EnabledSwitch.IsChecked = enabled;
         EnabledSwitch.Content = enabled ? "Ein" : "Aus";
         SetText(HintText, HintsOf(mod, enabled));
+        ShowMissing(mod);
         SetText(ChoiceText, mod.Choices is { Count: > 0 } choices ? choices.Prepend("Deine Auswahl:") : []);
         SetText(ConflictText, Manager.ConflictsOf(mod).Select(conflict => conflict.Wins
             ? $"Ersetzt {FileCount(conflict.Files)} von „{conflict.Other.Name}“."
@@ -108,7 +109,7 @@ public partial class ModsDialog : ManagerDialog
             yield return "Diese Mod braucht die Address Library, die in diesem Profil noch nicht aktiv ist. Du findest sie unter „Werkzeuge“.";
         }
 
-        foreach (var note in enabled ? Manager.Order.Notes.Where(note => mod.Plugins.Any(plugin => plugin.Name == note.Plugin)) : [])
+        foreach (var note in enabled ? Manager.Order.Notes.Where(note => note.Missing is null && mod.Plugins.Any(plugin => plugin.Name == note.Plugin)) : [])
         {
             yield return mod.Plugins.Count == 1 ? note.Text : $"{note.Plugin}: {note.Text}";
         }
@@ -150,6 +151,39 @@ public partial class ModsDialog : ManagerDialog
             is { Count: > 0 } failed)
         {
             yield return $"Diese Animationen ließen sich nicht bauen: {string.Join(", ", failed)}";
+        }
+    }
+
+    // Zu allem, was fehlt, gleich der Weg dorthin: einschalten oder herunterladen.
+    private void ShowMissing(Mod mod)
+    {
+        MissingPanel.Children.Clear();
+        foreach (var (file, imported) in Manager.MissingFor(mod))
+        {
+            var button = new Button { Content = imported is null ? "Holen" : "Einschalten", VerticalAlignment = VerticalAlignment.Center };
+            System.Windows.Automation.AutomationProperties.SetName(button, $"{file.Name} {button.Content}");
+            button.Click += (_, _) =>
+            {
+                if (imported is null)
+                {
+                    ImportFrom(DownloadDialog.ForMissing(mod.Name, file));
+                }
+                else
+                {
+                    Change(mod, () => Manager.SetEnabled(imported, true));
+                }
+            };
+            DockPanel.SetDock(button, Dock.Right);
+            var row = new DockPanel { Margin = new Thickness(0, 12, 0, 0) };
+            row.Children.Add(button);
+            row.Children.Add(new TextBlock
+            {
+                Text = imported is null ? $"Es fehlt: {file.Name}" : $"„{imported.Name}“ ist importiert, aber aus.",
+                TextWrapping = TextWrapping.Wrap,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 16, 0),
+            });
+            MissingPanel.Children.Add(row);
         }
     }
 

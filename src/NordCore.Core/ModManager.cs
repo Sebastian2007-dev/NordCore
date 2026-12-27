@@ -13,6 +13,8 @@ public sealed class ModManager
 {
     internal const string ListName = "mods.json";
     internal const string BodyName = "body.json";
+    internal const string OrderName = "order.json";
+    private const string PlayName = "play.json";
 
     private readonly ProfileStore _profiles;
     private readonly ModLibrary _library;
@@ -20,8 +22,11 @@ public sealed class ModManager
     private readonly AnimationBuilder? _animations;
     private readonly BodyBuilder? _bodies;
     private readonly string? _prefsFile;
+    private readonly string? _savesRoot;
 
     private readonly ConcurrentDictionary<string, IReadOnlyList<SksePlugin>> _sksePlugins = new();
+
+    private sealed record PlayState(List<PlayedMod>? LastStart, List<PlayedMod>? LastGood, PlayReport? Report);
 
     private sealed record Item(string Id, bool Enabled);
 
@@ -31,8 +36,9 @@ public sealed class ModManager
     public ModManager(
         ProfileStore profiles, ModLibrary library,
         ModDeployer deployer, Version? gameVersion = null, AnimationBuilder? animations = null, BodyBuilder? bodies = null,
-        string? prefsFile = null, LoadOrderRuleStore? rules = null)
+        string? prefsFile = null, LoadOrderRuleStore? rules = null, string? savesRoot = null)
     {
+        _savesRoot = savesRoot;
         Rules = rules;
         _prefsFile = prefsFile;
         _bodies = bodies;
@@ -56,7 +62,8 @@ public sealed class ModManager
             new AnimationBuilder(Path.Combine(root, "generated", key), new PandoraTool(Path.Combine(root, "tools", "pandora"))),
             new BodyBuilder(Path.Combine(root, "generated", key + "-body"), new BodySlideTool(Path.Combine(root, "tools", "bodyslide"))),
             Path.Combine(settings, "SkyrimPrefs.ini"),
-            new LoadOrderRuleStore(Path.Combine(root, "rules")));
+            new LoadOrderRuleStore(Path.Combine(root, "rules")),
+            Path.Combine(root, "saves"));
     }
 
     public IAnimationTool? AnimationTool => _animations?.Tool;
@@ -385,7 +392,7 @@ public sealed class ModManager
         var active = _deployer.ForeignPlugins().Intersect(loaded, StringComparer.OrdinalIgnoreCase).Concat(plugins.Select(plugin => plugin.Name));
         try
         {
-            return LoadOrder.Create(plugins, Rules?.Load(), new RuleContext(_deployer.DataFolder, active), fileOf);
+            return LoadOrder.Create(plugins, Rules?.Load(), new RuleContext(_deployer.DataFolder, active), fileOf, OwnRules);
         }
         catch (RegexMatchTimeoutException e)
         {
@@ -438,6 +445,120 @@ public sealed class ModManager
                where !available.Contains(master)
                select $"„{mod.Name}“ braucht {master}, das nicht aktiv ist.").Distinct();
     }
+
+    /// <summary>Was dieser Mod fehlt, mit der schon importierten Mod oder der Seite, wo es das gibt.</summary>
+    public IReadOnlyList<(MissingFile File, Mod? Imported)> MissingFor(Mod mod)
+    {
+        var entries = Mods;
+        var available = _deployer.ForeignPlugins().Concat(entries.Where(entry => entry.Enabled).SelectMany(entry => entry.Mod.Plugins).Concat(mod.Plugins).Select(plugin => plugin.Name));
+        var rules = Rules?.Load();
+        return mod.Plugins.SelectMany(plugin => plugin.Masters).Except(available, StringComparer.OrdinalIgnoreCase)
+            .Select(master => new MissingFile(master, master, rules?.For(master).Links.FirstOrDefault()))
+            .Concat(Order.Notes.Where(note => mod.Plugins.Any(plugin => plugin.Name == note.Plugin)).Select(note => note.Missing).OfType<MissingFile>())
+            .DistinctBy(file => file.File, StringComparer.OrdinalIgnoreCase)
+            .Select(file => (file, entries.LastOrDefault(entry => !entry.Enabled && entry.Mod.Id != mod.Id && entry.Mod.Files.Contains(file.File, StringComparer.OrdinalIgnoreCase))?.Mod))
+            .ToList();
+    }
+
+    /// <summary>Eigene Regeln des Profils für die Ladereihenfolge.</summary>
+    public IReadOnlyList<OwnOrderRule> OwnRules =>
+        (JsonFile.Read<List<OwnOrderRule>>(OrderFile) ?? []).Where(rule => rule is { Plugin: not null, After: not null }).ToList();
+
+    private string OrderFile => Path.Combine(_profiles.ProfileFolder(_profiles.Active), OrderName);
+
+    /// <exception cref="InvalidDataException">Die Regel lässt sich nicht einhalten. Dann wird sie nicht gemerkt.</exception>
+    public void AddOwnRule(OwnOrderRule rule)
+    {
+        var before = OwnRules;
+        JsonFile.Write(OrderFile, before.Append(rule).Distinct().ToList());
+        try
+        {
+            Deploy(Mods);
+            if (Order.Notes.Any(note => note.Plugin == rule.Plugin && note.Text == LoadOrder.RejectionOf(rule)))
+            {
+                throw new InvalidDataException(LoadOrder.RejectionOf(rule));
+            }
+        }
+        catch
+        {
+            JsonFile.Write(OrderFile, before);
+            Deploy(Mods);
+            throw;
+        }
+    }
+
+    public void RemoveOwnRule(OwnOrderRule rule)
+    {
+        JsonFile.Write(OrderFile, OwnRules.Where(known => known != rule).ToList());
+        Deploy(Mods);
+    }
+
+    private string PlayFile => Path.Combine(_profiles.ProfileFolder(_profiles.Active), PlayName);
+
+    // Der Bericht ist nur eine Hilfe. Ist er beschädigt, fängt er neu an.
+    private PlayState Play
+    {
+        get
+        {
+            try
+            {
+                return JsonFile.Read<PlayState>(PlayFile) is { } state && state.Report is null or { Findings: not null } ? state : new PlayState(null, null, null);
+            }
+            catch (InvalidDataException e)
+            {
+                Log.Write(e.Message);
+                return new PlayState(null, null, null);
+            }
+        }
+    }
+
+    /// <summary>Der Bericht zum letzten Spiel mit diesem Profil.</summary>
+    public PlayReport? LastReport => Play.Report;
+
+    private List<PlayedMod> ActiveMods => Mods.Where(entry => entry.Enabled).Select(entry => new PlayedMod(entry.Mod.DeployId, entry.Mod.Name)).ToList();
+
+    /// <summary>Vor jedem Start. Haben sich die Mods geändert, werden vorher die Spielstände gesichert.</summary>
+    /// <returns>Eine Warnung, wenn das Sichern nicht ging.</returns>
+    public string? BeginPlay()
+    {
+        var state = Play;
+        var active = ActiveMods;
+        string? warning = null;
+        try
+        {
+            if (!(state.LastStart ?? []).ToHashSet().SetEquals(active))
+            {
+                Saves?.Create(SaveFolder, "Mods geändert");
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log.Write($"Spielstände nicht gesichert: {e}");
+            warning = $"Deine Spielstände ließen sich vor dem Start nicht sichern: {e.Message}";
+        }
+
+        JsonFile.Write(PlayFile, state with { LastStart = active });
+        return warning;
+    }
+
+    /// <summary>Wertet nach dem Spiel aus, was SKSE und Windows darüber festgehalten haben.</summary>
+    /// <param name="skseFolder">Ordner mit den Protokollen von SKSE und seinen Erweiterungen.</param>
+    public PlayReport EndPlay(DateTime startedUtc, DateTime endedUtc, string skseFolder)
+    {
+        var active = Mods.Where(entry => entry.Enabled).Select(entry => (entry.Mod, SksePluginsOf(entry.Mod))).ToList();
+        var state = Play;
+        var report = PlayReport.Create(
+            startedUtc.ToLocalTime(), endedUtc.ToLocalTime(), active, ActiveSkse is not null,
+            SkseLog.Read(Path.Combine(skseFolder, "skse64.log"), startedUtc), CrashInfo.Find(skseFolder, startedUtc, endedUtc), state.LastGood);
+        JsonFile.Write(PlayFile, state with { Report = report, LastGood = report.IsGood ? ActiveMods : state.LastGood });
+        Log.Write($"Spielbericht: {(report.Crashed ? "abgestürzt" : "beendet")}. {string.Join(" ", report.Findings.Select(finding => finding.Text))}");
+        return report;
+    }
+
+    /// <summary>Der Ordner, in dem Skyrim mit dem aktiven Profil speichert.</summary>
+    public string SaveFolder => _profiles.SaveFolder(_profiles.Active);
+
+    public SaveBackups? Saves => _savesRoot is null ? null : new SaveBackups(Path.Combine(_savesRoot, _profiles.Active.Id));
 
     private List<ModEntry> EntriesOf(Profile profile)
     {

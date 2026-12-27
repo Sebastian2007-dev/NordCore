@@ -19,9 +19,9 @@ public partial class MainWindow : Window
     private bool _showingProfile;
     private bool _useSkse;
     private bool _soundApplied;
+    private string? _startWarning;
 
-    // Startzeit eines Spiels mit SKSE, bis SKSE sein Protokoll geschrieben hat.
-    private DateTime? _awaitingSkse;
+    private DateTime _startedUtc;
 
     public MainWindow()
     {
@@ -100,9 +100,10 @@ public partial class MainWindow : Window
             return;
         }
 
-        _awaitingSkse = _useSkse ? DateTime.UtcNow : null;
-        MessageText.Text = GameLauncher.Start(game, _useSkse) ?? "";
-        if (MessageText.Text.Length == 0)
+        var error = GameLauncher.Start(game, _useSkse);
+        MessageText.Text = error ?? _startWarning ?? "";
+        ReportButton.Visibility = Visibility.Collapsed;
+        if (error is null)
         {
             _session.BeginStart(DateTime.UtcNow);
         }
@@ -169,6 +170,7 @@ public partial class MainWindow : Window
                 }
 
                 manager.Sync(build: starting);
+                _startWarning = starting ? manager.BeginPlay() : null;
                 return manager.ActiveSkse is not null;
             });
             return true;
@@ -331,26 +333,54 @@ public partial class MainWindow : Window
         var before = _session.State;
         var message = _session.Update(GameLauncher.IsGameRunning(), GameLauncher.IsLauncherOpen(), DateTime.UtcNow);
         ApplySound();
-        if (_awaitingSkse is { } started && IsSkseLoaded(started))
-        {
-            _awaitingSkse = null;
-            Log.Write("SKSE wurde geladen.");
-        }
-
         if (_session.State == before)
         {
             return;
         }
 
-        if (before == GameState.Running && _session.State == GameState.Idle && _awaitingSkse is not null)
+        if (_session.State == GameState.Running)
         {
-            _awaitingSkse = null;
-            message ??= "Skyrim lief ohne SKSE. Mods, die SKSE brauchen, haben deshalb nicht funktioniert.";
+            _startedUtc = GameLauncher.GameStartedUtc() ?? DateTime.UtcNow;
+        }
+        else if (before == GameState.Running)
+        {
+            ShowReport(_startedUtc, DateTime.UtcNow);
         }
 
         Log.Write($"Spielstatus: {before} -> {_session.State}. {message}");
-        MessageText.Text = message ?? "";
+        MessageText.Text = message ?? (_session.State == GameState.Running ? _startWarning : null) ?? "";
         ShowState();
+    }
+
+    private async void ShowReport(DateTime startedUtc, DateTime endedUtc)
+    {
+        if (_game is not { } game || _profiles is not { } profiles)
+        {
+            return;
+        }
+
+        // Windows und Mods wie Crash Logger schreiben ihre Berichte manchmal erst kurz nach dem Ende.
+        await Task.Delay(TimeSpan.FromSeconds(3));
+        try
+        {
+            var report = await Task.Run(() => ModManager.Open(game, profiles).EndPlay(
+                startedUtc, endedUtc, Path.Combine(GraphicsSettings.SettingsFolder(game.Store), "SKSE")));
+            if (report.HasProblems && _session.State == GameState.Idle)
+            {
+                MessageText.Text = report.Crashed ? "Skyrim ist abgestürzt. NordCore hat Hinweise dazu gesammelt." : "Beim letzten Spiel lief nicht alles richtig.";
+                ReportButton.Visibility = Visibility.Visible;
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            Log.Write($"Kein Spielbericht: {e}");
+        }
+    }
+
+    private void Report_Click(object sender, RoutedEventArgs e)
+    {
+        OpenManager((manager, _) => new ReportDialog(manager));
+        ReportButton.Visibility = Visibility.Collapsed;
     }
 
     private void Sound_Click(object sender, RoutedEventArgs e)
@@ -381,10 +411,6 @@ public partial class MainWindow : Window
             _soundApplied = GameSound.SetMuted(GameLauncher.GameProcessIds(), _settings.MuteGame);
         }
     }
-
-    // SKSE schreibt dieses Protokoll bei jedem Spielstart neu.
-    private bool IsSkseLoaded(DateTime started) => _game is not null
-        && File.GetLastWriteTimeUtc(Path.Combine(GraphicsSettings.SettingsFolder(_game.Store), "SKSE", "skse64.log")) >= started;
 
     private void ShowState()
     {
