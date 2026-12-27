@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <PackageReference Include="SharpCompress" Version="0.50.12" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="NordCore.Core.Tests" />

@@ -1,0 +1,28 @@
+<Window x:Class="NordCore.App.LoadOrderDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Ladereihenfolge" Width="940" Height="600"
+        Style="{StaticResource NordDialog}" WindowStartupLocation="CenterOwner">
+    <DockPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,18,0,0">
+            <Button DockPanel.Dock="Right" Content="Schließen" IsCancel="True" IsDefault="True" />
+            <TextBlock x:Name="RulesText" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0" />
+        </DockPanel>
+        <ListBox x:Name="PluginList" DockPanel.Dock="Left" Width="380" Background="Transparent" BorderThickness="0"
+                 AutomationProperties.Name="Plugins" ItemContainerStyle="{StaticResource CategoryStyle}"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="Plugin_Changed" />
+        <Rectangle DockPanel.Dock="Left" Width="1" Fill="{StaticResource LineBrush}" Margin="16,0,28,0" />
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel Margin="0,0,20,0">
+                <TextBlock x:Name="NameText" FontSize="29" TextWrapping="Wrap" />
+                <TextBlock x:Name="SourceText" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                <TextBlock x:Name="ErrorText" Foreground="{StaticResource WarningBrush}" TextWrapping="Wrap" Margin="0,18,0,0" />
+                <TextBlock x:Name="WarningText" TextWrapping="Wrap" Margin="0,18,0,0" />
+                <TextBlock x:Name="FineText" Foreground="{StaticResource IceBrush}" TextWrapping="Wrap" Margin="0,18,0,0"
+                           Text="Keine Probleme bekannt." />
+                <TextBlock Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,22,0,0"
+                           Text="NordCore sortiert von selbst. Ändern zwei Plugins dasselbe, gilt das weiter unten." />
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

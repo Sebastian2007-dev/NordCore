@@ -416,7 +416,7 @@ Die folgenden Technologien sind Recherche- und Entscheidungskandidaten. Sie werd
 | Managed Runtime | SkyrimForge oder eine eigene kleine Host-Lösung | Machbarkeit, Wartung, Interoperabilität, Lizenz |
 | Plugin-Analyse | Mutagen | Datensatzunterstützung und referenzsicheres Lesen/Schreiben |
 | Patchgenerierung | Mutagen, Synthesis, SkyPatcher | Offline- oder Runtime-Patches, passende Semantik |
-| Ladereihenfolge | LOOT / libloot und eigene ergänzende Regeln | Ergebnisqualität, Schnittstellen, Lizenz |
+| Ladereihenfolge | Regelliste des LOOT-Projekts, eigene Sortierung (entschieden, siehe `docs/entscheidungen.md`) | Vergleich mit LOOT, eigene ergänzende Regeln |
 | Installation | Verwaltetes Deployment, Links, virtuelles Dateisystem wie USVFS | Rücknahme, Kompatibilität, Dateisperren, Komplexität |
 
 Insbesondere SkyrimForge ist laut Projektbeschreibung eine .NET-Integration innerhalb von Skyrim und nutzt SKSE sowie weitere Voraussetzungen. Seine GPL-Lizenzbedingungen sind vor Verwendung, Weitergabe oder einer eigenen darauf aufbauenden API gesondert zu prüfen. Das Projekt ist ein Kandidat, kein bereits getesteter oder beschlossener Bestandteil.

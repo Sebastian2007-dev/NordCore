@@ -30,7 +30,11 @@ internal static class PluginList
         }
     }
 
-    /// <summary>Master zuerst, sonst in der gegebenen Reihenfolge. Ein Plugin steht immer nach denen, die es braucht.</summary>
+    /// <summary>Die Plugins, die in der Datei eingeschaltet sind.</summary>
+    public static IReadOnlyList<string> ReadEnabled(string file) => !File.Exists(file) ? [] : File.ReadAllLines(file, ModPlugin.Encoding)
+        .Select(line => line.Trim()).Where(line => line.StartsWith('*')).Select(line => line[1..]).ToList();
+
+    /// <summary>Einfache Reihenfolge ohne Regelliste: Master zuerst, sonst in der gegebenen Reihenfolge. Ein Plugin steht immer nach denen, die es braucht.</summary>
     public static List<string> Sort(IEnumerable<ModPlugin> plugins)
     {
         var ordered = plugins.OrderByDescending(plugin => plugin.IsMaster).ToList();

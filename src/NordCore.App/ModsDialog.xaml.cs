@@ -23,12 +23,36 @@ public partial class ModsDialog : Window
         _manager = manager;
         ProfileText.Text = $"Profil: {profileName}";
         ShowMods(null);
-        ContentRendered += (_, _) => Import(archives);
+        ContentRendered += (_, _) => Refresh(archives);
     }
 
     /// <summary>Dateien, die gerade über ein Fenster gezogen werden.</summary>
     public static IReadOnlyList<string> DroppedFiles(DragEventArgs e) =>
         e.Data.GetData(DataFormats.FileDrop) as string[] ?? [];
+
+    // Plugins und Regeln können sich seit dem letzten Mal geändert haben, die Hinweise sollen dazu passen.
+    private void Refresh(IReadOnlyList<string> archives)
+    {
+        if (GameLauncher.IsGameRunning() || _entries.All(entry => !entry.Enabled))
+        {
+            Import(archives);
+            return;
+        }
+
+        Change(_entries[0].Mod, () =>
+        {
+            _manager.Rules?.Refresh(TimeSpan.FromSeconds(8)).Wait();
+            try
+            {
+                _manager.Sync();
+            }
+            catch (Exception e) when (IsExpected(e))
+            {
+                // Den Grund nennt schon das Hauptfenster, hier soll man ihn beheben können.
+                Log.Write($"Abgleich beim Öffnen übersprungen: {e.Message}");
+            }
+        }, () => Import(archives));
+    }
 
     private ModEntry Selected => _entries[ModList.SelectedIndex];
 
@@ -54,6 +78,7 @@ public partial class ModsDialog : Window
         PandoraButton.Visibility = _manager.MissingAnimationTool is null ? Visibility.Collapsed : Visibility.Visible;
         BodyButton.Visibility = _manager.HasBodies || _manager.NeedsBodies ? Visibility.Visible : Visibility.Collapsed;
         EnbButton.Visibility = _entries.Any(entry => entry.Mod.IsEnb) ? Visibility.Collapsed : Visibility.Visible;
+        OrderButton.Visibility = _manager.Order.Plugins.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         EmptyText.Visibility = _entries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         DetailPanel.Visibility = _entries.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         ModList.SelectedIndex = Math.Max(_entries.ToList().FindIndex(entry => entry.Mod.Id == selectedId), _entries.Count == 0 ? -1 : 0);
@@ -116,6 +141,11 @@ public partial class ModsDialog : Window
         if (mod.NeedsSkse && _manager.ActiveSkse is null)
         {
             yield return "Diese Mod braucht SKSE, das in diesem Profil noch nicht aktiv ist.";
+        }
+
+        foreach (var note in enabled ? _manager.Order.Notes.Where(note => mod.Plugins.Any(plugin => plugin.Name == note.Plugin)) : [])
+        {
+            yield return mod.Plugins.Count == 1 ? note.Text : $"{note.Plugin}: {note.Text}";
         }
 
         if (enabled && mod.HasBodyTemplates)
@@ -199,6 +229,9 @@ public partial class ModsDialog : Window
             Try(() => ShowMods(Selected.Mod.Id));
         }
     }
+
+    private void Order_Click(object sender, RoutedEventArgs e) => new LoadOrderDialog(
+        _manager.Order, _entries.Where(entry => entry.Enabled).Select(entry => entry.Mod).ToList(), _manager.Rules?.Updated) { Owner = this }.ShowDialog();
 
     private void Enb_Click(object sender, RoutedEventArgs e) => ImportFrom(DownloadDialog.ForEnb());
 

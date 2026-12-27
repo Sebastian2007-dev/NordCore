@@ -163,6 +163,11 @@ public partial class MainWindow : Window
 
             _useSkse = await Task.Run(() =>
             {
+                if (starting && manager.Mods.Any(entry => entry.Enabled))
+                {
+                    manager.Rules?.Refresh(TimeSpan.FromSeconds(5)).Wait();
+                }
+
                 manager.Sync(build: starting);
                 return manager.ActiveSkse is not null;
             });

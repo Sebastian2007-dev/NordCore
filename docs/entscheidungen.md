@@ -118,3 +118,12 @@ NordCore merkt sich den Ort des Archivs, sucht es sonst im Download-Ordner und f
 ## 2026-12-27: Deutsch und Englisch
 
 Zur öffentlichen Version soll die Oberfläche auch auf Englisch verfügbar sein. Bis dahin entstehen neue Texte auf Deutsch; umgestellt wird in einem eigenen Schritt, wenn sich die Oberfläche nicht mehr ständig ändert.
+
+## 2026-12-27: Ladereihenfolge mit LOOTs Regeln, aber eigener Sortierung
+
+- **Regeln:** die [Liste des LOOT-Projekts](https://github.com/loot/skyrimse) (CC0), höchstens einmal täglich von GitHub geladen. Ohne Verbindung gilt der letzte Stand, ganz ohne Regeln die einfache Reihenfolge (Master zuerst). Benutzt wird der Zweig `v0.29`, weil neue Formate dort eigene Zweige bekommen.
+- **Warum nicht LOOT selbst:** Es lässt sich unsichtbar starten, bleibt aber offen stehen, sobald es einen Fehlerhinweis anzeigen will, und gibt die Hinweise nicht heraus. libloot (GPL-3.0) hat keine Schnittstelle für C#.
+- **Verfahren:** nach LOOTs öffentlicher Beschreibung neu geschrieben: Master, Regeln, Gruppen, Überschneidungen von Einträgen und BSA-Archiven. Was offen bleibt, folgt der Reihenfolge der Mods.
+- **Vergleich mit LOOT 0.29.2:** vier Zufallssätze mit je rund 150 Plugins. In drei Sätzen erfüllte LOOTs Ergebnis alle Regeln von NordCore, Unterschiede gab es nur bei Gleichständen. Im vierten wichen 0,6 % der Paare ab, weil sich weiche Regeln widersprachen. Bei widersprüchlichen festen Regeln bricht LOOT ab, NordCore übergeht die spätere und vermerkt das im Log.
+- **Hinweise:** Fehler und Warnungen erscheinen auf Deutsch bei der Mod und unter „Ladereihenfolge“. Allgemeine Tipps der Liste („say“) bleiben weg, sie würden die wichtigen zudecken.
+- **YAML:** YamlDotNet (MIT) liest die Liste.

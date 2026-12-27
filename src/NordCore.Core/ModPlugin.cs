@@ -12,6 +12,18 @@ public sealed record ModPlugin(string Name, bool IsMaster, List<string> Masters)
     /// <exception cref="InvalidDataException">Die Datei ist kein Skyrim-Plugin.</exception>
     public static ModPlugin Read(string file)
     {
+        var (flags, fields) = ReadHeader(file);
+        var name = Path.GetFileName(file);
+        return new ModPlugin(
+            name, (flags & 1) != 0 || Path.GetExtension(name).ToLowerInvariant() is ".esm" or ".esl",
+            fields.Where(field => field.Type == "MAST").Select(field => field.Text).ToList());
+    }
+
+    /// <summary>Der Beschreibungstext des Autors, oft mit der Version.</summary>
+    internal static string? ReadDescription(string file) => ReadHeader(file).Fields.FirstOrDefault(field => field.Type == "SNAM").Text;
+
+    private static (uint Flags, List<(string Type, string Text)> Fields) ReadHeader(string file)
+    {
         var name = Path.GetFileName(file);
         using var stream = File.OpenRead(file);
         var header = new byte[24];
@@ -29,7 +41,7 @@ public sealed record ModPlugin(string Name, bool IsMaster, List<string> Masters)
 
         var data = new byte[size];
         stream.ReadExactly(data);
-        var masters = new List<string>();
+        var fields = new List<(string, string)>();
         for (var offset = 0; offset + 6 <= data.Length;)
         {
             var length = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset + 4));
@@ -38,15 +50,15 @@ public sealed record ModPlugin(string Name, bool IsMaster, List<string> Masters)
                 break;
             }
 
-            if (data.AsSpan(offset, 4).SequenceEqual("MAST"u8))
+            var type = Encoding.GetString(data, offset, 4);
+            if (type is "MAST" or "SNAM")
             {
-                masters.Add(Encoding.GetString(data, offset + 6, length).TrimEnd('\0'));
+                fields.Add((type, Encoding.GetString(data, offset + 6, length).TrimEnd('\0')));
             }
 
             offset += 6 + length;
         }
 
-        var masterFlag = (BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(8)) & 1) != 0;
-        return new ModPlugin(name, masterFlag || Path.GetExtension(name).ToLowerInvariant() is ".esm" or ".esl", masters);
+        return (BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(8)), fields);
     }
 }

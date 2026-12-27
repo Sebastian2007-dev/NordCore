@@ -79,3 +79,9 @@ Nach jeder Sitzung kurz notieren: Was funktioniert, was ist offen, womit geht es
 - **Funktioniert:** ENB über die offizielle Seite einrichten, Presets importieren, beides rückstandsfrei abschalten. Fehlt zu einer Körper-Mod wie 3BA der Grundkörper CBBE, führt „Körperform“ dorthin.
 - **Offen:** ENB ist nur mit nachgebauten Archiven geprüft, nicht mit dem echten und nicht im Spiel mit 1.7.104. Presets mit Auswahl-Installer landen noch im falschen Ordner. Im Spiel gespeicherte ENB-Einstellungen gelten nach dem Abschalten nicht automatisch weiter. ENB legt im Spiel selbst Ordner wie `enbcache` an, die NordCore nicht entfernt.
 - **Nächste Quest:** Echtes ENB-Archiv prüfen, Address Library erkennen.
+
+## 2026-12-27: Ladereihenfolge
+
+- **Funktioniert:** NordCore sortiert Plugins bei jeder Änderung und vor dem Start, zeigt die Reihenfolge und meldet fehlende oder unverträgliche Mods. Mit echtem LOOT verglichen.
+- **Offen:** Im echten Spiel ansehen. Eigene Regeln („diese Mod nach jener“) gibt es noch nicht. Überschneidungen von BSA-Archiven sind nicht mit LOOT verglichen.
+- **Nächste Quest:** Fehlende Mods direkt über ihren Link öffnen, Address Library erkennen.

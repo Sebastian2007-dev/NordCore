@@ -35,6 +35,8 @@ public sealed class ModDeployer
         _replaced = replaced;
     }
 
+    public string DataFolder => _data;
+
     /// <summary>Plugins in Data, die nicht von NordCore stammen, also Skyrim selbst und die Creations.</summary>
     public IReadOnlySet<string> ForeignPlugins()
     {

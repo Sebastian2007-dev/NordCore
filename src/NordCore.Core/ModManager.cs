@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace NordCore.Core;
 
@@ -27,8 +28,9 @@ public sealed class ModManager
     public ModManager(
         ProfileStore profiles, ModLibrary library,
         ModDeployer deployer, Version? gameVersion = null, AnimationBuilder? animations = null, BodyBuilder? bodies = null,
-        string? prefsFile = null)
+        string? prefsFile = null, LoadOrderRuleStore? rules = null)
     {
+        Rules = rules;
         _prefsFile = prefsFile;
         _bodies = bodies;
         _animations = animations;
@@ -50,7 +52,8 @@ public sealed class ModManager
             game.Version,
             new AnimationBuilder(Path.Combine(root, "generated", key), new PandoraTool(Path.Combine(root, "tools", "pandora"))),
             new BodyBuilder(Path.Combine(root, "generated", key + "-body"), new BodySlideTool(Path.Combine(root, "tools", "bodyslide"))),
-            Path.Combine(settings, "SkyrimPrefs.ini"));
+            Path.Combine(settings, "SkyrimPrefs.ini"),
+            new LoadOrderRuleStore(Path.Combine(root, "rules")));
     }
 
     /// <summary>Das Werkzeug für Animationen, falls es noch fehlt und eine aktive Mod es braucht.</summary>
@@ -113,6 +116,11 @@ public sealed class ModManager
         && !IniFile.SameValue(IniFile.Load(_prefsFile).Get(new("Display", "bUse64bitsHDRRenderTarget")), "1");
 
     public Version? GameVersion { get; }
+
+    public LoadOrderRuleStore? Rules { get; }
+
+    /// <summary>Die Ladereihenfolge, wie sie zuletzt eingesetzt wurde. Vor dem ersten Abgleich ist sie leer.</summary>
+    public LoadOrder Order { get; private set; } = new([], [], false);
 
     /// <summary>Das im Profil aktive SKSE, das auch zur Spielversion passt.</summary>
     public Mod? ActiveSkse => Mods.LastOrDefault(entry => entry.Enabled && IsFittingSkse(entry.Mod))?.Mod;
@@ -324,12 +332,32 @@ public sealed class ModManager
 
         // Bei gleichnamigen Plugins gilt das der letzten Mod, denn nur dieses liegt im Spielordner.
         var plugins = active.SelectMany(mod => mod.Plugins.Where(plugin => files[plugin.Name].ModId == mod.DeployId));
-        var sorted = PluginList.Sort(plugins);
         var list = Read(_profiles.Active);
+        Order = CreateOrder(plugins.ToList(), list.Plugins, name => files[name].Source);
+        var sorted = Order.Plugins.ToList();
         // Erst die Vereinigung merken: Bricht das Schreiben ab, bleibt bekannt, welche Zeilen von NordCore sind.
         Write(list with { Plugins = list.Plugins.Union(sorted, StringComparer.OrdinalIgnoreCase).ToList() });
         PluginList.Update(_profiles.PluginsFile, list.Plugins, sorted);
         Write(list with { Plugins = sorted });
+    }
+
+    private LoadOrder CreateOrder(List<ModPlugin> plugins, List<string> previous, Func<string, string> fileOf)
+    {
+        // Skyrim und die Creations lädt das Spiel von sich aus, andere fremde Plugins nur, wenn sie eingeschaltet sind.
+        var creations = Path.Combine(Path.GetDirectoryName(_deployer.DataFolder)!, "Skyrim.ccc");
+        var loaded = PluginList.ReadEnabled(_profiles.PluginsFile).Except(previous, StringComparer.OrdinalIgnoreCase)
+            .Concat(["Skyrim.esm", "Update.esm", "Dawnguard.esm", "HearthFires.esm", "Dragonborn.esm"])
+            .Concat(File.Exists(creations) ? File.ReadAllLines(creations).Select(line => line.Trim()) : []);
+        var active = _deployer.ForeignPlugins().Intersect(loaded, StringComparer.OrdinalIgnoreCase).Concat(plugins.Select(plugin => plugin.Name));
+        try
+        {
+            return LoadOrder.Create(plugins, Rules?.Load(), new RuleContext(_deployer.DataFolder, active), fileOf);
+        }
+        catch (RegexMatchTimeoutException e)
+        {
+            Log.Write($"Regeln für die Ladereihenfolge übergangen: {e.Message}");
+            return new LoadOrder(PluginList.Sort(plugins), [], false);
+        }
     }
 
     // Je Datei nur die der weiter unten stehenden Mod, geordnet nach der Reihenfolge der Mods.
