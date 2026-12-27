@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace NordCore.Core;
 
-/// <summary>Eine Datei, die im Spiel liegen soll. Target ist der Pfad unter Data.</summary>
+/// <summary>Eine Datei, die im Spiel liegen soll. Target ist der Pfad unter Data oder nach "@game/" der im Spielordner.</summary>
 public sealed record DeployFile(string Target, string ModId, string Source);
 
 /// <summary>
@@ -162,7 +162,13 @@ public sealed class ModDeployer
         }
     }
 
-    private string PathOf(string path) => Path.Combine(_data, path.Replace('/', '\\'));
+    private string PathOf(string path)
+    {
+        var full = (path + "/").StartsWith(Skse.GameFolderPrefix, StringComparison.OrdinalIgnoreCase)
+            ? Path.Combine(Path.GetDirectoryName(_data)!, path.Length < Skse.GameFolderPrefix.Length ? "" : path[Skse.GameFolderPrefix.Length..])
+            : Path.Combine(_data, path);
+        return full.Replace('/', '\\');
+    }
 
     private State Load()
     {

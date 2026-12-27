@@ -58,6 +58,16 @@ public class GameStartTests
         Assert.Equal(expected, GameLauncher.CreateStartInfo(game, steamRunning, hasSettings).FileName);
     }
 
+    [Theory]
+    [InlineData(GameStore.Steam, true, "skse64_loader.exe")]
+    [InlineData(GameStore.Gog, true, "skse64_loader.exe")]
+    [InlineData(GameStore.Gog, false, "SkyrimSELauncher.exe")]
+    public void SKSE_startet_ueber_sein_eigenes_Programm(GameStore store, bool hasSettings, string expected)
+    {
+        var info = GameLauncher.CreateStartInfo(new GameInstallation(@"C:\Spiel", store, null), steamRunning: false, hasSettings, withSkse: true);
+        Assert.Equal(Path.Combine(@"C:\Spiel", expected), info.FileName);
+    }
+
     [Fact]
     public void Verschwundener_Ordner_liefert_Meldung()
     {

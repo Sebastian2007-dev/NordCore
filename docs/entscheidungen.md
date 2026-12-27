@@ -50,7 +50,7 @@ Rückfragen laufen über `ConfirmDialog` statt `MessageBox`, weil diese einen Wi
 - **Reihenfolge:** Bei gleichen Dateien gewinnt die weiter unten stehende Mod. Fehlende Master-Plugins verhindern das Aktivieren.
 - **Abgleich:** nach jeder Änderung, nach einem Profilwechsel und vor jedem Start. Schlägt er fehl, startet Skyrim nicht.
 - **Nicht geraten wird:** Version (nur aus `info.xml` oder dem Nexus-Dateinamen) und die Wahl zwischen mehreren Varianten.
-- **Noch abgelehnt**, mit Erklärung: FOMOD-Installer, SKSE, FNIS, Nemesis, Pandora, BodySlide, ENB.
+- **Noch abgelehnt**, mit Erklärung: FOMOD-Installer, FNIS, Nemesis, Pandora, BodySlide, ENB.
 
 ## 2026-12-27: ENB nur über die offizielle Seite
 
@@ -65,6 +65,13 @@ Keine Windows-Titelleiste, keine Kastenknöpfe, keine Standardschrift. Dialoge b
 Entscheidend ist die Programmversion, denn von ihr hängen SKSE und viele Mods ab: `TESV.exe` ist die Legendary Edition (LE), `SkyrimSE.exe` unter 1.6 die Special Edition (SE), ab 1.6 die Anniversary Edition (AE). Das gekaufte Anniversary-Upgrade ist davon unabhängig und wird nicht geprüft. LE wird erkannt, aber mit einer Erklärung abgelehnt.
 
 Die Startseite zeigt nur Ausgabe, Startknopf und Profilauswahl. Versionen, Store und Spielordner stehen im Protokoll.
+
+## 2026-12-27: SKSE einrichten
+
+- **Herkunft:** SKSE darf nicht weiterverbreitet werden. NordCore öffnet die offizielle Seite und erkennt das geladene Archiv im Download-Ordner von selbst. Vor dem Import bestätigt der Nutzer.
+- **Einrichtung:** SKSE ist eine besondere Mod und gilt je Profil. Nur bei ihr dürfen Dateien neben `SkyrimSE.exe` landen, intern unter `@game/`.
+- **Passende Version:** Der DLL-Name nennt die Spielversion, etwa `skse64_1_7_104.dll`. Passt sie nicht, wird SKSE nicht aktiviert. Nach einem Spielupdate blockiert NordCore den Start mit einer Erklärung, statt Skyrim abstürzen zu lassen.
+- **Start:** Mit aktivem SKSE über `skse64_loader.exe`, das bei Bedarf auch Steam startet. Ob SKSE geladen wurde, zeigt dessen Protokoll `skse64.log`; fehlt es, meldet NordCore das nach dem Spiel.
 
 ## Offen
 

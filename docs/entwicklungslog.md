@@ -49,3 +49,9 @@ Nach jeder Sitzung kurz notieren: Was funktioniert, was ist offen, womit geht es
 - **Funktioniert:** Archiv hineinziehen oder auswählen, Vorschau, importieren, je Profil an- und ausschalten, Reihenfolge, Konfliktanzeige, restlos entfernen. Mit allen fünf Beispielarchiven in einem nachgebauten Spielordner geprüft.
 - **Offen:** Im echten Spiel prüfen. Hineinziehen aus dem Explorer von Hand testen.
 - **Nächste Quest:** FOMOD-Installer (CBBE) oder SKSE einrichten; danach ENB und Pandora.
+
+## 2026-12-27: SKSE
+
+- **Funktioniert:** SKSE über die offizielle Seite holen, im Download-Ordner erkennen, einsetzen, entfernen und Version prüfen. Mit den offiziellen Archiven für 1.5.97, 1.6.1170 und 1.6.1179 (GOG) in einem nachgebauten Spielordner geprüft. Eigenes Programmsymbol, besser sichtbare Fensterknöpfe.
+- **Offen:** SKSE 2.3.1 für 1.7.104 gibt es nur auf Nexus, deshalb ist der echte Spielstart über SKSE noch nicht getestet.
+- **Nächste Quest:** FOMOD-Installer (CBBE), danach Address Library und Pandora.

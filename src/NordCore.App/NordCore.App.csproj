@@ -3,6 +3,7 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <UseWPF>true</UseWPF>
+    <ApplicationIcon>NordCore.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>

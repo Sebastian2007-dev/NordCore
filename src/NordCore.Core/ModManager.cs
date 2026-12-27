@@ -20,8 +20,9 @@ public sealed class ModManager
     // Plugins: die zuletzt eingetragenen. Nur sie darf NordCore wieder aus Plugins.txt entfernen.
     private sealed record ModList(List<Item> Mods, List<string> Plugins);
 
-    public ModManager(ProfileStore profiles, ModLibrary library, ModDeployer deployer)
+    public ModManager(ProfileStore profiles, ModLibrary library, ModDeployer deployer, Version? gameVersion = null)
     {
+        GameVersion = gameVersion;
         _profiles = profiles;
         _library = library;
         _deployer = deployer;
@@ -34,8 +35,17 @@ public sealed class ModManager
         return new ModManager(
             profiles,
             new ModLibrary(Path.Combine(root, "mods")),
-            new ModDeployer(game.Folder, Path.Combine(root, "deployed", key + ".json"), Path.Combine(root, "replaced")));
+            new ModDeployer(game.Folder, Path.Combine(root, "deployed", key + ".json"), Path.Combine(root, "replaced")),
+            game.Version);
     }
+
+    public Version? GameVersion { get; }
+
+    /// <summary>Das im Profil aktive SKSE, das auch zur Spielversion passt.</summary>
+    public Mod? ActiveSkse => Mods.LastOrDefault(entry => entry.Enabled && IsFittingSkse(entry.Mod))?.Mod;
+
+    /// <summary>Ein schon importiertes SKSE, das zur Spielversion passt.</summary>
+    public Mod? FittingSkse => _library.Mods.LastOrDefault(IsFittingSkse);
 
     /// <summary>Alle Mods in der Reihenfolge des aktiven Profils. Dort noch unbekannte stehen am Ende.</summary>
     public IReadOnlyList<ModEntry> Mods => EntriesOf(_profiles.Active);
@@ -45,7 +55,9 @@ public sealed class ModManager
         // Vorher festhalten, damit die neue Mod sicher am Ende steht.
         var entries = Mods;
         var mod = _library.Import(archive, analysis, progress, cancel);
-        Save([.. entries, new ModEntry(mod, false)]);
+        // SKSE steht vorn, damit Mods seine Skripte ersetzen können und nicht umgekehrt.
+        var entry = new ModEntry(mod, false);
+        Save(mod.IsSkse ? [entry, .. entries] : [.. entries, entry]);
         Log.Write($"Mod importiert: {mod.Name} ({mod.Files.Count} Dateien)");
         return mod;
     }
@@ -53,7 +65,11 @@ public sealed class ModManager
     /// <summary>Schaltet eine Mod im aktiven Profil um. Schlägt es fehl, gilt wieder der bisherige Stand.</summary>
     public void SetEnabled(Mod mod, bool enabled)
     {
-        Change(Mods.Select(entry => entry.Mod.Id == mod.Id ? entry with { Enabled = enabled } : entry).ToList());
+        // Es kann nur ein SKSE geben, ein neues löst das alte ab.
+        Change(Mods.Select(entry =>
+            entry.Mod.Id == mod.Id ? entry with { Enabled = enabled }
+            : enabled && mod.IsSkse && entry.Mod.IsSkse ? entry with { Enabled = false }
+            : entry).ToList());
         Log.Write($"Mod {(enabled ? "aktiviert" : "deaktiviert")}: {mod.Name}, Profil {_profiles.Active.Name}");
     }
 
@@ -100,9 +116,9 @@ public sealed class ModManager
     public void Sync()
     {
         var entries = Mods;
-        if (MissingMasters(entries).FirstOrDefault() is { } missing)
+        if (Problems(entries).FirstOrDefault() is { } problem)
         {
-            throw new InvalidDataException(missing);
+            throw new InvalidDataException(problem);
         }
 
         Deploy(entries);
@@ -112,9 +128,9 @@ public sealed class ModManager
     {
         var previous = Mods;
         // Ein schon vorher bestehender Mangel darf das Abschalten anderer Mods nicht verhindern.
-        if (MissingMasters(entries).Except(MissingMasters(previous)).FirstOrDefault() is { } missing)
+        if (Problems(entries).Except(Problems(previous)).FirstOrDefault() is { } problem)
         {
-            throw new InvalidDataException(missing);
+            throw new InvalidDataException(problem);
         }
 
         try
@@ -154,6 +170,13 @@ public sealed class ModManager
         PluginList.Update(_profiles.PluginsFile, list.Plugins, sorted);
         Write(list with { Plugins = sorted });
     }
+
+    private bool IsFittingSkse(Mod mod) => mod.IsSkse && Skse.Fits(mod.Files, GameVersion);
+
+    private IEnumerable<string> Problems(IReadOnlyList<ModEntry> entries) => entries
+        .Where(entry => entry.Enabled && entry.Mod.IsSkse && !IsFittingSkse(entry.Mod))
+        .Select(entry => $"SKSE {entry.Mod.Version} passt nicht zu Skyrim {GameVersion!.ToString(3)}. Richte unter Mods die passende Version ein oder schalte SKSE aus.")
+        .Concat(MissingMasters(entries));
 
     private IEnumerable<string> MissingMasters(IReadOnlyList<ModEntry> entries)
     {

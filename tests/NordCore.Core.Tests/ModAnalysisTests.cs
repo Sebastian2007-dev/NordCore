@@ -34,7 +34,7 @@ public sealed class ModAnalysisTests : IDisposable
         var result = Analyze("Mod.zip", "meshes/a.nif", "meshes/setup.exe", "textures/x.dll", "SKSE/Plugins/x.dll", "Optional/textures/a.dds");
         Assert.Equal(["meshes/a.nif", "SKSE/Plugins/x.dll"], result.Files.Select(file => file.Target));
         Assert.Equal(3, result.Skipped.Count);
-        Assert.Contains("SKSE", Assert.Single(result.Hints));
+        Assert.True(result.NeedsSkse);
     }
 
     [Theory]
@@ -42,7 +42,6 @@ public sealed class ModAnalysisTests : IDisposable
     [InlineData("tools/GenerateFNISforUsers.exe", "FNIS")]
     [InlineData("Nemesis_Engine/Nemesis Unlimited Behavior Engine.exe", "Nemesis")]
     [InlineData("CalienteTools/BodySlide/BodySlide.exe", "BodySlide")]
-    [InlineData("skse64/skse64_loader.exe", "SKSE")]
     [InlineData("WrapperVersion/d3dcompiler_46e.dll", "ENB")]
     [InlineData("innen.7z", "weitere Archive")]
     [InlineData("foto.jpg", "keine Skyrim-Mod")]
@@ -51,6 +50,13 @@ public sealed class ModAnalysisTests : IDisposable
         var result = Analyze("X.zip", path);
         Assert.False(result.CanImport);
         Assert.Contains(expected, result.Problem);
+    }
+
+    [Fact]
+    public void Spielordner_ist_nur_fuer_SKSE_erreichbar()
+    {
+        var result = Analyze("X.zip", "textures/a.dds", "@game/SkyrimSE.txt");
+        Assert.Equal(["textures/a.dds"], result.Files.Select(file => file.Target));
     }
 
     [Fact]

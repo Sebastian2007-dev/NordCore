@@ -64,14 +64,14 @@ public partial class ImportDialog : Window
         }
 
         var size = analysis.Files.Sum(file => file.Size) / 1024.0 / 1024.0;
-        var folders = analysis.Files.Where(file => file.Target.Contains('/')).Select(file => file.Target.Split('/')[0].ToLowerInvariant())
+        var folders = analysis.Files.Where(file => file.Target.Contains('/') && !file.Target.StartsWith('@')).Select(file => file.Target.Split('/')[0].ToLowerInvariant())
             .Distinct().Order().ToList();
         var plugins = analysis.Plugins.ToList();
         ShowText(
             $"{analysis.Files.Count} {(analysis.Files.Count == 1 ? "Datei" : "Dateien")}, {(size < 0.1 ? "unter 0,1" : size.ToString("0.#"))} MB"
                 + (plugins.Count == 0 ? "" : $"\nPlugins: {string.Join(", ", plugins)}")
                 + (folders.Count == 0 ? "" : $"\nOrdner: {string.Join(", ", folders)}"),
-            string.Join("\n", analysis.Hints),
+            string.Join("\n", analysis.NeedsSkse ? analysis.Hints.Append("Diese Mod braucht SKSE. Du kannst es im Fenster „Mods“ einrichten.") : analysis.Hints),
             analysis.Skipped.Count == 0 ? "" : $"Wird nicht übernommen ({analysis.Skipped.Count}):\n"
                 + string.Join("\n", analysis.Skipped.Take(ShownFiles))
                 + (analysis.Skipped.Count > ShownFiles ? "\n…" : ""));

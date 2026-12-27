@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 namespace NordCore.Core;
@@ -6,7 +7,14 @@ namespace NordCore.Core;
 /// <summary>Eine importierte Mod. Files sind Pfade unter Skyrims Data-Ordner.</summary>
 public sealed record Mod(
     string Id, string Name, string? Version, string? Author, string ArchiveName, string ArchiveHash, DateTime Imported,
-    List<string> Files, List<ModPlugin> Plugins, List<string> Skipped, List<string> Hints);
+    List<string> Files, List<ModPlugin> Plugins, List<string> Skipped, List<string> Hints)
+{
+    [JsonIgnore]
+    public bool IsSkse => Skse.IsSkse(Files);
+
+    [JsonIgnore]
+    public bool NeedsSkse => Skse.IsNeededBy(Files);
+}
 
 /// <summary>Ablage aller importierten Mods. Jede liegt unverändert in einem eigenen Ordner.</summary>
 public sealed class ModLibrary

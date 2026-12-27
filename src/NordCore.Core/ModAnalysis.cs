@@ -29,7 +29,6 @@ public sealed record ModAnalysis(
     // Werkzeuge gehören nicht als Mod in den Data-Ordner.
     private static readonly (string File, string Message)[] Tools =
     [
-        ("skse64_loader.exe", "Das ist SKSE. NordCore soll es später selbst einrichten, als Mod lässt es sich nicht importieren."),
         ("GenerateFNISforUsers.exe", "Das ist FNIS. Diese Aufgabe soll in NordCore später Pandora übernehmen, du brauchst FNIS also nicht."),
         ("Nemesis Unlimited Behavior Engine.exe", "Das ist Nemesis. Diese Aufgabe soll in NordCore später Pandora übernehmen, du brauchst Nemesis also nicht."),
         ("Pandora Behaviour Engine+.exe", "Das ist Pandora. NordCore soll es später selbst einrichten."),
@@ -39,6 +38,8 @@ public sealed record ModAnalysis(
     ];
 
     public bool CanImport => Problem is null;
+
+    public bool NeedsSkse => Skse.IsNeededBy(Files.Select(file => file.Target));
 
     public IEnumerable<string> Plugins => Files.Select(file => file.Target).Where(IsPlugin);
 
@@ -52,6 +53,11 @@ public sealed record ModAnalysis(
         var paths = archive.Files.Select(file => file.Path).ToList();
 
         ModAnalysis Refuse(string problem) => new(name, version, author, problem, [], [], []);
+
+        if (paths.FirstOrDefault(path => FileName(path).Equals(Skse.LoaderName, StringComparison.OrdinalIgnoreCase)) is { } loader)
+        {
+            return OfSkse(archive, loader[..^Skse.LoaderName.Length]);
+        }
 
         foreach (var (file, message) in Tools)
         {
@@ -104,6 +110,33 @@ public sealed record ModAnalysis(
             : new ModAnalysis(name, version, author, null, files, skipped, FindHints(files));
     }
 
+    // SKSE besteht aus Programmdateien neben SkyrimSE.exe und Skripten im Data-Ordner.
+    private static ModAnalysis OfSkse(ModArchive archive, string root)
+    {
+        var files = new List<ModFile>();
+        var skipped = new List<string>();
+        foreach (var file in archive.Files)
+        {
+            var path = file.Path.StartsWith(root, StringComparison.OrdinalIgnoreCase) ? file.Path[root.Length..] : "";
+            var target = path.StartsWith("data/scripts/", StringComparison.OrdinalIgnoreCase) && !ProgramTypes.Contains(Path.GetExtension(path))
+                ? path["data/".Length..]
+                : Regex.IsMatch(path, @"^skse64_(loader\.exe|steam_loader\.dll|\d+_\d+_\d+\.dll)$", RegexOptions.IgnoreCase)
+                    ? Skse.GameFolderPrefix + path
+                    : null;
+            if (target is null)
+            {
+                skipped.Add(file.Path);
+            }
+            else
+            {
+                files.Add(new ModFile(file.Path, target, file.Size));
+            }
+        }
+
+        return new ModAnalysis("SKSE", Skse.ReadVersion(root), null, null, files, skipped,
+            ["SKSE enthält ein Programm, das Skyrim startet. Importiere es nur, wenn es von skse.silverlock.org oder der dort verlinkten Seite stammt."]);
+    }
+
     // Der flachste Ordner, der wie Skyrims Data-Ordner aussieht. Mehrere auf gleicher Höhe sind mehrdeutig.
     private static List<string> FindRoots(IEnumerable<string> paths)
     {
@@ -141,6 +174,7 @@ public sealed record ModAnalysis(
         var folder = target[..slash];
         if (ProgramTypes.Contains(type)
             || folder.Equals("fomod", StringComparison.OrdinalIgnoreCase)
+            || target.StartsWith(Skse.GameFolderPrefix, StringComparison.OrdinalIgnoreCase)
             || (type == ".dll" && !target.StartsWith("skse/plugins/", StringComparison.OrdinalIgnoreCase)))
         {
             return false;
@@ -155,11 +189,6 @@ public sealed record ModAnalysis(
     private static List<string> FindHints(List<ModFile> files)
     {
         var hints = new List<string>();
-        if (files.Any(file => file.Target.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)))
-        {
-            hints.Add("Diese Mod braucht SKSE. NordCore richtet SKSE noch nicht ein, deshalb wirkt sie noch nicht vollständig.");
-        }
-
         if (files.Any(file => file.Target.StartsWith("nemesis_engine/", StringComparison.OrdinalIgnoreCase)
             || Regex.IsMatch(FileName(file.Target), "^FNIS_.+_List\\.txt$", RegexOptions.IgnoreCase)))
         {

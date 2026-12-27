@@ -233,7 +233,7 @@ Der Nutzer zieht ein übliches Skyrim-Modarchiv in die Anwendung, erhält einen 
 
 ### Runtime-Prototyp
 
-- [ ] SKSE und erforderliche Komponenten erkennen und passend zur Spielversion einrichten.
+- [x] SKSE und erforderliche Komponenten erkennen und passend zur Spielversion einrichten.
 - [ ] Einen überprüfbaren Spielstart über SKSE ermöglichen.
 - [ ] Eigenen Runtime-Code im Spiel initialisieren.
 - [ ] Eine Debug-Meldung oder Benachrichtigung im Spiel anzeigen.

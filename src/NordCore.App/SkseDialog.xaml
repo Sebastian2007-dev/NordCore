@@ -1,0 +1,18 @@
+<Window x:Class="NordCore.App.SkseDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="SKSE einrichten" Width="760" SizeToContent="Height"
+        Style="{StaticResource NordDialog}" WindowStartupLocation="CenterOwner">
+    <StackPanel>
+        <TextBlock TextWrapping="Wrap" TextAlignment="Center"
+                   Text="SKSE erweitert Skyrim, viele Mods funktionieren nur damit. NordCore darf es nicht mitliefern, deshalb lädst du es einmal selbst herunter. Alles Weitere erledigt NordCore." />
+        <TextBlock x:Name="VersionText" Foreground="{StaticResource IceBrush}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,14,0,0" />
+        <TextBlock x:Name="StatusText" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,14,0,0" />
+        <ProgressBar IsIndeterminate="True" Margin="0,14,0,0" AutomationProperties.Name="Warten auf den Download" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,22,0,0">
+            <Button Content="Download-Seite öffnen" Margin="0,0,26,0" Click="Open_Click" />
+            <Button Content="Archiv auswählen" Margin="0,0,26,0" Click="Browse_Click" />
+            <Button Content="Abbrechen" IsCancel="True" />
+        </StackPanel>
+    </StackPanel>
+</Window>

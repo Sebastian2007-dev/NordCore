@@ -48,6 +48,7 @@ public partial class ModsDialog : Window
             System.Windows.Automation.AutomationProperties.SetName((ListBoxItem)ModList.Items[^1]!, mod.Name);
         }
 
+        SkseButton.Visibility = _manager.ActiveSkse is null ? Visibility.Visible : Visibility.Collapsed;
         EmptyText.Visibility = _entries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         DetailPanel.Visibility = _entries.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         ModList.SelectedIndex = Math.Max(_entries.ToList().FindIndex(entry => entry.Mod.Id == selectedId), _entries.Count == 0 ? -1 : 0);
@@ -71,7 +72,9 @@ public partial class ModsDialog : Window
         }.Where(text => text is not null));
         EnabledSwitch.IsChecked = enabled;
         EnabledSwitch.Content = enabled ? "Ein" : "Aus";
-        SetText(HintText, mod.Hints);
+        SetText(HintText, mod.IsSkse ? [] : mod.NeedsSkse && _manager.ActiveSkse is null
+            ? mod.Hints.Append("Diese Mod braucht SKSE, das in diesem Profil noch nicht aktiv ist.")
+            : mod.Hints);
         SetText(ConflictText, _manager.ConflictsOf(mod).Select(conflict => conflict.Wins
             ? $"Ersetzt {FileCount(conflict.Files)} von „{conflict.Other.Name}“."
             : $"„{conflict.Other.Name}“ ersetzt {FileCount(conflict.Files)} dieser Mod."));
@@ -98,6 +101,21 @@ public partial class ModsDialog : Window
         if (dialog.ShowDialog(this) == true)
         {
             Import(dialog.FileNames);
+        }
+    }
+
+    private void Skse_Click(object sender, RoutedEventArgs e)
+    {
+        if (_manager.FittingSkse is { } skse)
+        {
+            Change(skse, () => _manager.SetEnabled(skse, true));
+            return;
+        }
+
+        var dialog = new SkseDialog(_manager.GameVersion) { Owner = this };
+        if (dialog.ShowDialog() == true)
+        {
+            Import([dialog.Archive!]);
         }
     }
 

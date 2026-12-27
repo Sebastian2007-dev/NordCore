@@ -11,7 +11,7 @@ public static class GameLauncher
     public static bool IsLauncherOpen() => IsRunning("SkyrimSELauncher");
 
     /// <summary>Liefert null bei Erfolg, sonst eine verständliche Fehlermeldung.</summary>
-    public static string? Start(GameInstallation game)
+    public static string? Start(GameInstallation game, bool withSkse = false)
     {
         // Der Ordner kann sich seit der Erkennung geändert haben.
         if (GameInstallation.Inspect(game.Folder, out var error) is null)
@@ -22,7 +22,8 @@ public static class GameLauncher
         var startInfo = CreateStartInfo(
             game,
             steamRunning: IsRunning("steam"),
-            hasSettings: GraphicsSettings.Exist(GraphicsSettings.SettingsFolder(game.Store)));
+            hasSettings: GraphicsSettings.Exist(GraphicsSettings.SettingsFolder(game.Store)),
+            withSkse);
         try
         {
             using var process = Process.Start(startInfo);
@@ -39,20 +40,22 @@ public static class GameLauncher
     /// <summary>
     /// Direktstart, außer Steam läuft noch nicht: Dann muss Steam das Spiel starten,
     /// weil die Steam-Version ohne Steam nicht läuft. Fehlen die INI-Dateien des Spiels,
-    /// legt der Bethesda-Launcher sie an.
+    /// legt der Bethesda-Launcher sie an. SKSE startet Steam bei Bedarf selbst.
     /// </summary>
-    public static ProcessStartInfo CreateStartInfo(GameInstallation game, bool steamRunning, bool hasSettings)
+    public static ProcessStartInfo CreateStartInfo(GameInstallation game, bool steamRunning, bool hasSettings, bool withSkse = false)
     {
-        if (game.Store == GameStore.Steam && (!steamRunning || !hasSettings))
+        withSkse &= hasSettings;
+        if (game.Store == GameStore.Steam && !withSkse && (!steamRunning || !hasSettings))
         {
             return new ProcessStartInfo($"steam://rungameid/{GameScanner.SteamAppId}") { UseShellExecute = true };
         }
 
         var startInfo = new ProcessStartInfo(
-            Path.Combine(game.Folder, hasSettings ? GameInstallation.ExecutableName : "SkyrimSELauncher.exe"))
+            Path.Combine(game.Folder, withSkse ? Skse.LoaderName : hasSettings ? GameInstallation.ExecutableName : "SkyrimSELauncher.exe"))
         {
             WorkingDirectory = game.Folder,
             UseShellExecute = false,
+            CreateNoWindow = withSkse,
         };
         if (game.Store == GameStore.Steam)
         {

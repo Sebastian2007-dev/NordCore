@@ -17,6 +17,10 @@ public partial class MainWindow : Window
     private GameInstallation? _game;
     private ProfileStore? _profiles;
     private bool _showingProfile;
+    private bool _useSkse;
+
+    // Startzeit eines Spiels mit SKSE, bis SKSE sein Protokoll geschrieben hat.
+    private DateTime? _awaitingSkse;
 
     public MainWindow()
     {
@@ -94,7 +98,8 @@ public partial class MainWindow : Window
             return;
         }
 
-        MessageText.Text = GameLauncher.Start(game) ?? "";
+        _awaitingSkse = _useSkse ? DateTime.UtcNow : null;
+        MessageText.Text = GameLauncher.Start(game, _useSkse) ?? "";
         if (MessageText.Text.Length == 0)
         {
             _session.BeginStart(DateTime.UtcNow);
@@ -126,6 +131,7 @@ public partial class MainWindow : Window
     // Bringt den Spielordner auf den Stand des aktiven Profils. Ohne Profil gibt es auch keine Mods.
     private async Task<bool> SyncMods(string failure)
     {
+        _useSkse = false;
         if (_game is not { } game || _profiles is not { } profiles)
         {
             return true;
@@ -134,7 +140,12 @@ public partial class MainWindow : Window
         IsEnabled = false;
         try
         {
-            await Task.Run(() => ModManager.Open(game, profiles).Sync());
+            _useSkse = await Task.Run(() =>
+            {
+                var manager = ModManager.Open(game, profiles);
+                manager.Sync();
+                return manager.ActiveSkse is not null;
+            });
             return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
@@ -288,15 +299,31 @@ public partial class MainWindow : Window
     {
         var before = _session.State;
         var message = _session.Update(GameLauncher.IsGameRunning(), GameLauncher.IsLauncherOpen(), DateTime.UtcNow);
+        if (_awaitingSkse is { } started && IsSkseLoaded(started))
+        {
+            _awaitingSkse = null;
+            Log.Write("SKSE wurde geladen.");
+        }
+
         if (_session.State == before)
         {
             return;
+        }
+
+        if (before == GameState.Running && _session.State == GameState.Idle && _awaitingSkse is not null)
+        {
+            _awaitingSkse = null;
+            message ??= "Skyrim lief ohne SKSE. Mods, die SKSE brauchen, haben deshalb nicht funktioniert.";
         }
 
         Log.Write($"Spielstatus: {before} -> {_session.State}. {message}");
         MessageText.Text = message ?? "";
         ShowState();
     }
+
+    // SKSE schreibt dieses Protokoll bei jedem Spielstart neu.
+    private bool IsSkseLoaded(DateTime started) => _game is not null
+        && File.GetLastWriteTimeUtc(Path.Combine(GraphicsSettings.SettingsFolder(_game.Store), "SKSE", "skse64.log")) >= started;
 
     private void ShowState()
     {
