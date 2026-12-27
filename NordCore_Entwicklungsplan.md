@@ -108,9 +108,9 @@ Oberfläche und Spielintegration werden bewusst parallel entwickelt. Eine endgü
 - [x] Manuelle Auswahl als zuverlässigen Fallback ermöglichen.
 - [ ] Installationsdateien und Spielversion zuverlässig prüfen.
 - [x] Erkannte Installation und Version in der Oberfläche anzeigen.
-- [ ] Skyrim über einen für die Installation geeigneten Startweg ausführen.
-- [ ] Startfehler verständlich anzeigen und protokollieren.
-- [ ] Laufenden Spielprozess und dessen Beendigung erkennen.
+- [x] Skyrim über einen für die Installation geeigneten Startweg ausführen.
+- [x] Startfehler verständlich anzeigen und protokollieren.
+- [x] Laufenden Spielprozess und dessen Beendigung erkennen.
 
 ### Sichtbares Ergebnis
 

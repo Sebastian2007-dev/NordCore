@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Threading;
 using Microsoft.Win32;
 using NordCore.Core;
 
@@ -8,6 +9,8 @@ namespace NordCore.App;
 public partial class MainWindow : Window
 {
     private AppSettings _settings = AppSettings.Load(AppSettings.DefaultFile);
+    private readonly GameSession _session = new();
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private GameInstallation? _game;
 
     public MainWindow()
@@ -16,6 +19,8 @@ public partial class MainWindow : Window
         VersionText.Text = $"Version {AppInfo.Version}";
         ShowGame();
         ContentRendered += (_, _) => RestoreOrScan();
+        _timer.Tick += (_, _) => UpdateSession();
+        _timer.Start();
     }
 
     private void RestoreOrScan()
@@ -33,6 +38,48 @@ public partial class MainWindow : Window
             // Nicht still auf eine andere Installation wechseln.
             MessageText.Text = $"Der gespeicherte Spielordner ist nicht mehr gültig. {error}";
         }
+    }
+
+    private void Play_Click(object sender, RoutedEventArgs e)
+    {
+        if (_game is null)
+        {
+            return;
+        }
+
+        MessageText.Text = GameLauncher.Start(_game) ?? "";
+        if (MessageText.Text.Length == 0)
+        {
+            _session.BeginStart(DateTime.UtcNow);
+        }
+
+        ShowState();
+    }
+
+    private void UpdateSession()
+    {
+        var before = _session.State;
+        var message = _session.Update(GameLauncher.IsGameRunning(), GameLauncher.IsLauncherOpen(), DateTime.UtcNow);
+        if (_session.State == before)
+        {
+            return;
+        }
+
+        Log.Write($"Spielstatus: {before} -> {_session.State}. {message}");
+        MessageText.Text = message ?? "";
+        ShowState();
+    }
+
+    private void ShowState()
+    {
+        PlayButton.Content = _session.State switch
+        {
+            GameState.Starting => "Wird gestartet …",
+            GameState.Running => "Skyrim läuft",
+            _ => "Spielen",
+        };
+        PlayButton.IsEnabled = _game is not null && _session.State == GameState.Idle;
+        SelectionPanel.IsEnabled = _session.State == GameState.Idle;
     }
 
     private void Scan_Click(object sender, RoutedEventArgs e) => ScanForGame();
@@ -96,6 +143,7 @@ public partial class MainWindow : Window
     private void ShowGame()
     {
         MessageText.Text = "";
+        ShowState();
         if (_game is null)
         {
             GameText.Text = "Kein Skyrim ausgewählt";

@@ -6,7 +6,7 @@ namespace NordCore.Core;
 /// <summary>Findet Skyrim-Installationen von Steam und GOG.</summary>
 public static class GameScanner
 {
-    private const string SteamAppId = "489830";
+    public const string SteamAppId = "489830";
 
     public static IReadOnlyList<GameInstallation> Scan()
     {

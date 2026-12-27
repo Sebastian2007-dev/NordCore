@@ -2,7 +2,7 @@
 
 NordCore soll das Modding von Skyrim Special Edition / Anniversary Edition so zugänglich machen wie bei Minecraft: installieren, Mods auswählen, spielen.
 
-**Status:** Phase 1, in Arbeit. NordCore findet Skyrim bei Steam und GOG oder über einen selbst gewählten Ordner und zeigt die Spielversion an. Starten lässt sich das Spiel noch nicht. Die GOG-Erkennung ist bisher nicht mit einer echten GOG-Installation getestet.
+**Status:** Phase 1, in Arbeit. NordCore findet Skyrim bei Steam und GOG oder über einen selbst gewählten Ordner und zeigt die Spielversion an und startet das Spiel. GOG ist bisher nicht mit einer echten GOG-Installation getestet.
 
 ## Bauen und starten
 

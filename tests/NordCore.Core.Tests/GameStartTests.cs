@@ -1,0 +1,65 @@
+namespace NordCore.Core.Tests;
+
+public class GameStartTests
+{
+    private static readonly DateTime T0 = new(2026, 1, 1);
+
+    [Fact]
+    public void Normaler_Ablauf_ohne_Meldung()
+    {
+        var session = new GameSession();
+        session.BeginStart(T0);
+        Assert.Equal(GameState.Starting, session.State);
+
+        Assert.Null(session.Update(true, false, T0.AddSeconds(5)));
+        Assert.Equal(GameState.Running, session.State);
+
+        Assert.Null(session.Update(false, false, T0.AddMinutes(30)));
+        Assert.Equal(GameState.Idle, session.State);
+    }
+
+    [Fact]
+    public void Schnelles_Ende_wird_gemeldet()
+    {
+        var session = new GameSession();
+        session.Update(true, false, T0);
+        Assert.Contains("wenigen Sekunden", session.Update(false, false, T0.AddSeconds(3)));
+    }
+
+    [Fact]
+    public void Zeitlimit_greift_aber_nicht_bei_offenem_Launcher()
+    {
+        var session = new GameSession();
+        session.BeginStart(T0);
+        Assert.Null(session.Update(false, true, T0.AddMinutes(5)));
+        Assert.Equal(GameState.Starting, session.State);
+
+        Assert.NotNull(session.Update(false, false, T0.AddMinutes(6)));
+        Assert.Equal(GameState.Idle, session.State);
+    }
+
+    [Fact]
+    public void Geoeffneter_Launcher_gilt_als_Start()
+    {
+        var session = new GameSession();
+        Assert.Null(session.Update(false, true, T0));
+        Assert.Equal(GameState.Starting, session.State);
+    }
+
+    [Theory]
+    [InlineData(GameStore.Steam, true, @"C:\Spiel\SkyrimSE.exe")]
+    [InlineData(GameStore.Steam, false, "steam://rungameid/489830")]
+    [InlineData(GameStore.Gog, false, @"C:\Spiel\SkyrimSE.exe")]
+    public void Startweg_passt_zum_Store(GameStore store, bool steamRunning, string expected)
+    {
+        var game = new GameInstallation(@"C:\Spiel", store, null);
+        Assert.Equal(expected, GameLauncher.CreateStartInfo(game, steamRunning).FileName);
+    }
+
+    [Fact]
+    public void Verschwundener_Ordner_liefert_Meldung()
+    {
+        var game = new GameInstallation(@"C:\GibtEsNicht-NordCore", GameStore.Gog, null);
+        Assert.Contains("SkyrimSE.exe", GameLauncher.Start(game));
+    }
+}

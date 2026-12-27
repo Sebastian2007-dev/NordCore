@@ -12,7 +12,10 @@
         <TextBlock x:Name="MessageText" Margin="0,12,0,0" Foreground="Firebrick" TextWrapping="Wrap"
                    HorizontalAlignment="Center" />
 
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,24,0,0">
+        <Button x:Name="PlayButton" Content="Spielen" FontSize="22" Width="240" Padding="0,12" Margin="0,24,0,0"
+                HorizontalAlignment="Center" Click="Play_Click" />
+
+        <StackPanel x:Name="SelectionPanel" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,24,0,0">
             <Button Content="Neu scannen" Padding="16,8" Margin="0,0,12,0" Click="Scan_Click" />
             <Button Content="Ordner auswählen …" Padding="16,8" Click="Browse_Click" />
         </StackPanel>
