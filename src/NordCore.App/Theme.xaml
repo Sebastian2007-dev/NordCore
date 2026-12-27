@@ -135,6 +135,123 @@
         </Setter>
     </Style>
 
+    <!-- Kategorie in einer Liste, gleiche Optik wie MenuButtonStyle -->
+    <Style x:Key="CategoryStyle" TargetType="ListBoxItem">
+        <Setter Property="FontFamily" Value="{StaticResource TitleFont}" />
+        <Setter Property="FontSize" Value="19" />
+        <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusFrame}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <StackPanel Orientation="Horizontal" Background="Transparent">
+                        <Polygon x:Name="Marker" Points="5,0 10,5 5,10 0,5" Fill="{StaticResource IceBrush}"
+                                 VerticalAlignment="Center" Margin="0,2,12,0" Visibility="Hidden" />
+                        <ContentPresenter VerticalAlignment="Center" Margin="0,8,8,8" />
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="Foreground" Value="White" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter Property="Foreground" Value="White" />
+                            <Setter TargetName="Marker" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Tafel für die Gesamtqualität -->
+    <Style x:Key="PresetStyle" TargetType="RadioButton">
+        <Setter Property="FontFamily" Value="{StaticResource TitleFont}" />
+        <Setter Property="FontSize" Value="17" />
+        <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusFrame}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Grid Width="150" Height="42">
+                        <Polygon x:Name="Plate" Points="1,21 12,1 138,1 149,21 138,41 12,41"
+                                 Fill="{StaticResource StoneSolidBrush}" Stroke="{StaticResource LineBrush}" />
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Plate" Property="Fill" Value="{StaticResource StoneHoverBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter Property="Foreground" Value="White" />
+                            <Setter TargetName="Plate" Property="Fill" Value="{StaticResource StoneHoverBrush}" />
+                            <Setter TargetName="Plate" Property="Stroke" Value="{StaticResource IceBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Pfeil links und rechts einer Stufe -->
+    <Style x:Key="ArrowStyle" TargetType="Button">
+        <Setter Property="Width" Value="32" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusFrame}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid Background="Transparent">
+                        <Path x:Name="Arrow" Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
+                              Fill="{StaticResource MutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Arrow" Property="Fill" Value="{StaticResource IceBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.25" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Schalter mit Raute, der Text daneben nennt den Zustand -->
+    <Style x:Key="SwitchStyle" TargetType="CheckBox">
+        <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusFrame}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <StackPanel Orientation="Horizontal" Background="Transparent">
+                        <Grid Width="48" Height="32">
+                            <Rectangle x:Name="Rail" Height="2" Fill="{StaticResource LineBrush}" Margin="6,0" />
+                            <Polygon x:Name="Knob" Points="8,0 16,8 8,16 0,8" Fill="{StaticResource StoneSolidBrush}"
+                                     Stroke="{StaticResource MutedBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                        </Grid>
+                        <ContentPresenter VerticalAlignment="Center" Margin="10,0,0,0" />
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Knob" Property="Stroke" Value="{StaticResource IceBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter Property="Foreground" Value="{StaticResource SilverBrush}" />
+                            <Setter TargetName="Rail" Property="Fill" Value="{StaticResource IceBrush}" />
+                            <Setter TargetName="Knob" Property="Fill" Value="{StaticResource IceBrush}" />
+                            <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style TargetType="ComboBoxItem">
         <Setter Property="Foreground" Value="{StaticResource SilverBrush}" />
         <Setter Property="Template">

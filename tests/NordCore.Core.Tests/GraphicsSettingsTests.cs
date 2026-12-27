@@ -42,6 +42,15 @@ public sealed class GraphicsSettingsTests : IDisposable
     }
 
     [Fact]
+    public void Nur_Ein_Aus_Optionen_sind_Schalter()
+    {
+        var settings = Load();
+        Assert.True(Option(settings, "Tiefenunschärfe").IsSwitch);
+        Assert.False(Option(settings, "Kantenglättung").IsSwitch);
+        Assert.False(Option(settings, "Schattendistanz").IsSwitch);
+    }
+
+    [Fact]
     public void Preset_setzt_Werte_und_laesst_Aufloesung_in_Ruhe()
     {
         var settings = Load();

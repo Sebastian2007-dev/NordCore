@@ -17,8 +17,24 @@ public sealed record GraphicsChoice(string Name, IReadOnlyDictionary<IniKey, str
     public override string ToString() => Name;
 }
 
-public sealed record GraphicsOption(string Name, IReadOnlyList<GraphicsChoice> Choices)
+/// <summary>Kategorien der Oberfläche in Anzeigereihenfolge.</summary>
+public enum GraphicsCategory
 {
+    Preset,
+    Image,
+    Light,
+    Distance,
+    Effects,
+}
+
+/// <summary>Stufen stehen von niedrig nach hoch.</summary>
+public sealed record GraphicsOption(GraphicsCategory Category, string Name, IReadOnlyList<GraphicsChoice> Choices)
+{
+    public const string On = "Ein";
+    public const string Off = "Aus";
+
+    public bool IsSwitch => Choices is [{ Name: Off }, { Name: On }];
+
     /// <summary>Null bedeutet: Die Werte entsprechen keiner angebotenen Stufe.</summary>
     public GraphicsChoice? Current(IniFile ini) => Choices.FirstOrDefault(choice => choice.Matches(ini));
 }
@@ -83,21 +99,21 @@ public sealed class GraphicsSettings
     {
         var options = new List<GraphicsOption>
         {
-            new("Gesamtqualität", presets),
+            new(GraphicsCategory.Preset, "Gesamtqualität", presets),
             ResolutionOption(ini, resolutions),
-            new("Anzeigemodus",
+            new(GraphicsCategory.Image, "Anzeigemodus",
             [
                 Choice("Vollbild", (Display, "bFull Screen", "1")),
                 Choice("Rahmenloses Fenster", (Display, "bFull Screen", "0"), (Display, "bBorderless", "1")),
                 Choice("Fenster", (Display, "bFull Screen", "0"), (Display, "bBorderless", "0")),
             ]),
-            new("Kantenglättung",
+            new(GraphicsCategory.Image, "Kantenglättung",
             [
-                Choice("TAA (beste Qualität)", (Display, "bUseTAA", "1"), (Display, "bFXAAEnabled", "0")),
-                Choice("FXAA (niedrig)", (Display, "bUseTAA", "0"), (Display, "bFXAAEnabled", "1")),
                 Choice("Aus", (Display, "bUseTAA", "0"), (Display, "bFXAAEnabled", "0")),
+                Choice("FXAA (niedrig)", (Display, "bUseTAA", "0"), (Display, "bFXAAEnabled", "1")),
+                Choice("TAA (beste Qualität)", (Display, "bUseTAA", "1"), (Display, "bFXAAEnabled", "0")),
             ]),
-            new("Lichtstrahlen (Godrays)",
+            new(GraphicsCategory.Light, "Lichtstrahlen (Godrays)",
             [
                 Choice("Aus", (Display, "bVolumetricLightingEnable", "0")),
                 Choice("Niedrig", (Display, "bVolumetricLightingEnable", "1"), (Display, "iVolumetricLightingQuality", "0")),
@@ -107,36 +123,39 @@ public sealed class GraphicsSettings
         };
 
         // Stufen, deren Werte aus den Preset-Dateien des Spiels stammen.
-        AddTiers("Schattenqualität", (Display, "iShadowMapResolution"), (Display, "iNumFocusShadow"));
-        AddTiers("Schattendistanz", (Display, "fShadowDistance"));
-        AddTiers("Anzahl Einschlagspuren (Decals)",
+        AddTiers(GraphicsCategory.Light, "Schattenqualität", (Display, "iShadowMapResolution"), (Display, "iNumFocusShadow"));
+        AddTiers(GraphicsCategory.Light, "Schattendistanz", (Display, "fShadowDistance"));
+        AddTiers(GraphicsCategory.Effects, "Einschlagspuren (Decals)",
             ("Decals", "bDecals"), ("Decals", "bSkinnedDecals"), ("Decals", "uMaxDecals"),
             ("Decals", "uMaxSkinDecals"), ("Decals", "iMaxDecalsPerFrame"), ("Decals", "iMaxSkinDecalsPerFrame"));
-        AddTiers("Sichtweite Landschaft",
+        AddTiers(GraphicsCategory.Distance, "Landschaft",
             ("TerrainManager", "fTreeLoadDistance"), ("TerrainManager", "fBlockLevel0Distance"),
             ("TerrainManager", "fBlockLevel1Distance"), ("TerrainManager", "fBlockMaximumDistance"),
             ("TerrainManager", "fSplitDistanceMult"), ("General", "uLargeRefLODGridSize"));
-        AddTiers("Objektdetails in der Ferne",
+        AddTiers(GraphicsCategory.Distance, "Objektdetails in der Ferne",
             (Display, "fMeshLODLevel1FadeDist"), (Display, "fMeshLODLevel2FadeDist"));
-        AddTiers("Sichtweite Objekte", ("LOD", "fLODFadeOutMultObjects"));
-        AddTiers("Sichtweite Figuren", ("LOD", "fLODFadeOutMultActors"));
-        AddTiers("Sichtweite Gegenstände", ("LOD", "fLODFadeOutMultItems"));
-        AddTiers("Sichtweite Gras", ("Grass", "fGrassStartFadeDistance"));
+        AddTiers(GraphicsCategory.Distance, "Objekte", ("LOD", "fLODFadeOutMultObjects"));
+        AddTiers(GraphicsCategory.Distance, "Figuren", ("LOD", "fLODFadeOutMultActors"));
+        AddTiers(GraphicsCategory.Distance, "Gegenstände", ("LOD", "fLODFadeOutMultItems"));
+        AddTiers(GraphicsCategory.Distance, "Gras", ("Grass", "fGrassStartFadeDistance"));
 
-        AddSwitch("Spiegelungen (Screen Space Reflections)", Display, "bScreenSpaceReflectionEnabled");
-        AddSwitch("Umgebungsverdeckung (SAO)", Display, "bSAOEnable");
-        AddSwitch("Tiefenunschärfe", "Imagespace", "bDoDepthOfField");
-        AddSwitch("Linsenreflexionen", "Imagespace", "bLensFlare");
-        AddSwitch("Regen und Schnee unter Dächern verdecken", Display, "bUsePrecipitationOcclusion");
-        AddSwitch("Verbesserter Schnee", Display, "bEnableImprovedSnow");
-        AddSwitch("Glitzernder Schnee", Display, "bToggleSparkles");
-        AddSwitch("64-Bit-Renderziele", Display, "bUse64bitsHDRRenderTarget");
+        AddSwitch(GraphicsCategory.Light, "Spiegelungen", Display, "bScreenSpaceReflectionEnabled");
+        AddSwitch(GraphicsCategory.Light, "Umgebungsverdeckung (SAO)", Display, "bSAOEnable");
+        AddSwitch(GraphicsCategory.Effects, "Tiefenunschärfe", "Imagespace", "bDoDepthOfField");
+        AddSwitch(GraphicsCategory.Effects, "Linsenreflexionen", "Imagespace", "bLensFlare");
+        AddSwitch(GraphicsCategory.Effects, "Kein Regen unter Dächern", Display, "bUsePrecipitationOcclusion");
+        AddSwitch(GraphicsCategory.Effects, "Verbesserter Schnee", Display, "bEnableImprovedSnow");
+        AddSwitch(GraphicsCategory.Effects, "Glitzernder Schnee", Display, "bToggleSparkles");
+        AddSwitch(GraphicsCategory.Effects, "64-Bit-Renderziele", Display, "bUse64bitsHDRRenderTarget");
         return options;
 
-        void AddSwitch(string name, string section, string key) => options.Add(new(name,
-            [Choice("Ein", (section, key, "1")), Choice("Aus", (section, key, "0"))]));
+        void AddSwitch(GraphicsCategory category, string name, string section, string key) => options.Add(new(category, name,
+        [
+            Choice(GraphicsOption.Off, (section, key, "0")),
+            Choice(GraphicsOption.On, (section, key, "1")),
+        ]));
 
-        void AddTiers(string name, params (string Section, string Key)[] keys)
+        void AddTiers(GraphicsCategory category, string name, params (string Section, string Key)[] keys)
         {
             var tiers = presets
                 .Select(preset => new GraphicsChoice(preset.Name, preset.Values
@@ -149,7 +168,7 @@ public sealed class GraphicsSettings
                 .ToList();
             if (tiers.Count > 0)
             {
-                options.Add(new(name, tiers));
+                options.Add(new(category, name, tiers));
             }
         }
     }
@@ -163,7 +182,7 @@ public sealed class GraphicsSettings
             all.Add((width, height));
         }
 
-        return new("Auflösung", all
+        return new(GraphicsCategory.Image, "Auflösung", all
             .OrderByDescending(size => size.Width).ThenByDescending(size => size.Height)
             .Select(size => Choice($"{size.Width} × {size.Height}",
                 (Display, "iSize W", $"{size.Width}"), (Display, "iSize H", $"{size.Height}")))
