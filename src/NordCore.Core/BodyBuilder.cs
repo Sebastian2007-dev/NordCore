@@ -24,12 +24,12 @@ public sealed class BodyBuilder(string root, IBodyTool tool)
     {
         if (!Tool.IsInstalled)
         {
-            throw new InvalidDataException("Für die gewählte Körperform fehlt BodySlide. Richte es unter Mods bei „Körperform“ ein.");
+            throw new InvalidDataException("Für die gewählte Körperform fehlt BodySlide. Richte es unter „Werkzeuge“ ein.");
         }
 
         var catalog = BodyCatalog.Read(files);
         var preset = catalog.Presets.FirstOrDefault(preset => preset.Name == choice.Preset)
-            ?? throw new InvalidDataException($"Die Körperform „{choice.Preset}“ gibt es nicht mehr. Wähle unter Mods eine andere.");
+            ?? throw new InvalidDataException($"Die Körperform „{choice.Preset}“ gibt es nicht mehr. Wähle unter „Werkzeuge“ eine andere.");
 
         _store.Build(profile, Fingerprint(choice, files), (work, output) =>
         {

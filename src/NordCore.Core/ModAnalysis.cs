@@ -32,8 +32,8 @@ public sealed record ModAnalysis(
         ("GenerateFNISforUsers.exe", "Das ist FNIS. Diese Aufgabe übernimmt in NordCore Pandora, du brauchst FNIS also nicht."),
         ("Nemesis Unlimited Behavior Engine.exe", "Das ist Nemesis. Diese Aufgabe übernimmt in NordCore Pandora, du brauchst Nemesis also nicht."),
         ("Pandora Behaviour Engine+.exe", "Das ist Pandora. NordCore richtet es selbst ein, sobald eine Mod es braucht."),
-        ("BodySlide.exe", "Das ist BodySlide, ein Werkzeug und keine Mod. Aktiviere eine Körper-Mod wie CBBE, dann richtet NordCore es unter „Körperform“ ein."),
-        ("BodySlide x64.exe", "Das ist BodySlide, ein Werkzeug und keine Mod. Aktiviere eine Körper-Mod wie CBBE, dann richtet NordCore es unter „Körperform“ ein."),
+        ("BodySlide.exe", "Das ist BodySlide, ein Werkzeug und keine Mod. Aktiviere eine Körper-Mod wie CBBE, dann richtest du es unter „Werkzeuge“ ein."),
+        ("BodySlide x64.exe", "Das ist BodySlide, ein Werkzeug und keine Mod. Aktiviere eine Körper-Mod wie CBBE, dann richtest du es unter „Werkzeuge“ ein."),
     ];
 
     public bool CanImport => Problem is null;

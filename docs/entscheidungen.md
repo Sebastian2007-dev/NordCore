@@ -108,12 +108,12 @@ NordCore merkt sich den Ort des Archivs, sucht es sonst im Download-Ordner und f
 ## 2026-12-27: BodySlide baut Körper und Kleidung
 
 - **Herkunft:** Fertige Programme gibt es nur auf Nexus. NordCore öffnet die Seite und übernimmt das Archiv aus dem Download-Ordner, wie bei SKSE. Nötig ist mindestens Version 6.2, ältere fragen in Fenstern nach.
-- **Auswahl:** Unter Mods wählt man je Profil eine Körperform. Ohne Wahl gelten die Dateien der Mods.
+- **Auswahl:** Unter „Werkzeuge“ wählt man je Profil eine Körperform. Ohne Wahl gelten die Dateien der Mods.
 - **Ablauf:** wie bei Pandora: unsichtbar, vor dem Start, nur bei Änderungen, in einem eigenen Ordner. Danach folgt Pandora.
 - **Umfang:** alle Vorlagen aus den Gruppen der gewählten Form. Vorlagen ohne Gruppe kommen dazu, wenn das Modell sonst ganz fehlen würde. Vorlagen, deren Quelldatei fehlt, werden übersprungen.
 - **Mehrere Vorlagen für dieselbe Datei:** vorgegeben ist die der Mod, die weiter unten steht. Grundkörper wie CBBE ordnet der Import deshalb vor Aufsätzen wie 3BA ein.
 - **Physik:** ein Schalter statt vieler Einzelfragen, anfangs aus, weil Physik weitere Mods braucht. Nur was danach noch mehrdeutig ist, wird gefragt.
-- **Fehler:** Scheitern einzelne Stücke, startet das Spiel trotzdem, und das Fenster „Mods“ nennt sie. Scheitert alles, startet es nicht.
+- **Fehler:** Scheitern einzelne Stücke, startet das Spiel trotzdem, und das Fenster „Werkzeuge“ nennt sie. Scheitert alles, startet es nicht.
 
 ## 2026-12-27: Deutsch und Englisch
 
@@ -125,5 +125,9 @@ Zur öffentlichen Version soll die Oberfläche auch auf Englisch verfügbar sein
 - **Warum nicht LOOT selbst:** Es lässt sich unsichtbar starten, bleibt aber offen stehen, sobald es einen Fehlerhinweis anzeigen will, und gibt die Hinweise nicht heraus. libloot (GPL-3.0) hat keine Schnittstelle für C#.
 - **Verfahren:** nach LOOTs öffentlicher Beschreibung neu geschrieben: Master, Regeln, Gruppen, Überschneidungen von Einträgen und BSA-Archiven. Was offen bleibt, folgt der Reihenfolge der Mods.
 - **Vergleich mit LOOT 0.29.2:** vier Zufallssätze mit je rund 150 Plugins. In drei Sätzen erfüllte LOOTs Ergebnis alle Regeln von NordCore, Unterschiede gab es nur bei Gleichständen. Im vierten wichen 0,6 % der Paare ab, weil sich weiche Regeln widersprachen. Bei widersprüchlichen festen Regeln bricht LOOT ab, NordCore übergeht die spätere und vermerkt das im Log.
-- **Hinweise:** Fehler und Warnungen erscheinen auf Deutsch bei der Mod und unter „Ladereihenfolge“. Allgemeine Tipps der Liste („say“) bleiben weg, sie würden die wichtigen zudecken.
+- **Hinweise:** Fehler und Warnungen erscheinen auf Deutsch bei der Mod und unter „Werkzeuge“ bei „Ladereihenfolge“. Allgemeine Tipps der Liste („say“) bleiben weg, sie würden die wichtigen zudecken.
 - **YAML:** YamlDotNet (MIT) liest die Liste.
+
+## 2026-12-27: Werkzeuge getrennt von Mods
+
+SKSE, Ladereihenfolge, BodySlide, Pandora und ENB stehen im eigenen Fenster „Werkzeuge“, erreichbar aus dem Hauptmenü und aus „Mods“. Die Mod-Liste zeigt nur Inhalte für Skyrim, dazu zählen auch ENB-Presets und CBBE. Intern bleiben SKSE und ENB Mods, damit Profile, Einsetzen und Entfernen gleich funktionieren.

@@ -32,7 +32,7 @@ public sealed class AnimationBuilder(string root, IAnimationTool tool)
     {
         if (!Tool.IsInstalled)
         {
-            throw new InvalidDataException("Eine aktive Mod bringt eigene Animationen mit. Richte dafür unter Mods Pandora ein.");
+            throw new InvalidDataException("Eine aktive Mod bringt eigene Animationen mit. Richte dafür unter „Werkzeuge“ Pandora ein.");
         }
 
         _store.Build(profile, Fingerprint(files), (work, output) =>

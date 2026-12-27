@@ -8,57 +8,32 @@ using NordCore.Core;
 
 namespace NordCore.App;
 
-public partial class ModsDialog : Window
+/// <summary>Die Mods des aktiven Profils. Werkzeuge wie SKSE stehen im eigenen Fenster.</summary>
+public partial class ModsDialog : ManagerDialog
 {
-    private const string ArchiveFilter = "Mod-Archive (*.zip;*.7z;*.rar)|*.zip;*.7z;*.rar";
-
-    private readonly ModManager _manager;
     private IReadOnlyList<ModEntry> _entries = [];
-    private bool _busy;
 
     /// <param name="archives">Archive, die gleich nach dem Öffnen importiert werden sollen.</param>
     public ModsDialog(ModManager manager, string profileName, IReadOnlyList<string> archives)
+        : base(manager)
     {
         InitializeComponent();
-        _manager = manager;
-        ProfileText.Text = $"Profil: {profileName}";
-        ShowMods(null);
-        ContentRendered += (_, _) => Refresh(archives);
+        ProfileText.Text = profileName;
+        ShowState(null);
+        ContentRendered += (_, _) => Refresh(() => Import(archives));
     }
 
     /// <summary>Dateien, die gerade über ein Fenster gezogen werden.</summary>
     public static IReadOnlyList<string> DroppedFiles(DragEventArgs e) =>
         e.Data.GetData(DataFormats.FileDrop) as string[] ?? [];
 
-    // Plugins und Regeln können sich seit dem letzten Mal geändert haben, die Hinweise sollen dazu passen.
-    private void Refresh(IReadOnlyList<string> archives)
-    {
-        if (GameLauncher.IsGameRunning() || _entries.All(entry => !entry.Enabled))
-        {
-            Import(archives);
-            return;
-        }
-
-        Change(_entries[0].Mod, () =>
-        {
-            _manager.Rules?.Refresh(TimeSpan.FromSeconds(8)).Wait();
-            try
-            {
-                _manager.Sync();
-            }
-            catch (Exception e) when (IsExpected(e))
-            {
-                // Den Grund nennt schon das Hauptfenster, hier soll man ihn beheben können.
-                Log.Write($"Abgleich beim Öffnen übersprungen: {e.Message}");
-            }
-        }, () => Import(archives));
-    }
+    protected override TextBlock ErrorBlock => ErrorText;
 
     private ModEntry Selected => _entries[ModList.SelectedIndex];
 
-    private void ShowMods(string? selectedId)
+    protected override void ShowState(string? selectedId)
     {
-        _entries = _manager.Mods;
+        _entries = Manager.Mods.Where(entry => !entry.Mod.IsTool).ToList();
         ModList.Items.Clear();
         foreach (var (mod, enabled) in _entries)
         {
@@ -74,11 +49,6 @@ public partial class ModsDialog : Window
             System.Windows.Automation.AutomationProperties.SetName((ListBoxItem)ModList.Items[^1]!, mod.Name);
         }
 
-        SkseButton.Visibility = _manager.ActiveSkse is null ? Visibility.Visible : Visibility.Collapsed;
-        PandoraButton.Visibility = _manager.MissingAnimationTool is null ? Visibility.Collapsed : Visibility.Visible;
-        BodyButton.Visibility = _manager.HasBodies || _manager.NeedsBodies ? Visibility.Visible : Visibility.Collapsed;
-        EnbButton.Visibility = _entries.Any(entry => entry.Mod.IsEnb) ? Visibility.Collapsed : Visibility.Visible;
-        OrderButton.Visibility = _manager.Order.Plugins.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         EmptyText.Visibility = _entries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         DetailPanel.Visibility = _entries.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         ModList.SelectedIndex = Math.Max(_entries.ToList().FindIndex(entry => entry.Mod.Id == selectedId), _entries.Count == 0 ? -1 : 0);
@@ -102,9 +72,9 @@ public partial class ModsDialog : Window
         }.Where(text => text is not null));
         EnabledSwitch.IsChecked = enabled;
         EnabledSwitch.Content = enabled ? "Ein" : "Aus";
-        SetText(HintText, mod.IsSkse ? [] : HintsOf(mod, enabled));
+        SetText(HintText, HintsOf(mod, enabled));
         SetText(ChoiceText, mod.Choices is { Count: > 0 } choices ? choices.Prepend("Deine Auswahl:") : []);
-        SetText(ConflictText, _manager.ConflictsOf(mod).Select(conflict => conflict.Wins
+        SetText(ConflictText, Manager.ConflictsOf(mod).Select(conflict => conflict.Wins
             ? $"Ersetzt {FileCount(conflict.Files)} von „{conflict.Other.Name}“."
             : $"„{conflict.Other.Name}“ ersetzt {FileCount(conflict.Files)} dieser Mod."));
         UpButton.IsEnabled = ModList.SelectedIndex > 0;
@@ -113,24 +83,9 @@ public partial class ModsDialog : Window
 
     private IEnumerable<string> HintsOf(Mod mod, bool enabled)
     {
-        if (mod.IsEnb)
+        if (mod.IsEnbPreset && Manager.ActiveEnb is null)
         {
-            if (enabled && !_manager.HasEnbPreset)
-            {
-                yield return "ENB allein sieht unfertig aus. Importiere dazu ein ENB-Preset als weitere Mod, zum Beispiel von Nexus.";
-            }
-
-            if (enabled && _manager.EnbNeedsRenderTargets)
-            {
-                yield return "Schalte in den Grafikoptionen unter „Effekte“ die „64-Bit-Renderziele“ ein, sonst stimmen die Farben nicht.";
-            }
-
-            yield break;
-        }
-
-        if (mod.IsEnbPreset && _manager.ActiveEnb is null)
-        {
-            yield return "Das ist ein Preset für ENB. Es wirkt erst, wenn ENB in diesem Profil aktiv ist.";
+            yield return "Das ist ein Preset für ENB. Es wirkt erst, wenn ENB unter „Werkzeuge“ eingeschaltet ist.";
         }
 
         foreach (var hint in mod.Hints)
@@ -138,31 +93,31 @@ public partial class ModsDialog : Window
             yield return hint;
         }
 
-        if (mod.NeedsSkse && _manager.ActiveSkse is null)
+        if (mod.NeedsSkse && Manager.ActiveSkse is null)
         {
-            yield return "Diese Mod braucht SKSE, das in diesem Profil noch nicht aktiv ist.";
+            yield return "Diese Mod braucht SKSE, das in diesem Profil noch nicht aktiv ist. Du findest es unter „Werkzeuge“.";
         }
 
-        foreach (var note in enabled ? _manager.Order.Notes.Where(note => mod.Plugins.Any(plugin => plugin.Name == note.Plugin)) : [])
+        foreach (var note in enabled ? Manager.Order.Notes.Where(note => mod.Plugins.Any(plugin => plugin.Name == note.Plugin)) : [])
         {
             yield return mod.Plugins.Count == 1 ? note.Text : $"{note.Plugin}: {note.Text}";
         }
 
         if (enabled && mod.HasBodyTemplates)
         {
-            if (!_manager.HasBodies)
+            if (!Manager.HasBodies)
             {
-                yield return "Diese Mod baut auf dem Körper CBBE auf, einer eigenen Mod, die hier noch nicht aktiv ist. Klicke links auf „Körperform“, um sie einzurichten.";
+                yield return "Diese Mod baut auf dem Körper CBBE auf, einer eigenen Mod, die hier noch nicht aktiv ist. Unter „Werkzeuge“ hilft dir BodySlide weiter.";
             }
-            else if (_manager.Body is not { } body)
+            else if (Manager.Body is not { } body)
             {
-                yield return "Wähle links eine „Körperform“, damit NordCore die Modelle dieser Mod baut. Sonst können sie im Spiel fehlen oder nicht zum Körper passen.";
+                yield return "Wähle unter „Werkzeuge“ bei BodySlide eine Körperform, damit NordCore die Modelle dieser Mod baut. Sonst können sie im Spiel fehlen oder nicht zum Körper passen.";
             }
-            else if (_manager.BodyOutdated)
+            else if (Manager.BodyOutdated)
             {
                 yield return $"Die Körperform „{body.Preset}“ baut NordCore beim nächsten Start.";
             }
-            else if (_manager.FailedBodies is { Count: > 0 } broken)
+            else if (Manager.FailedBodies is { Count: > 0 } broken)
             {
                 yield return $"BodySlide konnte nicht alles bauen: {string.Join(", ", broken.Take(5))}{(broken.Count > 5 ? $" und {broken.Count - 5} weitere" : "")}";
             }
@@ -173,15 +128,15 @@ public partial class ModsDialog : Window
             yield break;
         }
 
-        if (_manager.MissingAnimationTool is not null)
+        if (Manager.MissingAnimationTool is not null)
         {
-            yield return "Diese Mod bringt eigene Animationen mit. Dafür braucht NordCore Pandora.";
+            yield return "Diese Mod bringt eigene Animationen mit. Dafür braucht NordCore Pandora, siehe „Werkzeuge“.";
         }
-        else if (_manager.AnimationsOutdated)
+        else if (Manager.AnimationsOutdated)
         {
             yield return "Die Animationen baut NordCore beim nächsten Start.";
         }
-        else if (_manager.FailedAnimations.Where(name => mod.Files.Any(file => file.Contains($"/{name}/", StringComparison.OrdinalIgnoreCase))).ToList()
+        else if (Manager.FailedAnimations.Where(name => mod.Files.Any(file => file.Contains($"/{name}/", StringComparison.OrdinalIgnoreCase))).ToList()
             is { Count: > 0 } failed)
         {
             yield return $"Diese Animationen ließen sich nicht bauen: {string.Join(", ", failed)}";
@@ -210,109 +165,15 @@ public partial class ModsDialog : Window
         }
     }
 
-    private void Skse_Click(object sender, RoutedEventArgs e)
+    private void Reinstall_Click(object sender, RoutedEventArgs e) => Reinstall(Selected.Mod);
+
+    private void Remove_Click(object sender, RoutedEventArgs e) => Remove(Selected.Mod);
+
+    private void Tools_Click(object sender, RoutedEventArgs e)
     {
-        if (_manager.FittingSkse is { } skse)
-        {
-            Change(skse, () => _manager.SetEnabled(skse, true));
-            return;
-        }
-
-        ImportFrom(DownloadDialog.ForSkse(_manager.GameVersion));
-    }
-
-    private void Pandora_Click(object sender, RoutedEventArgs e)
-    {
-        if (_manager.MissingAnimationTool is PandoraTool tool)
-        {
-            new PandoraDialog(tool) { Owner = this }.ShowDialog();
-            Try(() => ShowMods(Selected.Mod.Id));
-        }
-    }
-
-    private void Order_Click(object sender, RoutedEventArgs e) => new LoadOrderDialog(
-        _manager.Order, _entries.Where(entry => entry.Enabled).Select(entry => entry.Mod).ToList(), _manager.Rules?.Updated) { Owner = this }.ShowDialog();
-
-    private void Enb_Click(object sender, RoutedEventArgs e) => ImportFrom(DownloadDialog.ForEnb());
-
-    private void ImportFrom(DownloadDialog dialog)
-    {
-        dialog.Owner = this;
-        if (dialog.ShowDialog() == true)
-        {
-            Import([dialog.Archive!]);
-        }
-    }
-
-    private void Body_Click(object sender, RoutedEventArgs e)
-    {
-        var mod = Selected.Mod;
-        if (!_manager.HasBodies)
-        {
-            // Schon importiert, nur in diesem Profil noch aus.
-            if (_entries.FirstOrDefault(entry => entry.Mod.IsBodyBase) is { } body)
-            {
-                Change(body.Mod, () => _manager.SetEnabled(body.Mod, true));
-            }
-            else
-            {
-                ImportFrom(DownloadDialog.ForBody());
-            }
-
-            return;
-        }
-
-        if (_manager.BodyTool is BodySlideTool { IsInstalled: false } tool)
-        {
-            var download = DownloadDialog.ForBodySlide();
-            download.Owner = this;
-            if (download.ShowDialog() == true)
-            {
-                Change(mod, () => tool.Install(download.Archive!), ChooseBody);
-            }
-
-            return;
-        }
-
-        ChooseBody();
-    }
-
-    private void ChooseBody()
-    {
-        var mod = Selected.Mod;
-        BodyDialog? dialog = null;
-        if (Try(() => dialog = new BodyDialog(_manager.ReadBodies(), _manager.Body) { Owner = this }) && dialog!.ShowDialog() == true)
-        {
-            Change(mod, () => _manager.SetBody(dialog.Choice));
-        }
-    }
-
-    private void Reinstall_Click(object sender, RoutedEventArgs e)
-    {
-        var mod = Selected.Mod;
-        ErrorText.Text = "";
-        if (GameLauncher.IsGameRunning())
-        {
-            ErrorText.Text = "Skyrim läuft gerade. Beende das Spiel, bevor du Mods änderst.";
-            return;
-        }
-
-        var archive = new[] { mod.ArchivePath, Path.Combine(Skse.DownloadFolder, mod.ArchiveName) }.FirstOrDefault(File.Exists)
-            ?? ChooseArchive($"Archiv von „{mod.Name}“ auswählen");
-        while (archive is not null)
-        {
-            var dialog = new ImportDialog(_manager, archive, mod) { Owner = this };
-            dialog.ShowDialog();
-            archive = dialog.WantsOtherArchive ? ChooseArchive($"Archiv für „{mod.Name}“ auswählen") : null;
-        }
-
-        Try(() => ShowMods(mod.Id));
-    }
-
-    private string? ChooseArchive(string title)
-    {
-        var dialog = new OpenFileDialog { Title = title, Filter = ArchiveFilter };
-        return dialog.ShowDialog(this) == true ? dialog.FileName : null;
+        var selected = ModList.SelectedIndex < 0 ? null : Selected.Mod.Id;
+        new ToolsDialog(Manager, ProfileText.Text) { Owner = this }.ShowDialog();
+        Try(() => ShowState(selected));
     }
 
     private void Window_DragOver(object sender, DragEventArgs e)
@@ -328,30 +189,10 @@ public partial class ModsDialog : Window
         Dispatcher.BeginInvoke(() => Import(files));
     }
 
-    private void Import(IReadOnlyList<string> archives)
-    {
-        ErrorText.Text = "";
-        foreach (var archive in archives)
-        {
-            var dialog = new ImportDialog(_manager, archive) { Owner = this };
-            dialog.ShowDialog();
-            if (dialog.Imported is not { } mod)
-            {
-                continue;
-            }
-
-            ShowMods(mod.Id);
-            if (dialog.EnableAfterImport)
-            {
-                Change(mod, () => _manager.SetEnabled(mod, true));
-            }
-        }
-    }
-
     private void Enabled_Click(object sender, RoutedEventArgs e)
     {
         var (mod, enabled) = Selected;
-        Change(mod, () => _manager.SetEnabled(mod, !enabled));
+        Change(mod, () => Manager.SetEnabled(mod, !enabled));
     }
 
     private void Up_Click(object sender, RoutedEventArgs e) => MoveSelected(-1);
@@ -361,96 +202,7 @@ public partial class ModsDialog : Window
     private void MoveSelected(int step)
     {
         var mod = Selected.Mod;
-        Change(mod, () => _manager.Move(mod, step));
+        Change(mod, () => Manager.Move(mod, step));
     }
 
-    private void Remove_Click(object sender, RoutedEventArgs e)
-    {
-        var mod = Selected.Mod;
-        IReadOnlyList<string> others = [];
-        if (!Try(() => others = _manager.OtherProfilesUsing(mod)))
-        {
-            return;
-        }
-
-        var dialog = new ConfirmDialog(
-            "Mod entfernen",
-            $"„{mod.Name}“ aus NordCore und aus dem Spiel entfernen?",
-            (others.Count == 0 ? "" : $"Sie ist auch in diesen Profilen aktiv: {string.Join(", ", others)}. ")
-                + "Das ursprüngliche Archiv und deine Spielstände bleiben erhalten.",
-            "Entfernen") { Owner = this };
-        if (dialog.ShowDialog() == true)
-        {
-            Change(null, () => _manager.Remove(mod));
-        }
-    }
-
-    // Bei großen Mods dauert das Einsetzen, die Oberfläche soll dabei nicht einfrieren.
-    private async void Change(Mod? selected, Action action, Action? next = null)
-    {
-        ErrorText.Text = "";
-        if (GameLauncher.IsGameRunning())
-        {
-            ErrorText.Text = "Skyrim läuft gerade. Beende das Spiel, bevor du Mods änderst.";
-            ShowMods(selected?.Id);
-            return;
-        }
-
-        IsEnabled = false;
-        _busy = true;
-        Mouse.OverrideCursor = Cursors.Wait;
-        Exception? error = null;
-        try
-        {
-            await Task.Run(action);
-        }
-        catch (Exception e) when (IsExpected(e))
-        {
-            error = e;
-        }
-        finally
-        {
-            Mouse.OverrideCursor = null;
-            _busy = false;
-            IsEnabled = true;
-        }
-
-        Try(() => ShowMods(selected?.Id));
-        if (error is not null)
-        {
-            Report(error);
-        }
-        else
-        {
-            next?.Invoke();
-        }
-    }
-
-    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
-    {
-        e.Cancel = _busy;
-        base.OnClosing(e);
-    }
-
-    private bool Try(Action action)
-    {
-        try
-        {
-            action();
-            return true;
-        }
-        catch (Exception e) when (IsExpected(e))
-        {
-            Report(e);
-            return false;
-        }
-    }
-
-    private void Report(Exception e)
-    {
-        Log.Write($"Mod-Änderung fehlgeschlagen: {e}");
-        ErrorText.Text = e.Message;
-    }
-
-    private static bool IsExpected(Exception e) => e is IOException or UnauthorizedAccessException or InvalidDataException;
 }

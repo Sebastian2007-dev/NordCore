@@ -202,7 +202,11 @@ public partial class MainWindow : Window
         Dispatcher.BeginInvoke(() => OpenMods(files));
     }
 
-    private void OpenMods(IReadOnlyList<string> archives)
+    private void OpenMods(IReadOnlyList<string> archives) => OpenManager((manager, profile) => new ModsDialog(manager, profile, archives));
+
+    private void Tools_Click(object sender, RoutedEventArgs e) => OpenManager((manager, profile) => new ToolsDialog(manager, profile));
+
+    private void OpenManager(Func<ModManager, string, Window> create)
     {
         if (!RequireGameSettings())
         {
@@ -217,7 +221,9 @@ public partial class MainWindow : Window
 
         try
         {
-            new ModsDialog(ModManager.Open(_game, _profiles), _profiles.Active.Name, archives) { Owner = this }.ShowDialog();
+            var dialog = create(ModManager.Open(_game, _profiles), $"Profil: {_profiles.Active.Name}");
+            dialog.Owner = this;
+            dialog.ShowDialog();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
         {
@@ -391,7 +397,7 @@ public partial class MainWindow : Window
         PlayButton.IsEnabled = _game is not null && _session.State == GameState.Idle;
         GraphicsButton.IsEnabled = _game is not null;
         ProfilesButton.IsEnabled = _game is not null;
-        ModsButton.IsEnabled = _game is not null;
+        ModsButton.IsEnabled = ToolsButton.IsEnabled = _game is not null;
         ProfilePicker.IsEnabled = _session.State == GameState.Idle;
         SelectionPanel.IsEnabled = _session.State == GameState.Idle;
     }

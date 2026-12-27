@@ -56,6 +56,8 @@ public sealed class ModManager
             new LoadOrderRuleStore(Path.Combine(root, "rules")));
     }
 
+    public IAnimationTool? AnimationTool => _animations?.Tool;
+
     /// <summary>Das Werkzeug für Animationen, falls es noch fehlt und eine aktive Mod es braucht.</summary>
     public IAnimationTool? MissingAnimationTool => NeedsAnimations && _animations is { Tool.IsInstalled: false } builder ? builder.Tool : null;
 
@@ -241,9 +243,18 @@ public sealed class ModManager
     {
         var entries = Mods.ToList();
         var index = entries.FindIndex(entry => entry.Mod.Id == mod.Id);
-        if (index + step >= 0 && index + step < entries.Count)
+        var target = index + step;
+        // Werkzeuge stehen nicht in der sichtbaren Liste, sonst schiene nichts zu passieren.
+        while (target >= 0 && target < entries.Count && entries[target].Mod.IsTool)
         {
-            (entries[index], entries[index + step]) = (entries[index + step], entries[index]);
+            target += step;
+        }
+
+        if (target >= 0 && target < entries.Count)
+        {
+            var entry = entries[index];
+            entries.RemoveAt(index);
+            entries.Insert(target, entry);
             Change(entries);
         }
     }
@@ -389,7 +400,7 @@ public sealed class ModManager
 
     private IEnumerable<string> Problems(IReadOnlyList<ModEntry> entries) => entries
         .Where(entry => entry.Enabled && entry.Mod.IsSkse && !IsFittingSkse(entry.Mod))
-        .Select(entry => $"SKSE {entry.Mod.Version} passt nicht zu Skyrim {GameVersion!.ToString(3)}. Richte unter Mods die passende Version ein oder schalte SKSE aus.")
+        .Select(entry => $"SKSE {entry.Mod.Version} passt nicht zu Skyrim {GameVersion!.ToString(3)}. Richte unter „Werkzeuge“ die passende Version ein oder schalte SKSE aus.")
         .Concat(MissingMasters(entries));
 
     private IEnumerable<string> MissingMasters(IReadOnlyList<ModEntry> entries)

@@ -114,7 +114,7 @@ public partial class ImportDialog : Window
 
         if (analysis.NeedsSkse)
         {
-            yield return "Diese Mod braucht SKSE. Du kannst es im Fenster „Mods“ einrichten.";
+            yield return "Diese Mod braucht SKSE. Du kannst es unter „Werkzeuge“ einrichten.";
         }
 
         if (analysis.HasAnimations)

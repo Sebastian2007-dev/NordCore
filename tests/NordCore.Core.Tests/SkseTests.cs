@@ -61,6 +61,23 @@ public sealed class SkseTests : IDisposable
     }
 
     [Fact]
+    public void Verschieben_ueberspringt_Werkzeuge()
+    {
+        var manager = Open(Game);
+        var first = Import(manager, Zip(_temp, "Eins.zip", ("textures/1.dds", Text("1"))));
+        var skse = Import(manager, SkseZip("2_03_01", "1_7_104"));
+        var second = Import(manager, Zip(_temp, "Zwei.zip", ("textures/2.dds", Text("2"))));
+        Assert.True(skse.IsTool);
+
+        manager.Move(first, -1);
+        Assert.Equal([skse.Id, first.Id, second.Id], manager.Mods.Select(entry => entry.Mod.Id));
+        manager.Move(skse, 1);
+        Assert.Equal([first.Id, skse.Id, second.Id], manager.Mods.Select(entry => entry.Mod.Id));
+        manager.Move(second, -1);
+        Assert.Equal([second.Id, first.Id, skse.Id], manager.Mods.Select(entry => entry.Mod.Id));
+    }
+
+    [Fact]
     public void Unpassendes_SKSE_wird_nicht_aktiviert()
     {
         var manager = Open(Game);

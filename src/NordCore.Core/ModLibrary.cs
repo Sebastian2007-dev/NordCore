@@ -31,6 +31,10 @@ public sealed record Mod(
     [JsonIgnore]
     public bool IsEnb => Enb.IsEnb(Files);
 
+    /// <summary>Kein Inhalt für Skyrim, sondern ein Programm, das andere Mods erst möglich macht.</summary>
+    [JsonIgnore]
+    public bool IsTool => IsSkse || IsEnb;
+
     [JsonIgnore]
     public bool IsEnbPreset => Enb.IsPreset(Files);
 
@@ -150,7 +154,7 @@ public sealed class ModLibrary
     {
         var hash = HashOf(archive.FullPath);
         return _mods.Find(mod => mod.ArchiveHash == hash && mod.Id != replaced?.Id) is { } known
-            ? throw new InvalidDataException($"Dieses Archiv ist schon importiert: {known.Name}. Unter Mods kannst du sie neu installieren.")
+            ? throw new InvalidDataException($"Dieses Archiv ist schon importiert: {known.Name}. Du kannst sie dort neu installieren.")
             : hash;
     }
 
