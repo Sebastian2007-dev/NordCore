@@ -153,7 +153,7 @@ public sealed class PandoraTool : IAnimationTool
         }
         catch (Exception e) when (e is Win32Exception or TimeoutException)
         {
-            throw new InvalidDataException($"Pandora konnte die Animationen nicht einbauen: {e.Message}", e);
+            throw new InvalidDataException($"Pandora konnte die Animationen nicht bauen: {e.Message}", e);
         }
     }
 }

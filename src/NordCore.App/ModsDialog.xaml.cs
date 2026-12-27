@@ -52,6 +52,7 @@ public partial class ModsDialog : Window
 
         SkseButton.Visibility = _manager.ActiveSkse is null ? Visibility.Visible : Visibility.Collapsed;
         PandoraButton.Visibility = _manager.MissingAnimationTool is null ? Visibility.Collapsed : Visibility.Visible;
+        BodyButton.Visibility = _manager.HasBodies ? Visibility.Visible : Visibility.Collapsed;
         EmptyText.Visibility = _entries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         DetailPanel.Visibility = _entries.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         ModList.SelectedIndex = Math.Max(_entries.ToList().FindIndex(entry => entry.Mod.Id == selectedId), _entries.Count == 0 ? -1 : 0);
@@ -96,6 +97,26 @@ public partial class ModsDialog : Window
             yield return "Diese Mod braucht SKSE, das in diesem Profil noch nicht aktiv ist.";
         }
 
+        if (enabled && mod.HasBodyTemplates)
+        {
+            if (!_manager.HasBodies)
+            {
+                yield return "Diese Mod braucht eine Körper-Mod wie CBBE. Ohne sie können Modelle im Spiel fehlen.";
+            }
+            else if (_manager.Body is not { } body)
+            {
+                yield return "Wähle links eine „Körperform“, damit NordCore die Modelle dieser Mod baut. Sonst können sie im Spiel fehlen oder nicht zum Körper passen.";
+            }
+            else if (_manager.BodyOutdated)
+            {
+                yield return $"Die Körperform „{body.Preset}“ baut NordCore beim nächsten Start.";
+            }
+            else if (_manager.FailedBodies is { Count: > 0 } broken)
+            {
+                yield return $"BodySlide konnte nicht alles bauen: {string.Join(", ", broken.Take(5))}{(broken.Count > 5 ? $" und {broken.Count - 5} weitere" : "")}";
+            }
+        }
+
         if (!enabled || !mod.HasAnimations)
         {
             yield break;
@@ -107,12 +128,12 @@ public partial class ModsDialog : Window
         }
         else if (_manager.AnimationsOutdated)
         {
-            yield return "Die Animationen baut NordCore beim nächsten Start ein.";
+            yield return "Die Animationen baut NordCore beim nächsten Start.";
         }
         else if (_manager.FailedAnimations.Where(name => mod.Files.Any(file => file.Contains($"/{name}/", StringComparison.OrdinalIgnoreCase))).ToList()
             is { Count: > 0 } failed)
         {
-            yield return $"Diese Animationen ließen sich nicht einbauen: {string.Join(", ", failed)}";
+            yield return $"Diese Animationen ließen sich nicht bauen: {string.Join(", ", failed)}";
         }
     }
 
@@ -146,7 +167,8 @@ public partial class ModsDialog : Window
             return;
         }
 
-        var dialog = new SkseDialog(_manager.GameVersion) { Owner = this };
+        var dialog = DownloadDialog.ForSkse(_manager.GameVersion);
+        dialog.Owner = this;
         if (dialog.ShowDialog() == true)
         {
             Import([dialog.Archive!]);
@@ -159,6 +181,34 @@ public partial class ModsDialog : Window
         {
             new PandoraDialog(tool) { Owner = this }.ShowDialog();
             Try(() => ShowMods(Selected.Mod.Id));
+        }
+    }
+
+    private void Body_Click(object sender, RoutedEventArgs e)
+    {
+        var mod = Selected.Mod;
+        if (_manager.BodyTool is BodySlideTool { IsInstalled: false } tool)
+        {
+            var download = DownloadDialog.ForBodySlide();
+            download.Owner = this;
+            if (download.ShowDialog() == true)
+            {
+                Change(mod, () => tool.Install(download.Archive!), ChooseBody);
+            }
+
+            return;
+        }
+
+        ChooseBody();
+    }
+
+    private void ChooseBody()
+    {
+        var mod = Selected.Mod;
+        BodyDialog? dialog = null;
+        if (Try(() => dialog = new BodyDialog(_manager.ReadBodies(), _manager.Body) { Owner = this }) && dialog!.ShowDialog() == true)
+        {
+            Change(mod, () => _manager.SetBody(dialog.Choice));
         }
     }
 
@@ -261,7 +311,7 @@ public partial class ModsDialog : Window
     }
 
     // Bei großen Mods dauert das Einsetzen, die Oberfläche soll dabei nicht einfrieren.
-    private async void Change(Mod? selected, Action action)
+    private async void Change(Mod? selected, Action action, Action? next = null)
     {
         ErrorText.Text = "";
         if (GameLauncher.IsGameRunning())
@@ -294,6 +344,10 @@ public partial class ModsDialog : Window
         if (error is not null)
         {
             Report(error);
+        }
+        else
+        {
+            next?.Invoke();
         }
     }
 

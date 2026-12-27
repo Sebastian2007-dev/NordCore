@@ -119,7 +119,7 @@ public partial class ImportDialog : Window
 
         if (analysis.HasAnimations)
         {
-            yield return "Diese Mod bringt eigene Animationen mit. NordCore baut sie vor dem Start mit Pandora ein.";
+            yield return "Diese Mod bringt eigene Animationen mit. NordCore baut sie vor dem Start mit Pandora.";
         }
     }
 

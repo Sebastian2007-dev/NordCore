@@ -109,7 +109,11 @@ public sealed class FomodInstaller
             .Select(pattern => (ReadCondition(Child(pattern, "dependencies")), ReadFiles(Child(pattern, "files")))).ToList();
         if (Child(xml, "moduleDependencies") is { } needed && !ReadCondition(needed)(ContextAt(null)))
         {
-            throw new InvalidDataException("Diese Mod setzt andere Mods oder eine andere Spielversion voraus, die hier fehlen.");
+            var missing = needed.Descendants().Where(element => element.Name.LocalName.Equals("fileDependency", StringComparison.OrdinalIgnoreCase)
+                && !ReadSingleCondition(element)(ContextAt(null))).Select(element => element.Attribute("file")?.Value).Distinct().ToList();
+            throw new InvalidDataException(missing.Count == 0
+                ? "Diese Mod setzt eine andere Spielversion voraus."
+                : $"Diese Mod setzt andere Mods voraus, die hier nicht aktiv sind: {string.Join(", ", missing)}");
         }
     }
 

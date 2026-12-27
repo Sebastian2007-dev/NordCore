@@ -10,19 +10,24 @@ public sealed record ModEntry(Mod Mod, bool Enabled);
 public sealed class ModManager
 {
     internal const string ListName = "mods.json";
+    internal const string BodyName = "body.json";
 
     private readonly ProfileStore _profiles;
     private readonly ModLibrary _library;
     private readonly ModDeployer _deployer;
     private readonly AnimationBuilder? _animations;
+    private readonly BodyBuilder? _bodies;
 
     private sealed record Item(string Id, bool Enabled);
 
     // Plugins: die zuletzt eingetragenen. Nur sie darf NordCore wieder aus Plugins.txt entfernen.
     private sealed record ModList(List<Item> Mods, List<string> Plugins);
 
-    public ModManager(ProfileStore profiles, ModLibrary library, ModDeployer deployer, Version? gameVersion = null, AnimationBuilder? animations = null)
+    public ModManager(
+        ProfileStore profiles, ModLibrary library,
+        ModDeployer deployer, Version? gameVersion = null, AnimationBuilder? animations = null, BodyBuilder? bodies = null)
     {
+        _bodies = bodies;
         _animations = animations;
         GameVersion = gameVersion;
         _profiles = profiles;
@@ -39,19 +44,55 @@ public sealed class ModManager
             new ModLibrary(Path.Combine(root, "mods")),
             new ModDeployer(game.Folder, Path.Combine(root, "deployed", key + ".json"), Path.Combine(root, "replaced")),
             game.Version,
-            new AnimationBuilder(Path.Combine(root, "generated", key), new PandoraTool(Path.Combine(root, "tools", "pandora"))));
+            new AnimationBuilder(Path.Combine(root, "generated", key), new PandoraTool(Path.Combine(root, "tools", "pandora"))),
+            new BodyBuilder(Path.Combine(root, "generated", key + "-body"), new BodySlideTool(Path.Combine(root, "tools", "bodyslide"))));
     }
 
     /// <summary>Das Werkzeug für Animationen, falls es noch fehlt und eine aktive Mod es braucht.</summary>
     public IAnimationTool? MissingAnimationTool => NeedsAnimations && _animations is { Tool.IsInstalled: false } builder ? builder.Tool : null;
 
-    /// <summary>Vor dem nächsten Start müssen Animationen neu eingebaut werden.</summary>
+    /// <summary>Vor dem nächsten Start müssen Animationen neu gebaut werden.</summary>
     public bool AnimationsOutdated =>
         NeedsAnimations && _animations is { } builder && builder.Find(_profiles.Active.Id, FilesOf(Mods)) is null;
 
-    /// <summary>Animationen, die Pandora nicht einbauen konnte.</summary>
+    /// <summary>Animationen, die Pandora nicht bauen konnte.</summary>
     public IReadOnlyList<string> FailedAnimations =>
         NeedsAnimations && _animations is { } builder ? builder.MissingIn(_profiles.Active.Id, FilesOf(Mods)) : [];
+
+    /// <summary>Eine aktive Mod bringt Körperformen für BodySlide mit.</summary>
+    public bool HasBodies => _bodies is not null && Mods.Any(entry => entry.Enabled && BodyCatalog.HasPresets(entry.Mod.Files));
+
+    public IBodyTool? BodyTool => _bodies?.Tool;
+
+    /// <summary>Die im Profil gewählte Körperform, solange eine aktive Mod welche mitbringt.</summary>
+    public BodyChoice? Body => HasBodies
+        && JsonFile.Read<BodyChoice>(BodyFile) is { Preset: not null, Variants: not null } choice ? choice : null;
+
+    public bool BodyOutdated => Body is { } choice && _bodies!.Find(_profiles.Active.Id, choice, FilesOf(Mods)) is null;
+
+    /// <summary>Vorlagen, die BodySlide nicht bauen konnte.</summary>
+    public IReadOnlyList<string> FailedBodies =>
+        Body is { } choice ? _bodies!.MissingIn(_profiles.Active.Id, choice, FilesOf(Mods)) : [];
+
+    private string BodyFile => Path.Combine(_profiles.ProfileFolder(_profiles.Active), BodyName);
+
+    public BodyCatalog ReadBodies() => BodyCatalog.Read(FilesOf(Mods));
+
+    /// <summary>Merkt sich die Körperform. Gebaut wird sie vor dem nächsten Start. Mit null gelten wieder die Dateien der Mods.</summary>
+    public void SetBody(BodyChoice? choice)
+    {
+        if (choice is null)
+        {
+            File.Delete(BodyFile);
+        }
+        else
+        {
+            JsonFile.Write(BodyFile, choice);
+        }
+
+        Log.Write($"Körperform: {choice?.Preset ?? "keine"}, Profil {_profiles.Active.Name}");
+        Deploy(Mods);
+    }
 
     private bool NeedsAnimations => Mods.Any(entry => entry.Enabled && entry.Mod.HasAnimations);
 
@@ -116,10 +157,7 @@ public sealed class ModManager
         {
             var result = replace(() =>
             {
-                if (Problems(Mods).Except(before).FirstOrDefault() is { } problem)
-                {
-                    throw new InvalidDataException(problem);
-                }
+                ThrowIfAny(Problems(Mods).Except(before));
 
                 applied = true;
                 Deploy(Mods);
@@ -208,16 +246,18 @@ public sealed class ModManager
 
     /// <summary>Stellt den Spielordner auf das aktive Profil ein, etwa nach einem Profilwechsel oder vor dem Start.</summary>
     /// <exception cref="InvalidDataException">Eine Mod passt nicht, die Meldung nennt den Grund.</exception>
-    /// <param name="buildAnimations">Baut vorher die Animationen neu, falls sie sich geändert haben. Das dauert einige Sekunden.</param>
-    public void Sync(bool buildAnimations = false)
+    /// <param name="build">Baut vorher Körper und Animationen neu, falls sich daran etwas geändert hat. Das dauert einige Sekunden.</param>
+    public void Sync(bool build = false)
     {
         var entries = Mods;
-        if (Problems(entries).FirstOrDefault() is { } problem)
+        ThrowIfAny(Problems(entries));
+
+        if (build && BodyOutdated)
         {
-            throw new InvalidDataException(problem);
+            _bodies!.Build(_profiles.Active.Id, Body!, FilesOf(entries));
         }
 
-        if (buildAnimations && AnimationsOutdated)
+        if (build && AnimationsOutdated)
         {
             _animations!.Build(_profiles.Active.Id, FilesOf(entries));
         }
@@ -229,10 +269,7 @@ public sealed class ModManager
     {
         var previous = Mods;
         // Ein schon vorher bestehender Mangel darf das Abschalten anderer Mods nicht verhindern.
-        if (Problems(entries).Except(Problems(previous)).FirstOrDefault() is { } problem)
-        {
-            throw new InvalidDataException(problem);
-        }
+        ThrowIfAny(Problems(entries).Except(Problems(previous)));
 
         try
         {
@@ -252,13 +289,13 @@ public sealed class ModManager
     {
         var active = entries.Where(entry => entry.Enabled).Select(entry => entry.Mod).ToList();
         var files = FilesOf(entries).ToDictionary(file => file.Target, StringComparer.OrdinalIgnoreCase);
-        if (NeedsAnimations && _animations?.Find(_profiles.Active.Id, files.Values) is { } generated)
+        var own = files.Values.ToList();
+        var body = Body is { } choice ? _bodies!.Find(_profiles.Active.Id, choice, own) : null;
+        var animations = NeedsAnimations ? _animations?.Find(_profiles.Active.Id, own) : null;
+        // Erzeugte Dateien entstehen aus denen der Mods und gelten deshalb immer.
+        foreach (var file in (body ?? []).Concat(animations ?? []))
         {
-            // Erzeugte Verhaltensdateien enthalten die aller Mods und gelten deshalb immer.
-            foreach (var file in generated)
-            {
-                files[file.Target] = file;
-            }
+            files[file.Target] = file;
         }
 
         _deployer.Sync(files.Values);
@@ -290,6 +327,16 @@ public sealed class ModManager
 
     private bool IsFittingSkse(Mod mod) => mod.IsSkse && Skse.Fits(mod.Files, GameVersion);
 
+    // Gleich alles nennen, damit man nicht nach jeder Korrektur auf die nächste Lücke stößt.
+    private static void ThrowIfAny(IEnumerable<string> problems)
+    {
+        var all = problems.ToList();
+        if (all.Count > 0)
+        {
+            throw new InvalidDataException(string.Join("\n", all.Take(5)) + (all.Count > 5 ? $"\nund {all.Count - 5} weitere" : ""));
+        }
+    }
+
     private IEnumerable<string> Problems(IReadOnlyList<ModEntry> entries) => entries
         .Where(entry => entry.Enabled && entry.Mod.IsSkse && !IsFittingSkse(entry.Mod))
         .Select(entry => $"SKSE {entry.Mod.Version} passt nicht zu Skyrim {GameVersion!.ToString(3)}. Richte unter Mods die passende Version ein oder schalte SKSE aus.")
@@ -301,11 +348,11 @@ public sealed class ModManager
         var available = _deployer.ForeignPlugins()
             .Concat(active.SelectMany(mod => mod.Plugins).Select(plugin => plugin.Name))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return from mod in active
+        return (from mod in active
                from plugin in mod.Plugins
                from master in plugin.Masters
                where !available.Contains(master)
-               select $"„{mod.Name}“ braucht {master}, das aber nicht aktiv ist. Skyrim würde damit abstürzen.";
+               select $"„{mod.Name}“ braucht {master}, das nicht aktiv ist.").Distinct();
     }
 
     private List<ModEntry> EntriesOf(Profile profile)

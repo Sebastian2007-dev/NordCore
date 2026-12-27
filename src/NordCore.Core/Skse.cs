@@ -52,39 +52,7 @@ public static class Skse
 }
 
 /// <summary>Sucht in einem Ordner nach einem heruntergeladenen SKSE, das zum Spiel passt.</summary>
-public sealed class SkseDownloads(string folder, Version? game)
-{
-    private readonly HashSet<string> _checked = [];
-
-    /// <summary>Zum wiederholten Aufruf gedacht. Unveränderte Dateien werden nur einmal geprüft.</summary>
-    public string? Find()
-    {
-        try
-        {
-            return !Directory.Exists(folder) ? null : new DirectoryInfo(folder).EnumerateFiles()
-                .Where(file => file.Extension.ToLowerInvariant() is ".7z" or ".zip" or ".rar"
-                    && (file.Name.Contains("skse", StringComparison.OrdinalIgnoreCase) || file.Name.Contains("30379")))
-                .OrderByDescending(file => file.LastWriteTimeUtc)
-                .FirstOrDefault(file => _checked.Add($"{file.Name}|{file.Length}|{file.LastWriteTimeUtc.Ticks}") && IsFitting(file.FullName))
-                ?.FullName;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
-    }
-
-    private bool IsFitting(string file)
-    {
-        try
-        {
-            using var archive = ModArchive.Open(file);
-            var targets = ModAnalysis.Of(archive).Files.Select(entry => entry.Target).ToList();
-            return Skse.IsSkse(targets) && Skse.Fits(targets, game);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
-        {
-            return false;
-        }
-    }
-}
+public sealed class SkseDownloads(string folder, Version? game) : DownloadWatcher(
+    folder,
+    name => name.Contains("skse", StringComparison.OrdinalIgnoreCase) || name.Contains("30379"),
+    archive => ModAnalysis.Of(archive).Files.Select(file => file.Target).ToList() is var targets && Skse.IsSkse(targets) && Skse.Fits(targets, game));

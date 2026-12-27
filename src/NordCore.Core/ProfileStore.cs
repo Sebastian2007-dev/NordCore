@@ -112,7 +112,11 @@ public sealed class ProfileStore
         FinishPending();
         var profile = new Profile(NewId(), name.Trim(), Active.SharedSavePath);
         Capture(profile);
-        CopyOrDelete(Path.Combine(ProfileFolder(Active), ModManager.ListName), Path.Combine(ProfileFolder(profile), ModManager.ListName));
+        foreach (var list in new[] { ModManager.ListName, ModManager.BodyName })
+        {
+            CopyOrDelete(Path.Combine(ProfileFolder(Active), list), Path.Combine(ProfileFolder(profile), list));
+        }
+
         SetOwnSaves(profile, true);
         _state.Profiles.Add(profile);
         SaveState();

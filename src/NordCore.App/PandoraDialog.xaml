@@ -5,7 +5,7 @@
         Style="{StaticResource NordDialog}" WindowStartupLocation="CenterOwner">
     <StackPanel>
         <TextBlock TextWrapping="Wrap" TextAlignment="Center"
-                   Text="Eine deiner Mods bringt eigene Animationen mit. Damit Skyrim sie kennt, baut das freie Programm Pandora sie ein. NordCore lädt es einmal herunter und bedient es danach im Hintergrund." />
+                   Text="Eine deiner Mods bringt eigene Animationen mit. Damit Skyrim sie kennt, bereitet das freie Programm Pandora sie auf. NordCore lädt es einmal herunter und bedient es danach im Hintergrund." />
         <TextBlock x:Name="SizeText" Foreground="{StaticResource IceBrush}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,14,0,0" />
         <TextBlock x:Name="ErrorText" Foreground="{StaticResource WarningBrush}" TextWrapping="Wrap" TextAlignment="Center"
                    Margin="0,14,0,0" Visibility="Collapsed" />

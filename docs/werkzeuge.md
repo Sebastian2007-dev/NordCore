@@ -70,6 +70,10 @@ Beispiel: *Pamas Deadly Furniture* enthält eine FNIS-Liste und braucht deshalb 
   BodySlide.exe --groupbuild "CBBE" --preset "CBBE Curvy" --targetdir "<Ausgabe>" --trimorphs --quiet
   ```
 
+- **Eingebunden und geprüft (2026-12-27):** BodySlide 6.2.0 baut CBBE in etwa 2 Sekunden, ohne sichtbares Fenster und ohne Ton, auf einem unsichtbaren Windows-Desktop. Spiel und Datenordner müssen vorher in `Config.xml` stehen, sonst fragt es nach.
+- Erzeugen mehrere Vorlagen dieselbe Datei, nimmt `--quiet` still die erste. NordCore lässt den Nutzer wählen.
+- `--groupbuild` übergeht Vorlagen ohne Gruppe. NordCore übergibt deshalb eine eigene Gruppe mit allem, was gebraucht wird.
+- Vorlagen können ins Leere zeigen: Bei *Devious Devices NG* fehlt zu 140 von 275 die Quelldatei schon im Archiv. NordCore überspringt sie. Die übrigen Modelle liegen großteils nicht fertig bei und müssen gebaut werden.
 - Gruppennamen müssen exakt stimmen. Sie stehen in `SliderGroups/*.xml`, die Figuren in `SliderPresets/*.xml`. NordCore kann beides auslesen und als Auswahl anbieten.
 - Mit `--quiet` stehen Fehler nur im Log. NordCore muss es auswerten.
 - **Outfit Studio** ist ein Editor für Modautoren und wird zum Spielen nicht gebraucht.
@@ -102,7 +106,6 @@ Regeln dafür:
 
 ## Noch zu klären
 
-- **Praxistest:** Läuft BodySlide wirklich ohne sichtbares Fenster, und findet es Mods außerhalb des Spielordners?
 - **Pandora mit Nemesis-Mods:** Die Auswahl über `ActiveMods.json` ist eingebaut, aber noch nicht mit einer echten Nemesis-Mod geprüft.
 - **Pandora und FNIS:** Wie vollständig ist die Unterstützung bei Möbel- und Kreaturen-Animationen?
 - **Archive:** Windows' eigenes `tar` meldete bei FNIS und Nemesis unlesbare Dateinamen. NordCore braucht eine Bibliothek, die 7z und RAR mit Sonderzeichen sicher liest.

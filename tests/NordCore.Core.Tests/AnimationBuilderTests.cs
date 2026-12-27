@@ -79,7 +79,7 @@ public sealed class AnimationBuilderTests : IDisposable
         manager.Sync();
         Assert.Equal(0, _tool.Runs);
 
-        manager.Sync(buildAnimations: true);
+        manager.Sync(build: true);
         Assert.Equal([List, Master], _tool.Seen);
         Assert.Equal("erzeugt 1", File.ReadAllText(DataFile(Master)));
         Assert.False(File.Exists(DataFile("Engine.log")));
@@ -88,7 +88,7 @@ public sealed class AnimationBuilderTests : IDisposable
 
         // Eine Mod ohne Animationen ändert nichts daran.
         Add(manager, "B", "textures/b.dds");
-        Open().Sync(buildAnimations: true);
+        Open().Sync(build: true);
         Assert.Equal(1, _tool.Runs);
 
         manager.SetEnabled(mod, false);
@@ -102,12 +102,12 @@ public sealed class AnimationBuilderTests : IDisposable
     {
         var manager = Open();
         Add(manager, "A", List);
-        manager.Sync(buildAnimations: true);
+        manager.Sync(build: true);
         Add(manager, "B", "nemesis_engine/mod/bbb/info.ini");
         Assert.False(File.Exists(DataFile(Master)));
 
         _tool.Log = "Pandora Mod 1 : Pandora Base\nPandora Mod 2 : B\nFNIS Mod 1 : Moebel";
-        manager.Sync(buildAnimations: true);
+        manager.Sync(build: true);
         Assert.Equal("erzeugt 2", File.ReadAllText(DataFile(Master)));
     }
 
@@ -119,7 +119,7 @@ public sealed class AnimationBuilderTests : IDisposable
         var a = Add(manager, "A", "nemesis_engine/mod/aaa/info.ini");
         Add(manager, "B", "pandora_engine/mod/bbb/info.xml");
         manager.Move(a, 1);
-        manager.Sync(buildAnimations: true);
+        manager.Sync(build: true);
         Assert.Matches("(?s)\"code\": \"bbb\".*\"priority\": 1.*\"code\": \"aaa\".*\"priority\": 2", _tool.ActiveMods!);
     }
 
@@ -131,7 +131,7 @@ public sealed class AnimationBuilderTests : IDisposable
         var manager = Open();
         Add(manager, "A", "nemesis_engine/mod/aaa/info.ini");
         _tool.Log = log;
-        Assert.Throws<InvalidDataException>(() => manager.Sync(buildAnimations: true));
+        Assert.Throws<InvalidDataException>(() => manager.Sync(build: true));
         Assert.True(manager.AnimationsOutdated);
         Assert.False(File.Exists(DataFile(Master)));
         Assert.Empty(Directory.EnumerateFileSystemEntries(Path.Combine(_temp, "generated")));
@@ -143,7 +143,7 @@ public sealed class AnimationBuilderTests : IDisposable
         var manager = Open();
         Add(manager, "A", List);
         _tool.Log = "Pandora Mod 1 : Pandora Base";
-        manager.Sync(buildAnimations: true);
+        manager.Sync(build: true);
         Assert.Equal(["Moebel"], manager.FailedAnimations);
     }
 
@@ -155,7 +155,7 @@ public sealed class AnimationBuilderTests : IDisposable
         Assert.Null(manager.MissingAnimationTool);
         Add(manager, "A", List);
         Assert.Same(_tool, manager.MissingAnimationTool);
-        Assert.Contains("Pandora", Assert.Throws<InvalidDataException>(() => manager.Sync(buildAnimations: true)).Message);
+        Assert.Contains("Pandora", Assert.Throws<InvalidDataException>(() => manager.Sync(build: true)).Message);
         manager.Sync();
     }
 }

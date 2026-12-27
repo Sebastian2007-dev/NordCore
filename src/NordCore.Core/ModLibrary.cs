@@ -17,6 +17,10 @@ public sealed record Mod(
     [JsonIgnore]
     internal string DeployId => Revision == 0 ? Id : $"{Id}-{Revision}";
 
+    /// <summary>Enthält Modelle, die erst BodySlide baut.</summary>
+    [JsonIgnore]
+    public bool HasBodyTemplates => BodyCatalog.HasTemplates(Files);
+
     [JsonIgnore]
     public bool HasAnimations => AnimationBuilder.IsNeededBy(Files);
 

@@ -67,3 +67,9 @@ Nach jeder Sitzung kurz notieren: Was funktioniert, was ist offen, womit geht es
 - **Funktioniert:** Pandora laden, prüfen und unsichtbar ausführen; Ergebnis einsetzen und restlos entfernen. Mit der echten Pama-Mod in einem nachgebauten Spielordner geprüft. Mods neu installieren, geprüft mit Pama und CBBE samt vorgegebener Auswahl.
 - **Offen:** Im echten Spiel prüfen, ob Pamas Animationen laufen. Eine echte Nemesis-Mod testen.
 - **Nächste Quest:** BodySlide für Körper und Kleidung.
+
+## 2026-12-27: BodySlide
+
+- **Funktioniert:** Körperform je Profil wählen, Körper und Kleidung werden vor dem Start unsichtbar und stumm gebaut. Im Testordner mit CBBE, Devious Devices NG und Pandora zusammen geprüft: alle Vorlagen mit Quelldatei gebaut, danach alles rückstandsfrei entfernt.
+- **Offen:** Im echten Spiel ansehen. Devious Devices NG lief nur mit leeren Platzhaltern für `SexLab.esm` und `SexLabAroused.esm`. Der Schalter „Mit Physik“ ist nur in Tests geprüft.
+- **Nächste Quest:** ENB über die offizielle Seite einrichten oder die Address Library erkennen.

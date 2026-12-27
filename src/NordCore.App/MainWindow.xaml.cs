@@ -150,14 +150,20 @@ public partial class MainWindow : Window
                 return false;
             }
 
-            if (starting && await Task.Run(() => manager.AnimationsOutdated))
+            if (starting)
             {
-                MessageText.Text = "Animationen werden eingebaut …";
+                MessageText.Text = await Task.Run(() => (manager.BodyOutdated, manager.AnimationsOutdated)) switch
+                {
+                    (true, true) => "Körper und Animationen werden gebaut …",
+                    (true, false) => "Körper werden gebaut …",
+                    (false, true) => "Animationen werden gebaut …",
+                    _ => "",
+                };
             }
 
             _useSkse = await Task.Run(() =>
             {
-                manager.Sync(buildAnimations: starting);
+                manager.Sync(build: starting);
                 return manager.ActiveSkse is not null;
             });
             return true;

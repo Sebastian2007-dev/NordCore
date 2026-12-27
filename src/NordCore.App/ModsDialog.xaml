@@ -18,6 +18,7 @@
                 <Button Content="+  Mod importieren" HorizontalAlignment="Left" Click="Import_Click" />
                 <Button x:Name="SkseButton" Content="SKSE einrichten" HorizontalAlignment="Left" Margin="0,6,0,0" Click="Skse_Click" />
                 <Button x:Name="PandoraButton" Content="Pandora einrichten" HorizontalAlignment="Left" Margin="0,6,0,0" Click="Pandora_Click" />
+                <Button x:Name="BodyButton" Content="Körperform" HorizontalAlignment="Left" Margin="0,6,0,0" Click="Body_Click" />
                 <TextBlock Text="Oder ein Archiv hierher ziehen (ZIP, 7z, RAR)." Foreground="{StaticResource MutedBrush}"
                            Margin="0,8,0,0" />
             </StackPanel>

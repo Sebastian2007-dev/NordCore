@@ -50,7 +50,7 @@ Rückfragen laufen über `ConfirmDialog` statt `MessageBox`, weil diese einen Wi
 - **Reihenfolge:** Bei gleichen Dateien gewinnt die weiter unten stehende Mod. Fehlende Master-Plugins verhindern das Aktivieren.
 - **Abgleich:** nach jeder Änderung, nach einem Profilwechsel und vor jedem Start. Schlägt er fehl, startet Skyrim nicht.
 - **Nicht geraten wird:** Version (nur aus `info.xml` oder dem Nexus-Dateinamen) und die Wahl zwischen mehreren Varianten.
-- **Abgelehnt**, mit Erklärung: FNIS, Nemesis und Pandora (Pandora richtet NordCore selbst ein), noch auch BodySlide und ENB.
+- **Abgelehnt**, mit Erklärung: FNIS, Nemesis und Pandora (Pandora richtet NordCore selbst ein), noch auch ENB. BodySlide nimmt NordCore als Werkzeug an, siehe unten.
 
 ## 2026-12-27: ENB nur über die offizielle Seite
 
@@ -99,3 +99,16 @@ Die offenen Fragen stehen im [Entwicklungsplan](../NordCore_Entwicklungsplan.md)
 ## 2026-12-27: Mods neu installieren
 
 NordCore merkt sich den Ort des Archivs, sucht es sonst im Download-Ordner und fragt erst dann danach. Die Mod behält Platz und Schalter in allen Profilen. Bei Auswahl-Installern sind die früheren Antworten vorgegeben. Über „Anderes Archiv“ lässt sich so auch eine neue Version einspielen. Die alte Fassung wird erst gelöscht, wenn die neue eingesetzt ist.
+
+## 2026-12-27: BodySlide baut Körper und Kleidung
+
+- **Herkunft:** Fertige Programme gibt es nur auf Nexus. NordCore öffnet die Seite und übernimmt das Archiv aus dem Download-Ordner, wie bei SKSE. Nötig ist mindestens Version 6.2, ältere fragen in Fenstern nach.
+- **Auswahl:** Unter Mods wählt man je Profil eine Körperform. Ohne Wahl gelten die Dateien der Mods.
+- **Ablauf:** wie bei Pandora: unsichtbar, vor dem Start, nur bei Änderungen, in einem eigenen Ordner. Danach folgt Pandora.
+- **Umfang:** alle Vorlagen aus den Gruppen der gewählten Form. Vorlagen ohne Gruppe kommen dazu, wenn das Modell sonst ganz fehlen würde. Vorlagen, deren Quelldatei fehlt, werden übersprungen.
+- **Physik:** ein Schalter statt vieler Einzelfragen, anfangs aus, weil Physik weitere Mods braucht. Nur was danach noch mehrdeutig ist, wird gefragt.
+- **Fehler:** Scheitern einzelne Stücke, startet das Spiel trotzdem, und das Fenster „Mods“ nennt sie. Scheitert alles, startet es nicht.
+
+## 2026-12-27: Deutsch und Englisch
+
+Zur öffentlichen Version soll die Oberfläche auch auf Englisch verfügbar sein. Bis dahin entstehen neue Texte auf Deutsch; umgestellt wird in einem eigenen Schritt, wenn sich die Oberfläche nicht mehr ständig ändert.

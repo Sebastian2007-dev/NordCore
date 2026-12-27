@@ -393,6 +393,7 @@ Modpacks sollen primär Referenzen, Versionen, Konfigurationen und eigene zuläs
 - Start- und Installationsdiagnose mit konkreten Handlungsvorschlägen.
 - Crashreport-Auswertung einschließlich möglicher, aber nicht garantiert eindeutiger Ursachen.
 - Eine sichere Möglichkeit zum Erstellen von Diagnosepaketen ohne sensible Pfade, Schlüssel oder Zugangsdaten.
+- **Fest geplant:** Oberfläche auf Deutsch und Englisch, spätestens zur öffentlichen Version.
 - Öffentliche Dokumentation, Fehlerberichte und Entwicklerbeispiele.
 - Weitere Skyrim-Versionen, VR oder andere Plattformen nur nach praktischer Validierung.
 
