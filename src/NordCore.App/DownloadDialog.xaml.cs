@@ -37,6 +37,13 @@ public partial class DownloadDialog : Window
         Skse.DownloadPage(game),
         new SkseDownloads(Skse.DownloadFolder, game));
 
+    public static DownloadDialog ForAddressLibrary(Version? game) => new(
+        "Address Library einrichten",
+        "Die Address Library sagt vielen SKSE-Mods, wo sie in deiner Skyrim-Version etwas finden. Es gibt sie nur auf Nexus, deshalb lädst du sie einmal selbst herunter. Alles Weitere erledigt NordCore.",
+        game is null ? "" : $"Lade die Datei „All in one“, in deren Namen {game.ToString(3)} steht.",
+        AddressLibrary.DownloadPage,
+        AddressLibrary.Downloads(Skse.DownloadFolder, game));
+
     public static DownloadDialog ForBodySlide() => new(
         "BodySlide einrichten",
         "BodySlide baut Körper und Kleidung in der Form, die du wählst. Das fertige Programm gibt es nur auf Nexus, deshalb lädst du es einmal selbst herunter. NordCore bedient es danach im Hintergrund.",

@@ -131,3 +131,9 @@ Zur öffentlichen Version soll die Oberfläche auch auf Englisch verfügbar sein
 ## 2026-12-27: Werkzeuge getrennt von Mods
 
 SKSE, Ladereihenfolge, BodySlide, Pandora und ENB stehen im eigenen Fenster „Werkzeuge“, erreichbar aus dem Hauptmenü und aus „Mods“. Die Mod-Liste zeigt nur Inhalte für Skyrim, dazu zählen auch ENB-Presets und CBBE. Intern bleiben SKSE und ENB Mods, damit Profile, Einsetzen und Entfernen gleich funktionieren.
+
+## 2026-12-27: Address Library und passende SKSE-Erweiterungen
+
+- **Werkzeug statt Mod:** Die Address Library steht unter „Werkzeuge“ und kommt wie SKSE von der offiziellen Seite. Nur eine Ausgabe ist je Profil aktiv.
+- **Prüfung ohne Ausführen:** NordCore liest die Angaben direkt aus der DLL (`SKSEPlugin_Version`) und wertet sie nach denselben Regeln aus wie SKSE 2.3.1 (`PluginManager.cpp`). Eine höhere Mindestversion von SKSE prüft es nicht.
+- **Hinweis statt Sperre:** Eine unpassende Erweiterung lädt SKSE einfach nicht, der Rest läuft weiter. NordCore nennt sie bei der Mod, verhindert den Start aber nicht.

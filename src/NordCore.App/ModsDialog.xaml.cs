@@ -98,6 +98,16 @@ public partial class ModsDialog : ManagerDialog
             yield return "Diese Mod braucht SKSE, das in diesem Profil noch nicht aktiv ist. Du findest es unter „Werkzeuge“.";
         }
 
+        if (Manager.UnfittingPluginsOf(mod) is { Count: > 0 } unfitting)
+        {
+            yield return $"SKSE lädt {string.Join(", ", unfitting)} nicht, weil diese Ausgabe der Mod nicht für Skyrim {Manager.GameVersion!.ToString(3)} gemacht ist. Suche auf der Seite der Mod nach einer passenden.";
+        }
+
+        if (enabled && Manager.MissingAddressLibrary.Contains(mod))
+        {
+            yield return "Diese Mod braucht die Address Library, die in diesem Profil noch nicht aktiv ist. Du findest sie unter „Werkzeuge“.";
+        }
+
         foreach (var note in enabled ? Manager.Order.Notes.Where(note => mod.Plugins.Any(plugin => plugin.Name == note.Plugin)) : [])
         {
             yield return mod.Plugins.Count == 1 ? note.Text : $"{note.Plugin}: {note.Text}";

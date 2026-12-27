@@ -33,7 +33,7 @@ public partial class ToolsDialog : ManagerDialog
     protected override void ShowState(string? selectedId)
     {
         var selected = Math.Max(0, ToolList.SelectedIndex);
-        _tools = [SkseTool(), OrderTool(), BodyTool(), AnimationTool(), EnbTool()];
+        _tools = [SkseTool(), AddressTool(), OrderTool(), BodyTool(), AnimationTool(), EnbTool()];
         ToolList.Items.Clear();
         foreach (var tool in _tools)
         {
@@ -77,6 +77,31 @@ public partial class ToolsDialog : ManagerDialog
             "SKSE", SourceOf(entry, "Skyrim Script Extender"), "Erweitert Skyrim um Funktionen, ohne die viele Mods nicht laufen. NordCore startet das Spiel damit, sobald es aktiv ist.",
             StatusOf(entry), needed || (entry is not null && fitting is null), hints,
             fitting is null ? ("Einrichten", () => ImportFrom(DownloadDialog.ForSkse(Manager.GameVersion))) : null, entry);
+    }
+
+    private Tool AddressTool()
+    {
+        var fitting = Manager.FittingAddressLibrary;
+        var entry = Manager.Mods.LastOrDefault(item => item.Enabled && item.Mod.IsAddressLibrary)
+            ?? Manager.Mods.LastOrDefault(item => item.Mod.Id == fitting?.Id)
+            ?? Manager.Mods.LastOrDefault(item => item.Mod.IsAddressLibrary);
+        var missing = Manager.MissingAddressLibrary;
+        var hints = new List<string>();
+        if (entry is not null && !AddressLibrary.Fits(entry.Mod.Files, Manager.GameVersion))
+        {
+            hints.Add($"Diese Ausgabe kennt Skyrim {Manager.GameVersion?.ToString(3)} noch nicht. "
+                + (fitting is null ? "Richte eine neuere ein." : $"„{fitting.Name}“ passt und ist schon importiert. Entferne diese hier."));
+        }
+
+        if (missing.Count > 0)
+        {
+            hints.Add($"Ohne sie laufen diese Mods nicht: {string.Join(", ", missing.Select(mod => mod.Name))}");
+        }
+
+        return new Tool(
+            "Address Library", SourceOf(entry, "Von meh321"), "Sagt SKSE-Mods, wo sie in deiner Skyrim-Version etwas finden. Nach einem Update von Skyrim brauchst du meist eine neue Ausgabe.",
+            entry is null && Manager.HasAddressLibrary ? "Vorhanden" : entry is null && missing.Count == 0 ? "Nicht nötig" : StatusOf(entry), hints.Count > 0, hints,
+            fitting is null && !Manager.HasAddressLibrary ? ("Einrichten", () => ImportFrom(DownloadDialog.ForAddressLibrary(Manager.GameVersion))) : null, entry);
     }
 
     private Tool EnbTool()

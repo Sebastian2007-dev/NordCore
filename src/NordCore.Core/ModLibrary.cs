@@ -33,7 +33,10 @@ public sealed record Mod(
 
     /// <summary>Kein Inhalt für Skyrim, sondern ein Programm, das andere Mods erst möglich macht.</summary>
     [JsonIgnore]
-    public bool IsTool => IsSkse || IsEnb;
+    public bool IsTool => IsSkse || IsEnb || IsAddressLibrary;
+
+    [JsonIgnore]
+    public bool IsAddressLibrary => AddressLibrary.IsAddressLibrary(Files);
 
     [JsonIgnore]
     public bool IsEnbPreset => Enb.IsPreset(Files);

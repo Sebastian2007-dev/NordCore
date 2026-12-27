@@ -85,3 +85,10 @@ Nach jeder Sitzung kurz notieren: Was funktioniert, was ist offen, womit geht es
 - **Funktioniert:** NordCore sortiert Plugins bei jeder Änderung und vor dem Start, zeigt die Reihenfolge und meldet fehlende oder unverträgliche Mods. Mit echtem LOOT verglichen.
 - **Offen:** Im echten Spiel ansehen. Eigene Regeln („diese Mod nach jener“) gibt es noch nicht. Überschneidungen von BSA-Archiven sind nicht mit LOOT verglichen.
 - **Nächste Quest:** Fehlende Mods direkt über ihren Link öffnen, Address Library erkennen.
+
+## 2026-12-27: Address Library
+
+- **Funktioniert:** Address Library einrichten, je Profil schalten und vermissen, wenn eine aktive Mod sie braucht. SKSE-Erweiterungen, die nicht zur Spielversion passen, werden genannt. Mit den echten DLLs von RaceMenu, Open RaceMenu, CBPC und 40 weiteren gelesen, die Address Library 13 in einem nachgebauten Spielordner eingesetzt.
+- **Erkenntnis:** Open RaceMenu ist kein Ersatz für RaceMenu, sondern eine neue Oberfläche dafür und braucht RaceMenu 0.5.0.0.
+- **Offen:** Im echten Spiel ansehen und mit `skse64.log` vergleichen. Braucht eine Mod eine andere ohne Plugin-Eintrag, wie Open RaceMenu, erkennt NordCore das nicht.
+- **Nächste Quest:** Ergebnis aus `skse64.log` nach dem Spiel auswerten, fehlende Mods direkt über ihren Link öffnen.

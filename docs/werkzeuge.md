@@ -33,6 +33,7 @@ Manche Mods liefern zusätzlich nur **Zutaten**. Ein Werkzeug muss daraus erst f
 - Liegt neben `SkyrimSE.exe`, nicht in `Data`. Das Spiel muss über `skse64_loader.exe` starten.
 - Jede Version passt nur zu bestimmten Spielversionen. Für Skyrim **1.7.104** (Steam) ist es SKSE **2.3.1**. Für GOG nennt die SKSE-Seite Version 2.2.6 für 1.6.1179.
 - Viele SKSE-Plugins brauchen zusätzlich die **Address Library**, für 1.7.104 ab Version 13. Ältere Plugins können trotzdem inkompatibel sein.
+- **Eingebunden und geprüft (2026-12-27):** NordCore liest aus jeder SKSE-Erweiterung, für welche Spielversionen sie gemacht ist und ob sie die Address Library braucht. Das Format der Address Library hat sich mit 1.7.99 geändert: Erweiterungen, die vor dem 26.05.2025 gebaut wurden, lädt SKSE in 1.7.104 meist nicht.
 - **Weitergabe verboten:** Erlaubt ist nur ein Link. Die aktuelle Steam-Version verlinkt die SKSE-Seite auf Nexus.
 
 ### FNIS, Nemesis und Pandora

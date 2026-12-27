@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -19,6 +20,8 @@ public sealed class ModManager
     private readonly AnimationBuilder? _animations;
     private readonly BodyBuilder? _bodies;
     private readonly string? _prefsFile;
+
+    private readonly ConcurrentDictionary<string, IReadOnlyList<SksePlugin>> _sksePlugins = new();
 
     private sealed record Item(string Id, bool Enabled);
 
@@ -130,6 +133,26 @@ public sealed class ModManager
     /// <summary>Ein schon importiertes SKSE, das zur Spielversion passt.</summary>
     public Mod? FittingSkse => _library.Mods.LastOrDefault(IsFittingSkse);
 
+    /// <summary>Eine schon importierte Address Library, die zur Spielversion passt.</summary>
+    public Mod? FittingAddressLibrary => _library.Mods.LastOrDefault(mod => mod.IsAddressLibrary && AddressLibrary.Fits(mod.Files, GameVersion));
+
+    /// <summary>Die Address Library für diese Spielversion ist aktiv, einerlei woher sie stammt.</summary>
+    public bool HasAddressLibrary => GameVersion is null || AddressLibrary.FileFor(GameVersion) is var file
+        && (Mods.Any(entry => entry.Enabled && entry.Mod.Files.Contains(file, StringComparer.OrdinalIgnoreCase)) || _deployer.HasForeign(file));
+
+    /// <summary>Aktive Mods, die ohne die noch fehlende Address Library nicht laufen.</summary>
+    public IReadOnlyList<Mod> MissingAddressLibrary => HasAddressLibrary ? []
+        : Mods.Where(entry => entry.Enabled && SksePluginsOf(entry.Mod).Any(plugin => plugin.NeedsAddressLibrary && plugin.Fits(GameVersion!))).Select(entry => entry.Mod).ToList();
+
+    /// <summary>SKSE-Erweiterungen dieser Mod, die SKSE in dieser Spielversion nicht lädt.</summary>
+    public IReadOnlyList<string> UnfittingPluginsOf(Mod mod) => GameVersion is not { } game ? []
+        : SksePluginsOf(mod).Where(plugin => !plugin.Fits(game)).Select(plugin => plugin.Name).ToList();
+
+    // SKSE sucht nur direkt in diesem Ordner. Die Dateien einer Mod ändern sich nicht, einmal lesen genügt.
+    private IReadOnlyList<SksePlugin> SksePluginsOf(Mod mod) => _sksePlugins.GetOrAdd(mod.DeployId, _ => mod.Files
+        .Where(file => file.Count(c => c == '/') == 2 && Skse.IsNeededBy([file]))
+        .Select(file => SksePlugin.Read(_library.FileOf(mod, file))).OfType<SksePlugin>().ToList());
+
     /// <summary>Alle Mods in der Reihenfolge des aktiven Profils. Dort noch unbekannte stehen am Ende.</summary>
     public IReadOnlyList<ModEntry> Mods => EntriesOf(_profiles.Active);
 
@@ -173,7 +196,7 @@ public sealed class ModManager
     private Mod Reinstall(Mod mod, ModAnalysis analysis, Func<Action, Mod> replace)
     {
         var targets = analysis.Files.Select(file => file.Target).ToList();
-        if (mod.IsSkse != Skse.IsSkse(targets) || mod.IsEnb != Enb.IsEnb(targets))
+        if (mod.IsSkse != Skse.IsSkse(targets) || mod.IsEnb != Enb.IsEnb(targets) || mod.IsAddressLibrary != AddressLibrary.IsAddressLibrary(targets))
         {
             throw new InvalidDataException($"Dieses Archiv gehört nicht zu „{mod.Name}“.");
         }
@@ -217,7 +240,7 @@ public sealed class ModManager
     {
         // SKSE steht vorn, damit Mods seine Skripte ersetzen können und nicht umgekehrt.
         // Dasselbe gilt für ENB und seine Presets und für den Grundkörper und seine Aufsätze.
-        var first = mod.IsSkse || mod.IsEnb ? 0
+        var first = mod.IsTool ? 0
             : mod.IsBodyBase ? entries.ToList().FindIndex(entry => entry.Mod.HasBodyTemplates && !entry.Mod.IsBodyBase)
             : -1;
         var list = entries.ToList();
@@ -230,10 +253,10 @@ public sealed class ModManager
     /// <summary>Schaltet eine Mod im aktiven Profil um. Schlägt es fehl, gilt wieder der bisherige Stand.</summary>
     public void SetEnabled(Mod mod, bool enabled)
     {
-        // Von SKSE und ENB kann es nur eines geben, ein neues löst das alte ab.
+        // Jedes Werkzeug kann es nur einmal geben, ein neues löst das alte ab.
         Change(Mods.Select(entry =>
             entry.Mod.Id == mod.Id ? entry with { Enabled = enabled }
-            : enabled && ((mod.IsSkse && entry.Mod.IsSkse) || (mod.IsEnb && entry.Mod.IsEnb)) ? entry with { Enabled = false }
+            : enabled && ((mod.IsSkse && entry.Mod.IsSkse) || (mod.IsEnb && entry.Mod.IsEnb) || (mod.IsAddressLibrary && entry.Mod.IsAddressLibrary)) ? entry with { Enabled = false }
             : entry).ToList());
         Log.Write($"Mod {(enabled ? "aktiviert" : "deaktiviert")}: {mod.Name}, Profil {_profiles.Active.Name}");
     }
