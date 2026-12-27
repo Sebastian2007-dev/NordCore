@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/NordCore.App/NordCore.App.csproj" />
+    <Project Path="src/NordCore.Core/NordCore.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/NordCore.Core.Tests/NordCore.Core.Tests.csproj" />
+  </Folder>
+</Solution>
