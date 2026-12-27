@@ -14,6 +14,7 @@ public partial class MainWindow : Window
     private readonly GameSession _session = new();
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private GameInstallation? _game;
+    private ProfileStore? _profiles;
 
     public MainWindow()
     {
@@ -83,24 +84,67 @@ public partial class MainWindow : Window
         ShowState();
     }
 
-    private void Graphics_Click(object sender, RoutedEventArgs e)
+    private void Profiles_Click(object sender, RoutedEventArgs e)
     {
-        if (_game is null)
+        if (!RequireGameSettings())
         {
             return;
         }
 
-        var folder = GraphicsSettings.SettingsFolder(_game.Store);
-        if (!GraphicsSettings.Exist(folder))
+        LoadProfiles();
+        if (_profiles is not null)
         {
-            MessageText.Text = "Skyrim hat noch keine Einstellungsdateien. Klicke einmal auf Spielen, dann legt der Bethesda-Launcher sie an.";
+            new ProfilesDialog(_profiles) { Owner = this }.ShowDialog();
+            ShowProfile();
+        }
+    }
+
+    // Vor dem allerersten Spielstart gibt es noch keine Dateien, aus denen ein Profil entstehen kann.
+    private void LoadProfiles()
+    {
+        _profiles = null;
+        if (_game is not null && GraphicsSettings.Exist(GraphicsSettings.SettingsFolder(_game.Store)))
+        {
+            try
+            {
+                _profiles = ProfileStore.Open(_game.Store);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                Log.Write($"Profile nicht lesbar: {e}");
+                MessageText.Text = $"Die Profile konnten nicht geladen werden: {e.Message}";
+            }
+        }
+
+        ShowProfile();
+    }
+
+    private void ShowProfile() => ProfileText.Text = _profiles is null ? "" : $"Profil: {_profiles.Active.Name}";
+
+    private bool RequireGameSettings()
+    {
+        if (_game is null)
+        {
+            return false;
+        }
+
+        MessageText.Text = GraphicsSettings.Exist(GraphicsSettings.SettingsFolder(_game.Store))
+            ? ""
+            : "Skyrim hat noch keine Einstellungsdateien. Klicke einmal auf Spielen, dann legt der Bethesda-Launcher sie an.";
+        return MessageText.Text.Length == 0;
+    }
+
+    private void Graphics_Click(object sender, RoutedEventArgs e)
+    {
+        if (_game is null || !RequireGameSettings())
+        {
             return;
         }
 
         try
         {
-            var settings = GraphicsSettings.Load(_game.Folder, folder, DisplayModes.Primary());
-            MessageText.Text = "";
+            var settings = GraphicsSettings.Load(
+                _game.Folder, GraphicsSettings.SettingsFolder(_game.Store), DisplayModes.Primary());
             new GraphicsDialog(settings) { Owner = this }.ShowDialog();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
@@ -134,6 +178,7 @@ public partial class MainWindow : Window
         };
         PlayButton.IsEnabled = _game is not null && _session.State == GameState.Idle;
         GraphicsButton.IsEnabled = _game is not null;
+        ProfilesButton.IsEnabled = _game is not null;
         SelectionPanel.IsEnabled = _session.State == GameState.Idle;
     }
 
@@ -199,6 +244,7 @@ public partial class MainWindow : Window
     {
         MessageText.Text = "";
         ShowState();
+        LoadProfiles();
         if (_game is null)
         {
             GameText.Text = "Kein Skyrim ausgewählt";

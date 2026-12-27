@@ -95,7 +95,7 @@ Oberfläche und Spielintegration werden bewusst parallel entwickelt. Eine endgü
 
 - [x] Eigene visuelle Richtung und Bedienkonzept ausprobieren.
 - [ ] Hauptfenster mit Navigation und Startseite entwickeln.
-- [ ] Spielstatus und aktive Instanz sichtbar machen.
+- [x] Spielstatus und aktive Instanz sichtbar machen.
 - [ ] Bereiche für Mods, Instanzen, Einstellungen und später benötigte Funktionen vorbereiten.
 - [ ] Einheitliche Komponenten für Buttons, Listen, Dialoge und Statusmeldungen entwickeln, sobald Wiederverwendung sinnvoll wird.
 - [ ] Persönliche Einstellungen speichern und beim Neustart wiederherstellen.
@@ -129,13 +129,13 @@ Die Anwendung erkennt Skyrim, zeigt die Spielinformationen und startet es über 
 
 ### Funktionen
 
-- [ ] Instanzen oder Profile erstellen, benennen, auswählen und löschen.
+- [x] Instanzen oder Profile erstellen, benennen, auswählen und löschen.
 - [ ] Eine Vanilla-Konfiguration und mindestens eine getrennte Mod-Konfiguration verwalten.
 - [ ] Spielbezogene Konfigurationen, aktivierte Mods und weitere profilabhängige Einstellungen unterscheiden.
 - [ ] Speicherstände auf Wunsch getrennt behandeln und vor riskanten Änderungen sichern.
-- [ ] Profilwechsel und Start über die Oberfläche ermöglichen.
-- [ ] Änderungen möglichst reversibel anwenden und ursprüngliche Dateien schützen.
-- [ ] Ein gewähltes Profil nach Neustart wiederherstellen.
+- [x] Profilwechsel und Start über die Oberfläche ermöglichen.
+- [x] Änderungen möglichst reversibel anwenden und ursprüngliche Dateien schützen.
+- [x] Ein gewähltes Profil nach Neustart wiederherstellen.
 
 ### Technische Untersuchung
 

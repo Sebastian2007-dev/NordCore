@@ -31,3 +31,9 @@ Nach jeder Sitzung kurz notieren: Was funktioniert, was ist offen, womit geht es
 - **Funktioniert:** Einheitliches dunkles Theme in allen Fenstern, Skyrim-Titelbild aus dem Steam-Zwischenspeicher. Menü wie im Skyrim-Hauptmenü, Grafikoptionen in vier Kategorien statt einer langen Liste.
 - **Offen:** Eigenes Programmsymbol, Navigation.
 - **Nächste Quest:** Erste Profile (Phase 2), dabei die Navigation einführen.
+
+## 2026-12-27: Profile
+
+- **Funktioniert:** Profile anlegen, umbenennen, aktivieren und löschen. Wechsel und Rückwechsel mit den echten Dateien geprüft, danach alles identisch. Start für Entwickler über `dev.bat`.
+- **Offen:** Im Spiel prüfen, dass eigene Spielstände im neuen Ordner landen. Spielstände vor riskanten Änderungen sichern.
+- **Nächste Quest:** Ein einfaches Modarchiv importieren (Phase 3A).

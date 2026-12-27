@@ -28,6 +28,18 @@ Nicht enthalten: die Auswahl der Grafikkarte (`iAdapter`).
 
 Dunkle Steintöne, Silber und Eisblau, Serifenschrift für Titel. Alle Farben und Vorlagen stehen in `src/NordCore.App/Theme.xaml`. Das Titelbild gehört Bethesda und liegt deshalb **nicht** im Repo: NordCore lädt es zur Laufzeit aus dem Steam-Zwischenspeicher des Nutzers. Fehlt es, etwa bei GOG ohne Steam, erscheint ein dunkler Verlauf. Auch Screenshots mit dem Bild gehören nicht ins Repo.
 
+## 2026-12-27: Profile als gesicherte Einstellungsdateien
+
+Die Dateien im Skyrim-Ordner gehören immer dem aktiven Profil. Beim Wechsel sichert NordCore sie und setzt die des neuen Profils ein: `Skyrim.ini`, `SkyrimPrefs.ini`, `SkyrimCustom.ini`, `Plugins.txt` und `loadorder.txt`. Der Spielordner selbst bleibt unberührt; Mod-Dateien je Profil kommen mit Phase 3.
+
+- **Ablage:** `%APPDATA%\NordCore\profiles`, getrennt nach Steam und GOG.
+- **Erster Start:** Der vorhandene Stand wird unverändert zum Profil „Vanilla“.
+- **Eigene Spielstände:** Über `SLocalSavePath` in `Skyrim.ini`. Spielstände werden nie verschoben oder gelöscht.
+- **Abbruchsicher:** Ein begonnener Wechsel wird vorgemerkt und beim nächsten Öffnen abgeschlossen.
+- **Beschädigte Profilliste:** wird gemeldet, nicht überschrieben.
+
+Rückfragen laufen über `ConfirmDialog` statt `MessageBox`, weil diese einen Windows-Ton abspielt.
+
 ## Offen
 
 Die offenen Fragen stehen im [Entwicklungsplan](../NordCore_Entwicklungsplan.md), Abschnitt 9.

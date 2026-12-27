@@ -252,6 +252,14 @@
         </Setter>
     </Style>
 
+    <Style TargetType="TextBox">
+        <Setter Property="Background" Value="{StaticResource StoneSolidBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource SilverBrush}" />
+        <Setter Property="CaretBrush" Value="{StaticResource SilverBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+        <Setter Property="Padding" Value="8,6" />
+    </Style>
+
     <Style TargetType="ComboBoxItem">
         <Setter Property="Foreground" Value="{StaticResource SilverBrush}" />
         <Setter Property="Template">

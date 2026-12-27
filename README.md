@@ -2,16 +2,17 @@
 
 NordCore soll das Modding von Skyrim Special Edition / Anniversary Edition so zugänglich machen wie bei Minecraft: installieren, Mods auswählen, spielen.
 
-**Status:** Phase 1, in Arbeit. NordCore findet Skyrim bei Steam und GOG oder über einen selbst gewählten Ordner und zeigt die Spielversion an, startet das Spiel und bietet die Grafikoptionen des Bethesda-Launchers. GOG ist bisher nicht mit einer echten GOG-Installation getestet.
+**Status:** Phase 2, in Arbeit. NordCore findet Skyrim bei Steam und GOG oder über einen selbst gewählten Ordner und zeigt die Spielversion an, startet das Spiel und bietet die Grafikoptionen des Bethesda-Launchers und verwaltet Profile mit eigenen Einstellungen, Plugin-Listen und auf Wunsch eigenen Spielständen. Mods lassen sich noch nicht installieren. GOG ist bisher nicht mit einer echten GOG-Installation getestet.
 
 ## Bauen und starten
 
 Voraussetzungen: Windows und das [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
+Am einfachsten per Doppelklick auf `dev.bat`. Oder in der Konsole:
+
 ```
-dotnet build
-dotnet test
-dotnet run --project src/NordCore.App
+dev.bat          bauen und starten
+dev.bat test     nur die Tests
 ```
 
 ## Aufbau
