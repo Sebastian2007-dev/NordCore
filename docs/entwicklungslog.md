@@ -37,3 +37,9 @@ Nach jeder Sitzung kurz notieren: Was funktioniert, was ist offen, womit geht es
 - **Funktioniert:** Profile anlegen, umbenennen, aktivieren und löschen. Wechsel und Rückwechsel mit den echten Dateien geprüft, danach alles identisch. Start für Entwickler über `dev.bat`.
 - **Offen:** Im Spiel prüfen, dass eigene Spielstände im neuen Ordner landen. Spielstände vor riskanten Änderungen sichern.
 - **Nächste Quest:** Ein einfaches Modarchiv importieren (Phase 3A).
+
+## 2026-12-27: Recherche zu Mod-Werkzeugen
+
+- **Ergebnis:** SKSE, FNIS, Nemesis, Pandora, CBBE und BodySlide untersucht, siehe [werkzeuge.md](werkzeuge.md). Pandora soll FNIS und Nemesis ersetzen.
+- **Offen:** Praxistest von Pandora und BodySlide ohne sichtbares Fenster.
+- **Nächste Quest:** Ein einfaches Modarchiv importieren (Phase 3A).

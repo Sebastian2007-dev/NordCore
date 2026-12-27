@@ -28,6 +28,7 @@ dev.bat test     nur die Tests
 
 - [Entwicklungsplan](NordCore_Entwicklungsplan.md)
 - [Entscheidungen](docs/entscheidungen.md)
+- [Mod-Werkzeuge](docs/werkzeuge.md)
 - [Entwicklungslog](docs/entwicklungslog.md)
 
 ## Lizenz
