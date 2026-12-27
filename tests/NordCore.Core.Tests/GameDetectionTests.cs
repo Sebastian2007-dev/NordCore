@@ -35,6 +35,23 @@ public sealed class GameDetectionTests : IDisposable
         Assert.Equal(AppInfo.Version, game.Version!.ToString(3));
     }
 
+    [Theory]
+    [InlineData("1.5.97.0", GameEdition.Special)]
+    [InlineData("1.6.317.0", GameEdition.Anniversary)]
+    [InlineData("1.6.1179.0", GameEdition.Anniversary)]
+    [InlineData("1.7.104.0", GameEdition.Anniversary)]
+    [InlineData(null, null)]
+    public void Ausgabe_folgt_aus_der_Version(string? version, GameEdition? expected) =>
+        Assert.Equal(expected, new GameInstallation(@"C:\Spiel", GameStore.Steam, version is null ? null : new Version(version)).Edition);
+
+    [Fact]
+    public void Legendary_Edition_wird_erkannt_und_abgelehnt()
+    {
+        File.WriteAllText(Path.Combine(_root, "TESV.exe"), "");
+        Assert.Null(GameInstallation.Inspect(_root, out var error));
+        Assert.Contains("Legendary Edition", error);
+    }
+
     [Fact]
     public void Ungueltige_Ordner_liefern_eine_Meldung()
     {

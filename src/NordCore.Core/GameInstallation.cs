@@ -9,10 +9,25 @@ public enum GameStore
     Gog,
 }
 
+/// <summary>Modder unterscheiden die Ausgaben nach der Programmversion, nicht nach dem gekauften Anniversary-Upgrade.</summary>
+public enum GameEdition
+{
+    Special,
+    Anniversary,
+}
+
 /// <summary>Eine geprüfte Skyrim-Installation. Version ist null, wenn die EXE keine enthält.</summary>
 public sealed record GameInstallation(string Folder, GameStore Store, Version? Version)
 {
     public const string ExecutableName = "SkyrimSE.exe";
+    public const string LegendaryExecutableName = "TESV.exe";
+
+    // Mit 1.6 erschien im November 2021 die Anniversary Edition. SKSE-Mods für ältere Versionen laufen dort nicht.
+    private static readonly Version FirstAnniversary = new(1, 6);
+
+    /// <summary>null, wenn die Version unbekannt ist.</summary>
+    public GameEdition? Edition =>
+        Version is null ? null : Version >= FirstAnniversary ? GameEdition.Anniversary : GameEdition.Special;
 
     /// <summary>Prüft einen Ordner. Liefert entweder eine Installation oder eine verständliche Fehlermeldung.</summary>
     public static GameInstallation? Inspect(string folder, out string? error)
@@ -20,6 +35,12 @@ public sealed record GameInstallation(string Folder, GameStore Store, Version? V
         var exe = Path.Combine(folder, ExecutableName);
         if (!File.Exists(exe))
         {
+            if (IsLegendary(folder))
+            {
+                error = "Das ist Skyrim Legendary Edition (LE) von 2011. NordCore unterstützt nur Special Edition (SE) und Anniversary Edition (AE).";
+                return null;
+            }
+
             error = $"In diesem Ordner fehlt {ExecutableName}: {folder}";
             return null;
         }
@@ -33,6 +54,9 @@ public sealed record GameInstallation(string Folder, GameStore Store, Version? V
         error = null;
         return new GameInstallation(Path.GetFullPath(folder), DetectStore(folder), ReadVersion(exe));
     }
+
+    /// <summary>Erkennt das ursprüngliche 32-Bit-Skyrim, das andere Mods braucht als SE und AE.</summary>
+    public static bool IsLegendary(string folder) => File.Exists(Path.Combine(folder, LegendaryExecutableName));
 
     private static GameStore DetectStore(string folder)
     {

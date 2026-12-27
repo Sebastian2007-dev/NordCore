@@ -7,6 +7,7 @@ namespace NordCore.Core;
 public static class GameScanner
 {
     public const string SteamAppId = "489830";
+    private const string LegendarySteamAppId = "72850";
 
     public static string? SteamRoot { get; } =
         Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string;
@@ -19,6 +20,9 @@ public static class GameScanner
             steam.Select(folder => (folder, GameStore.Steam))
                 .Concat(FindGogFolders().Select(folder => (folder, GameStore.Gog))));
     }
+
+    public static bool HasLegendaryEdition() =>
+        SteamRoot is not null && FindSteamFolders(SteamRoot, LegendarySteamAppId).Any(GameInstallation.IsLegendary);
 
     /// <summary>
     /// Behält gültige Installationen, höchstens eine pro Store. So genügt die Frage "Steam oder GOG?".
@@ -39,7 +43,7 @@ public static class GameScanner
     }
 
     /// <summary>Durchsucht alle Steam-Bibliotheken anhand von libraryfolders.vdf.</summary>
-    public static IReadOnlyList<string> FindSteamFolders(string steamRoot)
+    public static IReadOnlyList<string> FindSteamFolders(string steamRoot, string appId = SteamAppId)
     {
         var libraries = new List<string> { steamRoot };
         libraries.AddRange(ReadValues(Path.Combine(steamRoot, "steamapps", "libraryfolders.vdf"), "path"));
@@ -48,7 +52,7 @@ public static class GameScanner
         foreach (var library in libraries)
         {
             var steamApps = Path.Combine(library, "steamapps");
-            var manifest = Path.Combine(steamApps, $"appmanifest_{SteamAppId}.acf");
+            var manifest = Path.Combine(steamApps, $"appmanifest_{appId}.acf");
             folders.AddRange(ReadValues(manifest, "installdir")
                 .Select(name => Path.GetFullPath(Path.Combine(steamApps, "common", name))));
         }

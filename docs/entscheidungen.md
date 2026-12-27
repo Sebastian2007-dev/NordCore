@@ -60,6 +60,12 @@ Die [ENB-Lizenz](http://enbdev.com/license_en.htm) (Stand 6. August 2026, Punkt 
 
 Keine Windows-Titelleiste, keine Kastenknöpfe, keine Standardschrift. Dialoge benutzen den Stil `NordDialog` mit Ornamentrahmen und Titel zwischen zwei Linien, Knöpfe sind Text zwischen zwei Rauten. Schrift ist Tw Cen MT Condensed, sonst Bahnschrift; beide werden nur benutzt, wenn sie installiert sind, und nicht mitgeliefert.
 
+## 2026-12-27: LE, SE und AE
+
+Entscheidend ist die Programmversion, denn von ihr hängen SKSE und viele Mods ab: `TESV.exe` ist die Legendary Edition (LE), `SkyrimSE.exe` unter 1.6 die Special Edition (SE), ab 1.6 die Anniversary Edition (AE). Das gekaufte Anniversary-Upgrade ist davon unabhängig und wird nicht geprüft. LE wird erkannt, aber mit einer Erklärung abgelehnt.
+
+Die Startseite zeigt nur Ausgabe, Startknopf und Profilauswahl. Versionen, Store und Spielordner stehen im Protokoll.
+
 ## Offen
 
 Die offenen Fragen stehen im [Entwicklungsplan](../NordCore_Entwicklungsplan.md), Abschnitt 9.

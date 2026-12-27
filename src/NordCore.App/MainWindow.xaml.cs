@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -15,12 +16,12 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private GameInstallation? _game;
     private ProfileStore? _profiles;
+    private bool _showingProfile;
 
     public MainWindow()
     {
         InitializeComponent();
         LoadArtwork();
-        VersionText.Text = $"Version {AppInfo.Version}";
         ShowGame();
         ContentRendered += (_, _) => RestoreOrScan();
         _timer.Tick += (_, _) => UpdateSession();
@@ -209,7 +210,46 @@ public partial class MainWindow : Window
         ShowProfile();
     }
 
-    private void ShowProfile() => ProfileText.Text = _profiles is null ? "" : $"Profil: {_profiles.Active.Name}";
+    private void ShowProfile()
+    {
+        _showingProfile = true;
+        ProfilePicker.ItemsSource = _profiles?.Profiles.ToList();
+        ProfilePicker.SelectedItem = _profiles?.Active;
+        ProfilePicker.Visibility = _profiles is null ? Visibility.Collapsed : Visibility.Visible;
+        _showingProfile = false;
+    }
+
+    private async void ProfilePicker_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_showingProfile || _profiles is not { } profiles || ProfilePicker.SelectedItem is not Profile target)
+        {
+            return;
+        }
+
+        MessageText.Text = "";
+        if (GameLauncher.IsGameRunning())
+        {
+            // Skyrim schreibt beim Beenden in dieselben Dateien.
+            MessageText.Text = "Skyrim läuft gerade. Beende das Spiel, bevor du das Profil wechselst.";
+            ShowProfile();
+            return;
+        }
+
+        try
+        {
+            profiles.Activate(target);
+            Log.Write($"Profil aktiviert: {target.Name}");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            Log.Write($"Profilwechsel fehlgeschlagen: {ex}");
+            MessageText.Text = $"Das Profil konnte nicht gewechselt werden: {ex.Message}";
+            ShowProfile();
+            return;
+        }
+
+        await SyncMods("Die Mods des Profils konnten nicht eingesetzt werden");
+    }
 
     private bool RequireGameSettings()
     {
@@ -270,6 +310,7 @@ public partial class MainWindow : Window
         GraphicsButton.IsEnabled = _game is not null;
         ProfilesButton.IsEnabled = _game is not null;
         ModsButton.IsEnabled = _game is not null;
+        ProfilePicker.IsEnabled = _session.State == GameState.Idle;
         SelectionPanel.IsEnabled = _session.State == GameState.Idle;
     }
 
@@ -298,7 +339,9 @@ public partial class MainWindow : Window
         var found = GameScanner.Scan();
         if (found.Count == 0)
         {
-            MessageText.Text = "Skyrim wurde bei Steam und GOG nicht gefunden. Bitte wähle den Ordner selbst aus.";
+            MessageText.Text = GameScanner.HasLegendaryEdition()
+                ? "Gefunden wurde nur Skyrim Legendary Edition (LE) von 2011. NordCore unterstützt Special Edition (SE) und Anniversary Edition (AE)."
+                : "Skyrim wurde bei Steam und GOG nicht gefunden. Bitte wähle den Ordner selbst aus.";
             return;
         }
 
@@ -338,18 +381,17 @@ public partial class MainWindow : Window
         LoadProfiles();
         if (_game is null)
         {
-            GameText.Text = "Kein Skyrim ausgewählt";
-            FolderText.Text = "";
+            EditionText.Text = "Kein Skyrim ausgewählt";
             return;
         }
 
-        var store = _game.Store switch
+        EditionText.Text = _game.Edition switch
         {
-            GameStore.Steam => "Steam",
-            GameStore.Gog => "GOG",
-            _ => "Store unbekannt",
+            GameEdition.Special => "Skyrim Special Edition",
+            GameEdition.Anniversary => "Skyrim Anniversary Edition",
+            _ => "Skyrim",
         };
-        GameText.Text = $"Skyrim {_game.Version?.ToString() ?? "(Version unbekannt)"} · {store}";
-        FolderText.Text = _game.Folder;
+        // Technische Angaben braucht nur die Fehlersuche, nicht die Oberfläche.
+        Log.Write($"NordCore {AppInfo.Version}, {EditionText.Text} {_game.Version}, {_game.Store}, {_game.Folder}");
     }
 }

@@ -36,7 +36,7 @@
                         </Rectangle.RenderTransform>
                     </Rectangle>
                 </Grid>
-                <TextBlock x:Name="VersionText" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0" />
+                <TextBlock x:Name="EditionText" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0" />
             </StackPanel>
 
             <StackPanel x:Name="SelectionPanel" DockPanel.Dock="Bottom">
@@ -48,11 +48,23 @@
             </StackPanel>
 
             <StackPanel HorizontalAlignment="Left" VerticalAlignment="Center" MaxWidth="460">
-                <TextBlock x:Name="GameText" FontSize="28" TextWrapping="Wrap" />
-                <TextBlock x:Name="FolderText" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0" TextWrapping="Wrap" />
-                <TextBlock x:Name="ProfileText" Foreground="{StaticResource IceBrush}" FontSize="21" Margin="0,14,0,0" TextWrapping="Wrap" />
                 <Button x:Name="PlayButton" Content="Spielen" Style="{StaticResource PlayButtonStyle}"
-                        HorizontalAlignment="Left" Margin="0,16,0,0" Click="Play_Click" />
+                        HorizontalAlignment="Left" Click="Play_Click" />
+                <ComboBox x:Name="ProfilePicker" Style="{StaticResource PickerStyle}" Width="284"
+                          HorizontalAlignment="Left" Margin="18,14,0,0" AutomationProperties.Name="Profil"
+                          HorizontalContentAlignment="Center" SelectionChanged="ProfilePicker_Changed">
+                    <ComboBox.ItemContainerStyle>
+                        <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+                            <Setter Property="HorizontalContentAlignment" Value="Center" />
+                            <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                        </Style>
+                    </ComboBox.ItemContainerStyle>
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
                 <TextBlock x:Name="MessageText" Foreground="{StaticResource WarningBrush}" Margin="0,16,0,0" TextWrapping="Wrap" />
             </StackPanel>
         </DockPanel>
