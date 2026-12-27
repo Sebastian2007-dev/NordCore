@@ -103,11 +103,11 @@ Oberfläche und Spielintegration werden bewusst parallel entwickelt. Eine endgü
 
 ### 1B – Skyrim-Erkennung und Spielstart
 
-- [ ] Eine vorhandene Skyrim-Installation automatisch finden.
+- [x] Eine vorhandene Skyrim-Installation automatisch finden.
 - [ ] Store-spezifische Installationen berücksichtigen; Steam zuerst, GOG und weitere Varianten nach Bedarf.
-- [ ] Manuelle Auswahl als zuverlässigen Fallback ermöglichen.
+- [x] Manuelle Auswahl als zuverlässigen Fallback ermöglichen.
 - [ ] Installationsdateien und Spielversion zuverlässig prüfen.
-- [ ] Erkannte Installation und Version in der Oberfläche anzeigen.
+- [x] Erkannte Installation und Version in der Oberfläche anzeigen.
 - [ ] Skyrim über einen für die Installation geeigneten Startweg ausführen.
 - [ ] Startfehler verständlich anzeigen und protokollieren.
 - [ ] Laufenden Spielprozess und dessen Beendigung erkennen.
