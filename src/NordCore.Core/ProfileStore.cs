@@ -45,6 +45,8 @@ public sealed class ProfileStore
 
     public Profile Active => Find(_state.Active);
 
+    internal string PluginsFile => _files.First(file => file.Name == "Plugins.txt").LivePath;
+
     /// <summary>Öffnet die Profile zum Store. Beim ersten Mal wird der vorhandene Stand zu "Vanilla".</summary>
     public static ProfileStore Open(GameStore store)
     {
@@ -110,6 +112,7 @@ public sealed class ProfileStore
         FinishPending();
         var profile = new Profile(NewId(), name.Trim(), Active.SharedSavePath);
         Capture(profile);
+        CopyOrDelete(Path.Combine(ProfileFolder(Active), ModManager.ListName), Path.Combine(ProfileFolder(profile), ModManager.ListName));
         SetOwnSaves(profile, true);
         _state.Profiles.Add(profile);
         SaveState();
@@ -259,7 +262,7 @@ public sealed class ProfileStore
         }
     }
 
-    private string ProfileFolder(Profile profile) => Path.Combine(_root, profile.Id);
+    internal string ProfileFolder(Profile profile) => Path.Combine(_root, profile.Id);
 
     private Profile Find(string id) => _state.Profiles.First(profile => profile.Id == id);
 

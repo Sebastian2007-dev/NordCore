@@ -1,0 +1,54 @@
+<Window x:Class="NordCore.App.ModsDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Mods" Width="1040" Height="640"
+        Style="{StaticResource NordDialog}" WindowStartupLocation="CenterOwner"
+        AllowDrop="True" DragOver="Window_DragOver" Drop="Window_Drop">
+    <DockPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+            <Button DockPanel.Dock="Right" Content="Schließen" IsCancel="True" />
+            <TextBlock x:Name="ErrorText" Foreground="{StaticResource WarningBrush}" TextWrapping="Wrap"
+                       VerticalAlignment="Center" Margin="0,0,16,0" />
+        </DockPanel>
+
+        <DockPanel DockPanel.Dock="Left" Width="340">
+            <TextBlock x:Name="ProfileText" DockPanel.Dock="Top" Foreground="{StaticResource IceBrush}"
+                       TextTrimming="CharacterEllipsis" Margin="0,0,16,10" />
+            <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                <Button Content="+  Mod importieren" HorizontalAlignment="Left" Click="Import_Click" />
+                <TextBlock Text="Oder ein Archiv hierher ziehen (ZIP, 7z, RAR)." Foreground="{StaticResource MutedBrush}"
+                           Margin="0,8,0,0" />
+            </StackPanel>
+            <ListBox x:Name="ModList" Background="Transparent" BorderThickness="0"
+                     AutomationProperties.Name="Mods" ItemContainerStyle="{StaticResource CategoryStyle}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="Mod_Changed" />
+        </DockPanel>
+        <Rectangle DockPanel.Dock="Left" Width="1" Fill="{StaticResource LineBrush}" Margin="0,0,28,0" />
+
+        <Grid>
+            <TextBlock x:Name="EmptyText" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+                       VerticalAlignment="Center" TextAlignment="Center"
+                       Text="Noch keine Mods. Zieh ein heruntergeladenes Archiv in dieses Fenster." />
+            <ScrollViewer x:Name="DetailPanel" VerticalScrollBarVisibility="Auto" Focusable="False">
+                <StackPanel Margin="0,0,26,0">
+                    <TextBlock x:Name="NameText" FontSize="29" TextWrapping="Wrap" />
+                    <TextBlock x:Name="SourceText" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                    <DockPanel Margin="0,20,0,0">
+                        <CheckBox x:Name="EnabledSwitch" DockPanel.Dock="Right" Width="130" Style="{StaticResource SwitchStyle}"
+                                  AutomationProperties.Name="Mod aktiv" Click="Enabled_Click" />
+                        <TextBlock Text="In diesem Profil aktiv" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <TextBlock x:Name="HintText" Foreground="{StaticResource WarningBrush}" TextWrapping="Wrap" Margin="0,12,0,0" />
+                    <TextBlock x:Name="ConflictText" TextWrapping="Wrap" Margin="0,12,0,0" />
+                    <StackPanel Orientation="Horizontal" Margin="0,22,0,0">
+                        <Button x:Name="UpButton" Content="Nach oben" Margin="0,0,26,0" Click="Up_Click" />
+                        <Button x:Name="DownButton" Content="Nach unten" Margin="0,0,26,0" Click="Down_Click" />
+                        <Button x:Name="RemoveButton" Content="Entfernen" Click="Remove_Click" />
+                    </StackPanel>
+                    <TextBlock Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,12,0,0"
+                               Text="Enthalten zwei Mods dieselbe Datei, gilt die der Mod, die weiter unten steht." />
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </DockPanel>
+</Window>

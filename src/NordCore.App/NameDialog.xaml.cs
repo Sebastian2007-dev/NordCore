@@ -10,7 +10,6 @@ public partial class NameDialog : Window
     public NameDialog(string title, string name, Func<string, string?> check)
     {
         InitializeComponent();
-        DarkTitleBar.Apply(this);
         Title = title;
         _check = check;
         NameBox.Text = name;

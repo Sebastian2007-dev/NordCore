@@ -43,3 +43,9 @@ Nach jeder Sitzung kurz notieren: Was funktioniert, was ist offen, womit geht es
 - **Ergebnis:** SKSE, FNIS, Nemesis, Pandora, CBBE und BodySlide untersucht, siehe [werkzeuge.md](werkzeuge.md). Pandora soll FNIS und Nemesis ersetzen.
 - **Offen:** Praxistest von Pandora und BodySlide ohne sichtbares Fenster.
 - **Nächste Quest:** Ein einfaches Modarchiv importieren (Phase 3A).
+
+## 2026-12-27: Mod-Import
+
+- **Funktioniert:** Archiv hineinziehen oder auswählen, Vorschau, importieren, je Profil an- und ausschalten, Reihenfolge, Konfliktanzeige, restlos entfernen. Mit allen fünf Beispielarchiven in einem nachgebauten Spielordner geprüft.
+- **Offen:** Im echten Spiel prüfen. Hineinziehen aus dem Explorer von Hand testen.
+- **Nächste Quest:** FOMOD-Installer (CBBE) oder SKSE einrichten; danach ENB und Pandora.

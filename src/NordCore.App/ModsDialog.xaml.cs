@@ -1,0 +1,238 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using Microsoft.Win32;
+using NordCore.Core;
+
+namespace NordCore.App;
+
+public partial class ModsDialog : Window
+{
+    private readonly ModManager _manager;
+    private IReadOnlyList<ModEntry> _entries = [];
+    private bool _busy;
+
+    /// <param name="archives">Archive, die gleich nach dem Öffnen importiert werden sollen.</param>
+    public ModsDialog(ModManager manager, string profileName, IReadOnlyList<string> archives)
+    {
+        InitializeComponent();
+        _manager = manager;
+        ProfileText.Text = $"Profil: {profileName}";
+        ShowMods(null);
+        ContentRendered += (_, _) => Import(archives);
+    }
+
+    /// <summary>Dateien, die gerade über ein Fenster gezogen werden.</summary>
+    public static IReadOnlyList<string> DroppedFiles(DragEventArgs e) =>
+        e.Data.GetData(DataFormats.FileDrop) as string[] ?? [];
+
+    private ModEntry Selected => _entries[ModList.SelectedIndex];
+
+    private void ShowMods(string? selectedId)
+    {
+        _entries = _manager.Mods;
+        ModList.Items.Clear();
+        foreach (var (mod, enabled) in _entries)
+        {
+            var item = new StackPanel();
+            item.Children.Add(new TextBlock { Text = mod.Name, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 290 });
+            item.Children.Add(new TextBlock
+            {
+                Text = enabled ? "Aktiv" : "Aus",
+                FontSize = 16,
+                Foreground = (Brush)FindResource(enabled ? "IceBrush" : "MutedBrush"),
+            });
+            ModList.Items.Add(new ListBoxItem { Content = item });
+            System.Windows.Automation.AutomationProperties.SetName((ListBoxItem)ModList.Items[^1]!, mod.Name);
+        }
+
+        EmptyText.Visibility = _entries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        DetailPanel.Visibility = _entries.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        ModList.SelectedIndex = Math.Max(_entries.ToList().FindIndex(entry => entry.Mod.Id == selectedId), _entries.Count == 0 ? -1 : 0);
+    }
+
+    private void Mod_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (ModList.SelectedIndex < 0)
+        {
+            return;
+        }
+
+        var (mod, enabled) = Selected;
+        NameText.Text = mod.Name;
+        SourceText.Text = string.Join("  ·  ", new[]
+        {
+            mod.Version is null ? "Version unbekannt" : $"Version {mod.Version}",
+            mod.Author is null ? null : $"von {mod.Author}",
+            FileCount(mod.Files.Count),
+            mod.Plugins.Count == 0 ? null : string.Join(", ", mod.Plugins.Select(plugin => plugin.Name)),
+        }.Where(text => text is not null));
+        EnabledSwitch.IsChecked = enabled;
+        EnabledSwitch.Content = enabled ? "Ein" : "Aus";
+        SetText(HintText, mod.Hints);
+        SetText(ConflictText, _manager.ConflictsOf(mod).Select(conflict => conflict.Wins
+            ? $"Ersetzt {FileCount(conflict.Files)} von „{conflict.Other.Name}“."
+            : $"„{conflict.Other.Name}“ ersetzt {FileCount(conflict.Files)} dieser Mod."));
+        UpButton.IsEnabled = ModList.SelectedIndex > 0;
+        DownButton.IsEnabled = ModList.SelectedIndex < _entries.Count - 1;
+    }
+
+    private static string FileCount(int count) => count == 1 ? "1 Datei" : $"{count} Dateien";
+
+    private static void SetText(TextBlock block, IEnumerable<string> lines)
+    {
+        block.Text = string.Join("\n", lines);
+        block.Visibility = block.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void Import_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Mod-Archiv auswählen",
+            Filter = "Mod-Archive (*.zip;*.7z;*.rar)|*.zip;*.7z;*.rar",
+            Multiselect = true,
+        };
+        if (dialog.ShowDialog(this) == true)
+        {
+            Import(dialog.FileNames);
+        }
+    }
+
+    private void Window_DragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = DroppedFiles(e).Count > 0 ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    // Erst den Drop beenden, sonst bleibt der Explorer blockiert, solange die Vorschau offen ist.
+    private void Window_Drop(object sender, DragEventArgs e)
+    {
+        var files = DroppedFiles(e);
+        Dispatcher.BeginInvoke(() => Import(files));
+    }
+
+    private void Import(IReadOnlyList<string> archives)
+    {
+        ErrorText.Text = "";
+        foreach (var archive in archives)
+        {
+            var dialog = new ImportDialog(_manager, archive) { Owner = this };
+            dialog.ShowDialog();
+            if (dialog.Imported is not { } mod)
+            {
+                continue;
+            }
+
+            ShowMods(mod.Id);
+            if (dialog.EnableAfterImport)
+            {
+                Change(mod, () => _manager.SetEnabled(mod, true));
+            }
+        }
+    }
+
+    private void Enabled_Click(object sender, RoutedEventArgs e)
+    {
+        var (mod, enabled) = Selected;
+        Change(mod, () => _manager.SetEnabled(mod, !enabled));
+    }
+
+    private void Up_Click(object sender, RoutedEventArgs e) => MoveSelected(-1);
+
+    private void Down_Click(object sender, RoutedEventArgs e) => MoveSelected(1);
+
+    private void MoveSelected(int step)
+    {
+        var mod = Selected.Mod;
+        Change(mod, () => _manager.Move(mod, step));
+    }
+
+    private void Remove_Click(object sender, RoutedEventArgs e)
+    {
+        var mod = Selected.Mod;
+        IReadOnlyList<string> others = [];
+        if (!Try(() => others = _manager.OtherProfilesUsing(mod)))
+        {
+            return;
+        }
+
+        var dialog = new ConfirmDialog(
+            "Mod entfernen",
+            $"„{mod.Name}“ aus NordCore und aus dem Spiel entfernen?",
+            (others.Count == 0 ? "" : $"Sie ist auch in diesen Profilen aktiv: {string.Join(", ", others)}. ")
+                + "Das ursprüngliche Archiv und deine Spielstände bleiben erhalten.",
+            "Entfernen") { Owner = this };
+        if (dialog.ShowDialog() == true)
+        {
+            Change(null, () => _manager.Remove(mod));
+        }
+    }
+
+    // Bei großen Mods dauert das Einsetzen, die Oberfläche soll dabei nicht einfrieren.
+    private async void Change(Mod? selected, Action action)
+    {
+        ErrorText.Text = "";
+        if (GameLauncher.IsGameRunning())
+        {
+            ErrorText.Text = "Skyrim läuft gerade. Beende das Spiel, bevor du Mods änderst.";
+            ShowMods(selected?.Id);
+            return;
+        }
+
+        IsEnabled = false;
+        _busy = true;
+        Mouse.OverrideCursor = Cursors.Wait;
+        Exception? error = null;
+        try
+        {
+            await Task.Run(action);
+        }
+        catch (Exception e) when (IsExpected(e))
+        {
+            error = e;
+        }
+        finally
+        {
+            Mouse.OverrideCursor = null;
+            _busy = false;
+            IsEnabled = true;
+        }
+
+        Try(() => ShowMods(selected?.Id));
+        if (error is not null)
+        {
+            Report(error);
+        }
+    }
+
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        e.Cancel = _busy;
+        base.OnClosing(e);
+    }
+
+    private bool Try(Action action)
+    {
+        try
+        {
+            action();
+            return true;
+        }
+        catch (Exception e) when (IsExpected(e))
+        {
+            Report(e);
+            return false;
+        }
+    }
+
+    private void Report(Exception e)
+    {
+        Log.Write($"Mod-Änderung fehlgeschlagen: {e}");
+        ErrorText.Text = e.Message;
+    }
+
+    private static bool IsExpected(Exception e) => e is IOException or UnauthorizedAccessException or InvalidDataException;
+}

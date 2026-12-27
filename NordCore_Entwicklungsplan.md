@@ -157,13 +157,13 @@ Zwei unterschiedliche Profile sind auswählbar und starten mit der vorgesehenen 
 
 ### 3A – Erste Modinstallation
 
-- [ ] Ein einfaches vorhandenes Modarchiv importieren.
-- [ ] Dateitypen und Verzeichnisvarianten erkennen.
-- [ ] Die Mod in der Oberfläche mit Name, Version und Status anzeigen, soweit bekannt.
-- [ ] Installationsvorschau anbieten.
+- [x] Ein einfaches vorhandenes Modarchiv importieren.
+- [x] Dateitypen und Verzeichnisvarianten erkennen.
+- [x] Die Mod in der Oberfläche mit Name, Version und Status anzeigen, soweit bekannt.
+- [x] Installationsvorschau anbieten.
 - [ ] Eine einfache Ressourcen- oder Plugin-Mod installieren, aktivieren und im Spiel prüfen.
-- [ ] Mod deaktivieren und verwaltete Änderungen sauber zurücknehmen.
-- [ ] Installationsfehler protokollieren.
+- [x] Mod deaktivieren und verwaltete Änderungen sauber zurücknehmen.
+- [x] Installationsfehler protokollieren.
 
 ### 3B – Einheitliche Paketbeschreibung
 
@@ -196,7 +196,7 @@ Stufe 1 ist das frühe Hauptziel. Stufe 2 ist eine spätere Erweiterung. Eine un
 
 #### Erste Konvertierungsfunktionen
 
-- [ ] ZIP-Archive unterstützen; 7z und RAR je nach Bedarf ergänzen.
+- [x] ZIP-Archive unterstützen; 7z und RAR je nach Bedarf ergänzen.
 - [ ] Verschachtelte Archive und Varianten der Ordneranordnung erkennen.
 - [ ] ESP-, ESM-, ESL-, BSA-, Ressourcen-, Skript- und SKSE-Dateien klassifizieren.
 - [ ] Metadaten, bekannte Abhängigkeiten und benötigte Master-Plugins soweit möglich ermitteln.

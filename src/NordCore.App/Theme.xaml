@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:app="clr-namespace:NordCore.App">
 
     <!-- Farben: Nacht, Stein, Silber, Eis -->
     <SolidColorBrush x:Key="NightBrush" Color="#0D1115" />
@@ -13,10 +14,85 @@
     <SolidColorBrush x:Key="WarningBrush" Color="#F0A08C" />
     <FontFamily x:Key="TitleFont">Palatino Linotype, Georgia</FontFamily>
 
+    <!-- Schmale Schrift wie in Skyrims Menüs. Tw Cen MT kommt mit Office, Bahnschrift mit Windows. -->
+    <FontFamily x:Key="MenuFont">Tw Cen MT Condensed, Bahnschrift, Segoe UI</FontFamily>
+    <app:UpperCase x:Key="UpperCase" />
+    <DataTemplate x:Key="UpperCaseText">
+        <TextBlock Text="{Binding Converter={StaticResource UpperCase}}" />
+    </DataTemplate>
+    <Geometry x:Key="Ornament">M0,9 L9,0 L18,9 L9,18 Z M4,9 L9,4 L14,9 L9,14 Z M9,-6 L12,-3 L9,0 L6,-3 Z M9,18 L12,21 L9,24 L6,21 Z M-6,9 L-3,6 L0,9 L-3,12 Z M18,9 L21,6 L24,9 L21,12 Z</Geometry>
+
+    <Style x:Key="CornerStyle" TargetType="Path">
+        <Setter Property="Fill" Value="{StaticResource NightBrush}" />
+        <Setter Property="Stroke" Value="{StaticResource MutedBrush}" />
+        <Setter Property="Width" Value="31" />
+        <Setter Property="Height" Value="31" />
+        <Setter Property="Stretch" Value="Uniform" />
+    </Style>
+
+    <!-- Doppelter Rahmen mit Knoten in den Ecken, nur Zierde -->
+    <ControlTemplate x:Key="NordFrame" TargetType="Control">
+        <Grid IsHitTestVisible="False">
+            <Rectangle Stroke="{StaticResource LineBrush}" Margin="14" />
+            <Rectangle Stroke="{StaticResource LineBrush}" Margin="18" Opacity="0.45" />
+            <Path Data="{StaticResource Ornament}" Style="{StaticResource CornerStyle}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-1,-1,0,0" />
+            <Path Data="{StaticResource Ornament}" Style="{StaticResource CornerStyle}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-1,-1,0" />
+            <Path Data="{StaticResource Ornament}" Style="{StaticResource CornerStyle}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="-1,0,0,-1" />
+            <Path Data="{StaticResource Ornament}" Style="{StaticResource CornerStyle}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-1,-1" />
+        </Grid>
+    </ControlTemplate>
+
     <Style x:Key="NordWindow" TargetType="Window">
         <Setter Property="Background" Value="{StaticResource NightBrush}" />
         <Setter Property="Foreground" Value="{StaticResource SilverBrush}" />
-        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontFamily" Value="{StaticResource MenuFont}" />
+        <Setter Property="FontStretch" Value="Condensed" />
+        <Setter Property="FontSize" Value="19" />
+        <Setter Property="WindowChrome.WindowChrome">
+            <Setter.Value>
+                <WindowChrome CaptionHeight="40" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False" />
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Dialog ohne Windows-Rahmen: durchscheinende Tafel mit Titel zwischen zwei Linien -->
+    <Style x:Key="NordDialog" TargetType="Window" BasedOn="{StaticResource NordWindow}">
+        <Setter Property="WindowStyle" Value="None" />
+        <Setter Property="AllowsTransparency" Value="True" />
+        <Setter Property="ResizeMode" Value="NoResize" />
+        <Setter Property="ShowInTaskbar" Value="False" />
+        <Setter Property="Background" Value="#F2090C0F" />
+        <Setter Property="WindowChrome.WindowChrome">
+            <Setter.Value>
+                <WindowChrome CaptionHeight="64" ResizeBorderThickness="0" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False" />
+            </Setter.Value>
+        </Setter>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Window">
+                    <Grid Background="{TemplateBinding Background}">
+                        <Control Template="{StaticResource NordFrame}" Focusable="False" />
+                        <DockPanel Margin="44,30,44,34">
+                            <Grid DockPanel.Dock="Top" Margin="0,0,0,20">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition />
+                                </Grid.ColumnDefinitions>
+                                <Rectangle Height="1" Fill="{StaticResource LineBrush}" />
+                                <Polygon Points="5,0 10,5 5,10 0,5" Fill="{StaticResource MutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="{TemplateBinding Title, Converter={StaticResource UpperCase}}" FontSize="28" Margin="18,0" />
+                                <Rectangle Grid.Column="2" Height="1" Fill="{StaticResource LineBrush}" />
+                                <Polygon Grid.Column="2" Points="5,0 10,5 5,10 0,5" Fill="{StaticResource MutedBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                            </Grid>
+                            <AdornerDecorator>
+                                <ContentPresenter />
+                            </AdornerDecorator>
+                        </DockPanel>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <Style x:Key="FocusFrame">
@@ -29,30 +105,69 @@
         </Setter>
     </Style>
 
+    <!-- Antwort wie in Skyrims Abfragen: nur Schrift, beim Auswählen hell zwischen zwei Rauten -->
     <Style TargetType="Button">
-        <Setter Property="Foreground" Value="{StaticResource SilverBrush}" />
-        <Setter Property="Background" Value="{StaticResource StoneBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
-        <Setter Property="Padding" Value="16,8" />
-        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusFrame}" />
+        <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+        <Setter Property="FontSize" Value="22" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="ContentTemplate" Value="{StaticResource UpperCaseText}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Frame" Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
-                            Padding="{TemplateBinding Padding}">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
+                    <StackPanel Orientation="Horizontal" Background="Transparent">
+                        <Polygon x:Name="Left" Points="5,0 10,5 5,10 0,5" Stroke="{StaticResource LineBrush}" Fill="Transparent" VerticalAlignment="Center" />
+                        <ContentPresenter VerticalAlignment="Center" Margin="10,4" />
+                        <Polygon x:Name="Right" Points="5,0 10,5 5,10 0,5" Stroke="{StaticResource LineBrush}" Fill="Transparent" VerticalAlignment="Center" />
+                    </StackPanel>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Frame" Property="Background" Value="{StaticResource StoneHoverBrush}" />
-                            <Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource IceBrush}" />
+                            <Setter Property="Foreground" Value="White" />
+                            <Setter TargetName="Left" Property="Fill" Value="{StaticResource IceBrush}" />
+                            <Setter TargetName="Right" Property="Fill" Value="{StaticResource IceBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter Property="Foreground" Value="White" />
+                            <Setter TargetName="Left" Property="Fill" Value="{StaticResource IceBrush}" />
+                            <Setter TargetName="Right" Property="Fill" Value="{StaticResource IceBrush}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="Frame" Property="Background" Value="{StaticResource NightBrush}" />
+                            <Setter Property="Foreground" Value="{StaticResource IceBrush}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
-                            <Setter Property="Opacity" Value="0.45" />
+                            <Setter Property="Opacity" Value="0.35" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Balken wie Skyrims Lebensanzeige: spitze Enden, füllt sich von der Mitte aus -->
+    <Style TargetType="ProgressBar">
+        <Setter Property="Height" Value="16" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ProgressBar">
+                    <Grid>
+                        <Rectangle x:Name="PART_Track" Height="8" Margin="12,0" Fill="{StaticResource StoneSolidBrush}" Stroke="{StaticResource LineBrush}" />
+                        <Polygon Points="0,8 12,0 12,16" Fill="{StaticResource StoneHoverBrush}" Stroke="{StaticResource MutedBrush}" HorizontalAlignment="Left" />
+                        <Polygon Points="12,8 0,0 0,16" Fill="{StaticResource StoneHoverBrush}" Stroke="{StaticResource MutedBrush}" HorizontalAlignment="Right" />
+                        <Rectangle x:Name="PART_Indicator" Height="4" HorizontalAlignment="Center" Fill="{StaticResource IceBrush}" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsIndeterminate" Value="True">
+                            <Trigger.EnterActions>
+                                <BeginStoryboard x:Name="Pulse">
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="PART_Indicator" Storyboard.TargetProperty="Opacity"
+                                                         From="0.2" To="0.9" Duration="0:0:0.8" AutoReverse="True" RepeatBehavior="Forever" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <StopStoryboard BeginStoryboardName="Pulse" />
+                            </Trigger.ExitActions>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -64,8 +179,8 @@
     <Style x:Key="PlayButtonStyle" TargetType="Button">
         <Setter Property="Width" Value="320" />
         <Setter Property="Height" Value="68" />
-        <Setter Property="FontFamily" Value="{StaticResource TitleFont}" />
-        <Setter Property="FontSize" Value="26" />
+        <Setter Property="FontSize" Value="32" />
+        <Setter Property="ContentTemplate" Value="{StaticResource UpperCaseText}" />
         <Setter Property="Foreground" Value="{StaticResource SilverBrush}" />
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusFrame}" />
         <Setter Property="Template">
@@ -99,8 +214,8 @@
 
     <!-- Menüeintrag wie im Skyrim-Hauptmenü: nur Schrift, beim Auswählen hell mit Raute -->
     <Style x:Key="MenuButtonStyle" TargetType="Button">
-        <Setter Property="FontFamily" Value="{StaticResource TitleFont}" />
-        <Setter Property="FontSize" Value="20" />
+        <Setter Property="FontSize" Value="25" />
+        <Setter Property="ContentTemplate" Value="{StaticResource UpperCaseText}" />
         <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
         <Setter Property="HorizontalAlignment" Value="Left" />
         <Setter Property="Cursor" Value="Hand" />
@@ -137,15 +252,14 @@
 
     <!-- Kategorie in einer Liste, gleiche Optik wie MenuButtonStyle -->
     <Style x:Key="CategoryStyle" TargetType="ListBoxItem">
-        <Setter Property="FontFamily" Value="{StaticResource TitleFont}" />
-        <Setter Property="FontSize" Value="19" />
+        <Setter Property="FontSize" Value="23" />
         <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusFrame}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ListBoxItem">
-                    <StackPanel Orientation="Horizontal" Background="Transparent">
+                    <StackPanel x:Name="Row" Orientation="Horizontal" Background="Transparent">
                         <Polygon x:Name="Marker" Points="5,0 10,5 5,10 0,5" Fill="{StaticResource IceBrush}"
                                  VerticalAlignment="Center" Margin="0,2,12,0" Visibility="Hidden" />
                         <ContentPresenter VerticalAlignment="Center" Margin="0,8,8,8" />
@@ -157,6 +271,14 @@
                         <Trigger Property="IsSelected" Value="True">
                             <Setter Property="Foreground" Value="White" />
                             <Setter TargetName="Marker" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="Row" Property="Background">
+                                <Setter.Value>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                        <GradientStop Color="#408FC1DE" Offset="0" />
+                                        <GradientStop Color="#008FC1DE" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Setter.Value>
+                            </Setter>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -166,8 +288,8 @@
 
     <!-- Tafel für die Gesamtqualität -->
     <Style x:Key="PresetStyle" TargetType="RadioButton">
-        <Setter Property="FontFamily" Value="{StaticResource TitleFont}" />
-        <Setter Property="FontSize" Value="17" />
+        <Setter Property="FontSize" Value="21" />
+        <Setter Property="ContentTemplate" Value="{StaticResource UpperCaseText}" />
         <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusFrame}" />
@@ -253,11 +375,19 @@
     </Style>
 
     <Style TargetType="TextBox">
-        <Setter Property="Background" Value="{StaticResource StoneSolidBrush}" />
-        <Setter Property="Foreground" Value="{StaticResource SilverBrush}" />
-        <Setter Property="CaretBrush" Value="{StaticResource SilverBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
-        <Setter Property="Padding" Value="8,6" />
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="CaretBrush" Value="{StaticResource IceBrush}" />
+        <Setter Property="SelectionBrush" Value="{StaticResource IceBrush}" />
+        <Setter Property="FontSize" Value="23" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Border Background="#22FFFFFF" BorderBrush="{StaticResource MutedBrush}" BorderThickness="0,0,0,1" Padding="8,5">
+                        <ScrollViewer x:Name="PART_ContentHost" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <Style TargetType="ComboBoxItem">

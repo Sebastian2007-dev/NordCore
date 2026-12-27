@@ -31,7 +31,6 @@ public partial class GraphicsDialog : Window
     public GraphicsDialog(GraphicsSettings settings)
     {
         InitializeComponent();
-        DarkTitleBar.Apply(this);
         _settings = settings;
 
         AddPresets(settings.Options.Single(option => option.Category == GraphicsCategory.Preset));
@@ -91,7 +90,6 @@ public partial class GraphicsDialog : Window
         row.Children.Add(new TextBlock
         {
             Text = option.Name,
-            FontSize = 15,
             TextWrapping = TextWrapping.Wrap,
             VerticalAlignment = VerticalAlignment.Center,
         });
@@ -118,7 +116,6 @@ public partial class GraphicsDialog : Window
     {
         var text = new TextBlock
         {
-            FontSize = 15,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };

@@ -12,7 +12,6 @@ public partial class ProfilesDialog : Window
     public ProfilesDialog(ProfileStore store)
     {
         InitializeComponent();
-        DarkTitleBar.Apply(this);
         _store = store;
         ShowProfiles(store.Active);
     }

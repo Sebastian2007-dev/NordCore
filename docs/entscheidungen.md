@@ -40,6 +40,26 @@ Die Dateien im Skyrim-Ordner gehören immer dem aktiven Profil. Beim Wechsel sic
 
 Rückfragen laufen über `ConfirmDialog` statt `MessageBox`, weil diese einen Windows-Ton abspielt.
 
+## 2026-12-27: Mod-Import
+
+- **Archive:** SharpCompress (MIT) liest ZIP, 7z und RAR. Pfade, Größen und Prüfsummen werden geprüft; unsichere Archive werden ganz abgelehnt.
+- **Ablage:** `%LOCALAPPDATA%\NordCore\mods`, für alle Profile gemeinsam. Das ursprüngliche Archiv bleibt unberührt.
+- **Einsetzen:** Große Spieldateien werden als Hardlink in `Data` gelegt und belegen keinen Platz doppelt. Alles andere wird kopiert, damit Änderungen im Spielordner die Ablage nicht treffen.
+- **Fremde Dateien** werden nie überschrieben; das Aktivieren bricht dann mit einer Meldung ab. Ein Verzeichnis unter `deployed` hält fest, was von NordCore stammt, auch nach einem Absturz.
+- **Veränderte Mod-Dateien**, etwa angepasste INIs, landen beim Entfernen unter `replaced`, statt gelöscht zu werden.
+- **Reihenfolge:** Bei gleichen Dateien gewinnt die weiter unten stehende Mod. Fehlende Master-Plugins verhindern das Aktivieren.
+- **Abgleich:** nach jeder Änderung, nach einem Profilwechsel und vor jedem Start. Schlägt er fehl, startet Skyrim nicht.
+- **Nicht geraten wird:** Version (nur aus `info.xml` oder dem Nexus-Dateinamen) und die Wahl zwischen mehreren Varianten.
+- **Noch abgelehnt**, mit Erklärung: FOMOD-Installer, SKSE, FNIS, Nemesis, Pandora, BodySlide, ENB.
+
+## 2026-12-27: ENB nur über die offizielle Seite
+
+Die [ENB-Lizenz](http://enbdev.com/license_en.htm) (Stand 6. August 2026, Punkt 5) verbietet die Verbreitung über Download-Manager Dritter. NordCore darf ENB nach dieser Lesart weder mitliefern noch selbst herunterladen. Geplant: NordCore öffnet die offizielle Seite im Browser, und der Nutzer zieht das geladene Archiv in NordCore, das es einrichtet und wieder entfernen kann. Mehr ginge nur mit Erlaubnis des Autors Boris Vorontsov.
+
+## 2026-12-27: Alle Fenster wie Skyrims Menüs
+
+Keine Windows-Titelleiste, keine Kastenknöpfe, keine Standardschrift. Dialoge benutzen den Stil `NordDialog` mit Ornamentrahmen und Titel zwischen zwei Linien, Knöpfe sind Text zwischen zwei Rauten. Schrift ist Tw Cen MT Condensed, sonst Bahnschrift; beide werden nur benutzt, wenn sie installiert sind, und nicht mitgeliefert.
+
 ## Offen
 
 Die offenen Fragen stehen im [Entwicklungsplan](../NordCore_Entwicklungsplan.md), Abschnitt 9.

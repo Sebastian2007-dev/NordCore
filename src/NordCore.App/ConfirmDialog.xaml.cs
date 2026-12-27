@@ -8,7 +8,6 @@ public partial class ConfirmDialog : Window
     public ConfirmDialog(string title, string question, string detail, string action)
     {
         InitializeComponent();
-        DarkTitleBar.Apply(this);
         Title = title;
         QuestionText.Text = question;
         DetailText.Text = detail;

@@ -19,13 +19,26 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        DarkTitleBar.Apply(this);
         LoadArtwork();
         VersionText.Text = $"Version {AppInfo.Version}";
         ShowGame();
         ContentRendered += (_, _) => RestoreOrScan();
         _timer.Tick += (_, _) => UpdateSession();
         _timer.Start();
+    }
+
+    private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    private void Maximize_Click(object sender, RoutedEventArgs e) =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+    private void Close_Click(object sender, RoutedEventArgs e) => Close();
+
+    // Maximierte Fenster ragen unter Windows ein Stück über den Bildschirm hinaus.
+    protected override void OnStateChanged(EventArgs e)
+    {
+        Backdrop.Margin = new Thickness(WindowState == WindowState.Maximized ? 8 : 0);
+        base.OnStateChanged(e);
     }
 
     // Ohne Bild bleibt der dunkle Verlauf aus dem XAML stehen.
@@ -68,14 +81,19 @@ public partial class MainWindow : Window
         }
     }
 
-    private void Play_Click(object sender, RoutedEventArgs e)
+    private async void Play_Click(object sender, RoutedEventArgs e)
     {
-        if (_game is null)
+        if (_game is not { } game)
         {
             return;
         }
 
-        MessageText.Text = GameLauncher.Start(_game) ?? "";
+        if (!await SyncMods("Skyrim wurde nicht gestartet"))
+        {
+            return;
+        }
+
+        MessageText.Text = GameLauncher.Start(game) ?? "";
         if (MessageText.Text.Length == 0)
         {
             _session.BeginStart(DateTime.UtcNow);
@@ -84,7 +102,7 @@ public partial class MainWindow : Window
         ShowState();
     }
 
-    private void Profiles_Click(object sender, RoutedEventArgs e)
+    private async void Profiles_Click(object sender, RoutedEventArgs e)
     {
         if (!RequireGameSettings())
         {
@@ -94,8 +112,80 @@ public partial class MainWindow : Window
         LoadProfiles();
         if (_profiles is not null)
         {
+            var before = _profiles.Active.Id;
             new ProfilesDialog(_profiles) { Owner = this }.ShowDialog();
             ShowProfile();
+            if (_profiles.Active.Id != before)
+            {
+                await SyncMods("Die Mods des Profils konnten nicht eingesetzt werden");
+            }
+        }
+    }
+
+    // Bringt den Spielordner auf den Stand des aktiven Profils. Ohne Profil gibt es auch keine Mods.
+    private async Task<bool> SyncMods(string failure)
+    {
+        if (_game is not { } game || _profiles is not { } profiles)
+        {
+            return true;
+        }
+
+        IsEnabled = false;
+        try
+        {
+            await Task.Run(() => ModManager.Open(game, profiles).Sync());
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            Log.Write($"Mods nicht abgeglichen: {e}");
+            MessageText.Text = $"{failure}: {e.Message}";
+            return false;
+        }
+        finally
+        {
+            IsEnabled = true;
+        }
+    }
+
+    private void Mods_Click(object sender, RoutedEventArgs e) => OpenMods([]);
+
+    private void Window_DragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = SelectionPanel.IsEnabled && ModsButton.IsEnabled && ModsDialog.DroppedFiles(e).Count > 0
+            ? DragDropEffects.Copy
+            : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    // Erst den Drop beenden, sonst bleibt der Explorer blockiert, solange das Fenster offen ist.
+    private void Window_Drop(object sender, DragEventArgs e)
+    {
+        var files = ModsDialog.DroppedFiles(e);
+        Dispatcher.BeginInvoke(() => OpenMods(files));
+    }
+
+    private void OpenMods(IReadOnlyList<string> archives)
+    {
+        if (!RequireGameSettings())
+        {
+            return;
+        }
+
+        LoadProfiles();
+        if (_game is null || _profiles is null)
+        {
+            return;
+        }
+
+        try
+        {
+            new ModsDialog(ModManager.Open(_game, _profiles), _profiles.Active.Name, archives) { Owner = this }.ShowDialog();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            Log.Write($"Mods nicht lesbar: {e}");
+            MessageText.Text = $"Die Mods konnten nicht geladen werden: {e.Message}";
         }
     }
 
@@ -179,6 +269,7 @@ public partial class MainWindow : Window
         PlayButton.IsEnabled = _game is not null && _session.State == GameState.Idle;
         GraphicsButton.IsEnabled = _game is not null;
         ProfilesButton.IsEnabled = _game is not null;
+        ModsButton.IsEnabled = _game is not null;
         SelectionPanel.IsEnabled = _session.State == GameState.Idle;
     }
 
