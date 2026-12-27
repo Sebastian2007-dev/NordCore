@@ -42,13 +42,7 @@ public partial class MainWindow : Window
             image.CacheOption = BitmapCacheOption.OnLoad;
             image.UriSource = new Uri(Path.GetFullPath(file));
             image.EndInit();
-            Backdrop.Background = new ImageBrush(image)
-            {
-                Stretch = Stretch.UniformToFill,
-                AlignmentX = AlignmentX.Right,
-                // Rückt den Helm nach rechts, neben die Schrift.
-                RelativeTransform = new TranslateTransform(0.18, 0),
-            };
+            Backdrop.Background = new ImageBrush(image) { Stretch = Stretch.UniformToFill, AlignmentX = AlignmentX.Right };
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or FormatException)
         {

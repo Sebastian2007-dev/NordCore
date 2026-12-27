@@ -97,6 +97,44 @@
         </Setter>
     </Style>
 
+    <!-- Menüeintrag wie im Skyrim-Hauptmenü: nur Schrift, beim Auswählen hell mit Raute -->
+    <Style x:Key="MenuButtonStyle" TargetType="Button">
+        <Setter Property="FontFamily" Value="{StaticResource TitleFont}" />
+        <Setter Property="FontSize" Value="20" />
+        <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <!-- Transparenter Hintergrund macht die ganze Zeile klickbar -->
+                    <StackPanel Orientation="Horizontal" Background="Transparent">
+                        <Polygon x:Name="Marker" Points="5,0 10,5 5,10 0,5" Fill="{StaticResource IceBrush}"
+                                 VerticalAlignment="Center" Margin="0,2,12,0" Visibility="Hidden" />
+                        <ContentPresenter VerticalAlignment="Center" Margin="0,5,16,5" />
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="Foreground" Value="White" />
+                            <Setter TargetName="Marker" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter Property="Foreground" Value="White" />
+                            <Setter TargetName="Marker" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter Property="Foreground" Value="{StaticResource IceBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.45" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style TargetType="ComboBoxItem">
         <Setter Property="Foreground" Value="{StaticResource SilverBrush}" />
         <Setter Property="Template">
