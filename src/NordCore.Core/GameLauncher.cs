@@ -19,7 +19,10 @@ public static class GameLauncher
             return error;
         }
 
-        var startInfo = CreateStartInfo(game, steamRunning: IsRunning("steam"));
+        var startInfo = CreateStartInfo(
+            game,
+            steamRunning: IsRunning("steam"),
+            hasSettings: GraphicsSettings.Exist(GraphicsSettings.SettingsFolder(game.Store)));
         try
         {
             using var process = Process.Start(startInfo);
@@ -35,16 +38,18 @@ public static class GameLauncher
 
     /// <summary>
     /// Direktstart, außer Steam läuft noch nicht: Dann muss Steam das Spiel starten,
-    /// weil die Steam-Version ohne Steam nicht läuft.
+    /// weil die Steam-Version ohne Steam nicht läuft. Fehlen die INI-Dateien des Spiels,
+    /// legt der Bethesda-Launcher sie an.
     /// </summary>
-    public static ProcessStartInfo CreateStartInfo(GameInstallation game, bool steamRunning)
+    public static ProcessStartInfo CreateStartInfo(GameInstallation game, bool steamRunning, bool hasSettings)
     {
-        if (game.Store == GameStore.Steam && !steamRunning)
+        if (game.Store == GameStore.Steam && (!steamRunning || !hasSettings))
         {
             return new ProcessStartInfo($"steam://rungameid/{GameScanner.SteamAppId}") { UseShellExecute = true };
         }
 
-        var startInfo = new ProcessStartInfo(Path.Combine(game.Folder, GameInstallation.ExecutableName))
+        var startInfo = new ProcessStartInfo(
+            Path.Combine(game.Folder, hasSettings ? GameInstallation.ExecutableName : "SkyrimSELauncher.exe"))
         {
             WorkingDirectory = game.Folder,
             UseShellExecute = false,

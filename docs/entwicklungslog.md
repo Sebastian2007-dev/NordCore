@@ -19,3 +19,9 @@ Nach jeder Sitzung kurz notieren: Was funktioniert, was ist offen, womit geht es
 - **Funktioniert:** Skyrim starten, Status „wird gestartet“ / „läuft“ / beendet, Meldungen und Log.
 - **Offen:** Start bei geschlossenem Steam und GOG in der Praxis testen.
 - **Nächste Quest:** Oberfläche gestalten (Phase 1A) oder erste Profile (Phase 2).
+
+## 2026-12-27: Grafikoptionen
+
+- **Funktioniert:** Gesamtqualität, Auflösung, Anzeigemodus, Kantenglättung und Einzeloptionen. Fenstermodus mit 1280 × 720 im echten Spiel geprüft.
+- **Offen:** Auswahl der Grafikkarte; erster Start ganz ohne INI-Dateien ist nicht praktisch getestet.
+- **Nächste Quest:** Oberfläche gestalten (Phase 1A) oder erste Profile (Phase 2).

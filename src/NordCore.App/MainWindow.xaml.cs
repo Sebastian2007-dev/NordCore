@@ -56,6 +56,33 @@ public partial class MainWindow : Window
         ShowState();
     }
 
+    private void Graphics_Click(object sender, RoutedEventArgs e)
+    {
+        if (_game is null)
+        {
+            return;
+        }
+
+        var folder = GraphicsSettings.SettingsFolder(_game.Store);
+        if (!GraphicsSettings.Exist(folder))
+        {
+            MessageText.Text = "Skyrim hat noch keine Einstellungsdateien. Klicke einmal auf Spielen, dann legt der Bethesda-Launcher sie an.";
+            return;
+        }
+
+        try
+        {
+            var settings = GraphicsSettings.Load(_game.Folder, folder, DisplayModes.Primary());
+            MessageText.Text = "";
+            new GraphicsDialog(settings) { Owner = this }.ShowDialog();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            Log.Write($"Grafikoptionen nicht lesbar: {ex}");
+            MessageText.Text = $"Die Grafikoptionen konnten nicht gelesen werden: {ex.Message}";
+        }
+    }
+
     private void UpdateSession()
     {
         var before = _session.State;
@@ -79,6 +106,7 @@ public partial class MainWindow : Window
             _ => "Spielen",
         };
         PlayButton.IsEnabled = _game is not null && _session.State == GameState.Idle;
+        GraphicsButton.IsEnabled = _game is not null;
         SelectionPanel.IsEnabled = _session.State == GameState.Idle;
     }
 

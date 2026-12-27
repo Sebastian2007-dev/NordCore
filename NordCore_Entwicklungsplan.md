@@ -109,6 +109,7 @@ Oberfläche und Spielintegration werden bewusst parallel entwickelt. Eine endgü
 - [ ] Installationsdateien und Spielversion zuverlässig prüfen.
 - [x] Erkannte Installation und Version in der Oberfläche anzeigen.
 - [x] Skyrim über einen für die Installation geeigneten Startweg ausführen.
+- [x] Grafikoptionen des Bethesda-Launchers in NordCore anbieten, da der Direktstart ihn umgeht.
 - [x] Startfehler verständlich anzeigen und protokollieren.
 - [x] Laufenden Spielprozess und dessen Beendigung erkennen.
 

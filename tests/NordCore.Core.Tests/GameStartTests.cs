@@ -47,13 +47,15 @@ public class GameStartTests
     }
 
     [Theory]
-    [InlineData(GameStore.Steam, true, @"C:\Spiel\SkyrimSE.exe")]
-    [InlineData(GameStore.Steam, false, "steam://rungameid/489830")]
-    [InlineData(GameStore.Gog, false, @"C:\Spiel\SkyrimSE.exe")]
-    public void Startweg_passt_zum_Store(GameStore store, bool steamRunning, string expected)
+    [InlineData(GameStore.Steam, true, true, @"C:\Spiel\SkyrimSE.exe")]
+    [InlineData(GameStore.Steam, false, true, "steam://rungameid/489830")]
+    [InlineData(GameStore.Steam, true, false, "steam://rungameid/489830")]
+    [InlineData(GameStore.Gog, false, true, @"C:\Spiel\SkyrimSE.exe")]
+    [InlineData(GameStore.Gog, false, false, @"C:\Spiel\SkyrimSELauncher.exe")]
+    public void Startweg_passt_zum_Store(GameStore store, bool steamRunning, bool hasSettings, string expected)
     {
         var game = new GameInstallation(@"C:\Spiel", store, null);
-        Assert.Equal(expected, GameLauncher.CreateStartInfo(game, steamRunning).FileName);
+        Assert.Equal(expected, GameLauncher.CreateStartInfo(game, steamRunning, hasSettings).FileName);
     }
 
     [Fact]
