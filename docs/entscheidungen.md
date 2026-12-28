@@ -16,7 +16,7 @@ NordCore scannt beim ersten Start Steam und GOG. Nur wenn beide gefunden werden,
 
 ## 2026-12-27: Direktstart statt Bethesda-Launcher
 
-Läuft Steam bereits, startet NordCore `SkyrimSE.exe` direkt. Läuft Steam nicht, startet es das Spiel über Steam; dann erscheint der Bethesda-Launcher. GOG wird immer direkt gestartet. Den Status leitet NordCore aus dem laufenden Prozess ab, Ereignisse stehen in `%APPDATA%\NordCore\nordcore.log`.
+Läuft Steam bereits, startet NordCore `SkyrimSE.exe` direkt. Läuft Steam nicht, startet NordCore zuerst Steam und wartet bis zu drei Minuten, bis es angemeldet ist (geändert am 2026-12-28: Vorher öffnete Steam dann den Bethesda-Launcher, ohne SKSE und Mods). GOG wird immer direkt gestartet. Den Status leitet NordCore aus dem laufenden Prozess ab, Ereignisse stehen in `%APPDATA%\NordCore\nordcore.log`.
 
 ## 2026-12-27: Grafikoptionen über SkyrimPrefs.ini
 
@@ -76,7 +76,7 @@ Die Startseite zeigt nur Ausgabe, Startknopf und Profilauswahl. Versionen, Store
 - **Herkunft:** SKSE darf nicht weiterverbreitet werden. NordCore öffnet die offizielle Seite und erkennt das geladene Archiv im Download-Ordner von selbst. Vor dem Import bestätigt der Nutzer.
 - **Einrichtung:** SKSE ist eine besondere Mod und gilt je Profil. Nur bei ihr dürfen Dateien neben `SkyrimSE.exe` landen, intern unter `@game/`.
 - **Passende Version:** Der DLL-Name nennt die Spielversion, etwa `skse64_1_7_104.dll`. Passt sie nicht, wird SKSE nicht aktiviert. Nach einem Spielupdate blockiert NordCore den Start mit einer Erklärung, statt Skyrim abstürzen zu lassen.
-- **Start:** Mit aktivem SKSE über `skse64_loader.exe`, das bei Bedarf auch Steam startet. Ob SKSE geladen wurde, zeigt dessen Protokoll `skse64.log`; fehlt es, meldet NordCore das nach dem Spiel.
+- **Start:** Mit aktivem SKSE über `skse64_loader.exe`. Ob SKSE geladen wurde, zeigt dessen Protokoll `skse64.log`; fehlt es, meldet NordCore das nach dem Spiel.
 
 ## 2026-12-27: Auswahl-Installer (FOMOD)
 

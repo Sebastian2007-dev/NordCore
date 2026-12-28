@@ -69,6 +69,25 @@ public class GameStartTests
     }
 
     [Fact]
+    public async Task Auf_Steam_wird_gewartet_bis_es_zweimal_bereit_ist()
+    {
+        var answers = new Queue<bool>([false, true, false, true, true, false]);
+        Assert.True(await SteamClient.WaitAsync(answers.Dequeue, TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(1), default));
+        Assert.Single(answers);
+    }
+
+    [Fact]
+    public async Task Warten_auf_Steam_endet_nach_der_Frist_oder_beim_Schliessen()
+    {
+        Assert.False(await SteamClient.WaitAsync(() => false, TimeSpan.FromMilliseconds(30), TimeSpan.FromMilliseconds(5), default));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            SteamClient.WaitAsync(() => false, TimeSpan.FromSeconds(20), TimeSpan.FromSeconds(10), new CancellationToken(true)));
+    }
+
+    [Fact]
+    public void GOG_braucht_kein_Steam() => Assert.False(SteamClient.IsMissingFor(new GameInstallation(@"C:\Spiel", GameStore.Gog, null)));
+
+    [Fact]
     public void Verschwundener_Ordner_liefert_Meldung()
     {
         var game = new GameInstallation(@"C:\GibtEsNicht-NordCore", GameStore.Gog, null);

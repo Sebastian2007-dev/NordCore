@@ -26,5 +26,16 @@ jobs:
         working-directory: runtime
     steps:
       - uses: actions/checkout@v4
-      - run: cargo test --locked
+      # Die Protokolle sieht man nur angemeldet, angeheftete Meldungen jeder. Mehrfach, um wacklige Tests zu finden.
+      - name: cargo test --locked
+        run: |
+          foreach ($round in 1..15) {
+            $output = cargo test --locked 2>&1 | ForEach-Object { "$_" }
+            if ($LASTEXITCODE -ne 0) {
+              $output
+              "::error title=Runde $round::" + (($output | Select-Object -Last 40) -join '%0A')
+              exit 1
+            }
+          }
+          $output
       - run: cargo build --release --locked

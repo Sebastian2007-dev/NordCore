@@ -23,6 +23,8 @@ public partial class MainWindow : Window
     private string? _startWarning;
 
     private DateTime _startedUtc;
+    private readonly CancellationTokenSource _closing = new();
+    private bool _waitingForSteam;
 
     public MainWindow(NexusService nexus)
     {
@@ -58,6 +60,7 @@ public partial class MainWindow : Window
         if (!e.Cancel)
         {
             _nexus.Downloads.CancelAll();
+            _closing.Cancel();
         }
     }
 
@@ -167,6 +170,11 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (SteamClient.IsMissingFor(game) && !await StartSteam())
+        {
+            return;
+        }
+
         if (!await SyncMods("Skyrim wurde nicht gestartet", starting: true))
         {
             return;
@@ -181,6 +189,32 @@ public partial class MainWindow : Window
         }
 
         ShowState();
+    }
+
+    private async Task<bool> StartSteam()
+    {
+        _waitingForSteam = true;
+        MessageText.Text = "Steam wird gestartet. Fragt es nach einer Anmeldung, melde dich dort an.";
+        ShowState();
+        string? error;
+        try
+        {
+            error = await SteamClient.StartAsync(_closing.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // NordCore wurde inzwischen geschlossen.
+            return false;
+        }
+        finally
+        {
+            _waitingForSteam = false;
+        }
+
+        MessageText.Text = error ?? "";
+        ShowState();
+        // In der Wartezeit kann das Spiel schon anders gestartet worden sein.
+        return error is null && _session.State == GameState.Idle;
     }
 
     private async void Profiles_Click(object sender, RoutedEventArgs e)
@@ -472,17 +506,19 @@ public partial class MainWindow : Window
 
     private void ShowState()
     {
+        var idle = _session.State == GameState.Idle && !_waitingForSteam;
         PlayButton.Content = _session.State switch
         {
+            GameState.Idle when _waitingForSteam => "Steam startet …",
             GameState.Starting => "Wird gestartet …",
             GameState.Running => "Skyrim läuft",
             _ => "Spielen",
         };
-        PlayButton.IsEnabled = _game is not null && _session.State == GameState.Idle;
-        ProfilesButton.IsEnabled = _game is not null;
-        ModsButton.IsEnabled = DownloadsButton.IsEnabled = ToolsButton.IsEnabled = _game is not null;
-        ProfilePicker.IsEnabled = _session.State == GameState.Idle;
-        SelectionPanel.IsEnabled = _session.State == GameState.Idle;
+        PlayButton.IsEnabled = _game is not null && idle;
+        ProfilesButton.IsEnabled = _game is not null && !_waitingForSteam;
+        ModsButton.IsEnabled = DownloadsButton.IsEnabled = ToolsButton.IsEnabled = _game is not null && !_waitingForSteam;
+        ProfilePicker.IsEnabled = idle;
+        SelectionPanel.IsEnabled = idle;
     }
 
     private void Options_Click(object sender, RoutedEventArgs e)

@@ -66,7 +66,7 @@ public static class GameLauncher
     /// <summary>
     /// Direktstart, außer Steam läuft noch nicht: Dann muss Steam das Spiel starten,
     /// weil die Steam-Version ohne Steam nicht läuft. Fehlen die INI-Dateien des Spiels,
-    /// legt der Bethesda-Launcher sie an. SKSE startet Steam bei Bedarf selbst.
+    /// legt der Bethesda-Launcher sie an. Vorher bringt SteamClient Steam in Gang, dann ist das nur noch der Ersatzweg.
     /// </summary>
     public static ProcessStartInfo CreateStartInfo(GameInstallation game, bool steamRunning, bool hasSettings, bool withSkse = false)
     {
