@@ -161,6 +161,7 @@ public partial class ModsDialog : ManagerDialog
         IconImage.Visibility = IconImage.Source is null ? Visibility.Collapsed : Visibility.Visible;
         SetText(DescriptionText, mod.Package?.Description is { } description ? [description] : []);
         PackageButton.Visibility = SkMod.CannotCreate(mod) is null ? Visibility.Visible : Visibility.Collapsed;
+        SettingsButton.Visibility = Manager.SettingsOf(mod).Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         EnabledSwitch.IsChecked = enabled;
         EnabledSwitch.Content = enabled ? "Ein" : "Aus";
         SetText(HintText, HintsOf(mod, enabled));
@@ -358,6 +359,19 @@ public partial class ModsDialog : ManagerDialog
             Change(mod, () => Manager.CreatePackage(mod, dialog.FileName), () => ErrorText.Text = mod.Package is null
                 ? "Gespeichert. Fremde Mods darfst du nur mit Erlaubnis ihres Autors weitergeben." : "Gespeichert.");
         }
+    }
+
+    private void Settings_Click(object sender, RoutedEventArgs e)
+    {
+        var mod = Selected.Mod;
+        Try(() =>
+        {
+            var dialog = new SettingsDialog(mod.Name, Manager.SettingsOf(mod), Manager.SettingValuesOf(mod)) { Owner = this };
+            if (dialog.ShowDialog() == true)
+            {
+                Change(mod, () => Manager.SetSettings(mod, dialog.Values), () => ErrorText.Text = $"Gespeichert. Die Einstellungen von „{mod.Name}“ gelten ab dem nächsten Start.");
+            }
+        });
     }
 
     private void Remove_Click(object sender, RoutedEventArgs e) => Remove(Selected.Mod);

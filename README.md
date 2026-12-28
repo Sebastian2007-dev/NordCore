@@ -15,7 +15,7 @@ on("death", function(event)
 end)
 ```
 
-Mehr braucht eine Mod nicht. Wie es geht, steht in der [Anleitung für .skmod](docs/skmod.md), fertige Beispiele sind [Bounty Hunter](examples/BountyHunter), [Göttermodus](examples/GodMode) und die [API-Prüfung](examples/ApiCheck).
+Mehr braucht eine Mod nicht. Wie es geht, steht in der [Anleitung für .skmod](docs/skmod.md), fertige Beispiele sind [Bounty Hunter](examples/BountyHunter), [Göttermodus](examples/GodMode), die [Frostschmiede](examples/FrostForge) mit eigenen Gegenständen und die [API-Prüfung](examples/ApiCheck).
 
 ## Bauen und starten
 

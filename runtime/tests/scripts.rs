@@ -363,6 +363,26 @@ fn keys_only_count_outside_menus() {
 }
 
 #[test]
+fn players_change_settings() {
+    let manifest = r#"{"skmod":1,"id":"a","name":"A","settings":{
+        "plain":10, "flag":{"value":true,"name":"Schalter"}, "part":{"value":1.5,"step":0.5,"max":3}, "text":"alt",
+        "mode":{"value":"leise","options":["leise","laut"]}, "key":{"value":"K","key":true}, "kept":7}}"#;
+    let script = "print(settings.plain, settings.flag, settings.part, settings.text, settings.mode, settings.key, settings.kept)";
+    let run = |test: &str, changed: &str| {
+        let mut setup = Setup::new(test, &[("a/mod.json", manifest), ("a/main.lua", script), ("settings.json", changed)]);
+        setup.host.start();
+        setup.assert_running();
+        setup.printed().last().unwrap().clone()
+    };
+    assert_eq!("50 false 3.0 neu laut F6 7", run("changed",
+        r#"{"a":{"plain":50,"flag":false,"part":3.0,"text":"neu","mode":"laut","key":"F6","gone":1},"other":{"kept":1}}"#));
+    // Was nicht zur mod.json passt, zählt nicht. Eine kaputte Datei hält keine Mod auf.
+    let defaults = "10 true 1.5 alt leise K 7";
+    assert_eq!(defaults, run("refused", r#"{"a":{"plain":2.5,"flag":1,"part":3.5,"text":true,"mode":"egal","key":"Escape"}}"#));
+    assert_eq!(defaults, run("broken", "{"));
+}
+
+#[test]
 fn numbers_fit_where_nothing_is_lost() {
     assert_eq!(Some(Value::Float(5.0)), Kind::Float.convert(Value::Int(5)));
     assert_eq!(Some(Value::Int(5)), Kind::Int.convert(Value::Float(5.0)));

@@ -6,7 +6,7 @@ Hinein darf alles, was Skyrim-Mods heute können: Plugins, Texturen, Modelle, Pa
 
 > **Stand:** Skripte brauchen SKSE und Skyrim **1.7.104** oder neuer. Geprüft ist nur 1.7.104 von Steam. Nach einem Update von Skyrim schaut NordCore beim Start nach, ob es sich noch zurechtfindet, und sagt es sonst im Spielbericht. Dafür braucht es die passende Address Library. Mods ohne Skripte laufen mit jeder Version. Der Spielteil ist neu und noch wenig im echten Spiel erprobt.
 
-**Inhalt:** [Deine erste Mod](#deine-erste-mod) · [Aufbau](#aufbau) · [mod.json](#modjson) · [Skripte](#skripte) · [Ereignisse](#auf-etwas-reagieren) · [Namen](#dinge-beim-namen-nennen) · [Papyrus](#alles-aus-papyrus-benutzen) · [Rezepte](#rezepte) · [Fehler finden](#fehler-finden) · [Mit anderen Mods vertragen](#mit-anderen-mods-vertragen) · [Grenzen](#grenzen)
+**Inhalt:** [Deine erste Mod](#deine-erste-mod) · [Aufbau](#aufbau) · [mod.json](#modjson) · [Eigene Gegenstände](#eigene-gegenstände) · [Skripte](#skripte) · [Ereignisse](#auf-etwas-reagieren) · [Namen](#dinge-beim-namen-nennen) · [Papyrus](#alles-aus-papyrus-benutzen) · [Rezepte](#rezepte) · [Fehler finden](#fehler-finden) · [Mit anderen Mods vertragen](#mit-anderen-mods-vertragen) · [Grenzen](#grenzen)
 
 ## Deine erste Mod
 
@@ -42,6 +42,7 @@ Mit der [API-Prüfung](../examples/ApiCheck) ([fertige Datei](../examples/ApiChe
 Meine Mod.skmod
 ├── mod.json        Angaben zur Mod (Pflicht)
 ├── icon.png        Bild für die Mod-Liste
+├── items.json      eigene Gegenstände
 ├── data/           alles, was in Skyrims Data-Ordner gehört
 │   ├── MeineMod.esp
 │   └── textures/…
@@ -49,7 +50,7 @@ Meine Mod.skmod
     └── main.lua    hier geht es los
 ```
 
-Außer `mod.json` ist alles freiwillig, aber `data` oder `scripts` muss etwas enthalten.
+Außer `mod.json` ist alles freiwillig, aber `items.json`, `data` oder `scripts` muss etwas enthalten.
 
 Eine vorhandene Mod wandelst du im Fenster „Mods“ mit **Als .skmod speichern** um. Gib fremde Mods nur weiter, wenn ihre Autoren es erlauben.
 
@@ -64,7 +65,7 @@ Eine vorhandene Mod wandelst du im Fenster „Mods“ mit **Als .skmod speichern
 | `author` | Dein Name. |
 | `description` | Ein, zwei Sätze, was die Mod tut. |
 | `needs` | Was die Mod braucht: `"skse"`, ein Plugin wie `"SkyUI_SE.esp"` oder die `id` einer anderen `.skmod`. NordCore weist darauf hin, wenn etwas fehlt. |
-| `settings` | Werte für deine Skripte: Zahlen, Texte, `true` oder `false`. Im Skript heißen sie `settings.name`. |
+| `settings` | Werte für deine Skripte, die Spieler in NordCore ändern können, siehe [Einstellungen](#einstellungen). |
 
 ```json
 {
@@ -78,6 +79,77 @@ Eine vorhandene Mod wandelst du im Fenster „Mods“ mit **Als .skmod speichern
   "settings": { "gold": 10, "gold_per_level": 2 }
 }
 ```
+
+### Einstellungen
+
+Alles unter `settings` können Spieler im Fenster „Mods“ über **Einstellungen** ändern, für jedes Profil eigens. Du musst dafür nichts programmieren. Im Skript steht immer der Wert, der gerade gilt: `settings.gold`.
+
+Ein einfacher Wert genügt. Mit geschweiften Klammern gibst du ihm einen Namen und Grenzen:
+
+```json
+"settings": {
+  "gold": 10,
+  "bonus": { "value": 2, "name": "Zuschlag je Stufe", "hint": "Kommt für jede Stufe dazu.", "min": 0, "max": 100 },
+  "loud": { "value": true, "name": "Meldungen anzeigen" },
+  "mode": { "value": "leicht", "name": "Schwierigkeit", "options": ["leicht", "schwer"] },
+  "key": { "value": "K", "name": "Taste", "key": true }
+}
+```
+
+| Angabe | Bedeutung |
+|---|---|
+| `value` | Der Wert, der am Anfang gilt: Zahl, Text, `true` oder `false`. Pflicht. |
+| `name`, `hint` | Beschriftung und eine kurze Erklärung darunter |
+| `min`, `max`, `step` | Grenzen einer Zahl und wie weit ein Klick sie ändert. Sind alle Angaben ganze Zahlen, sind nur ganze Zahlen erlaubt. |
+| `options` | Die Texte, die zur Wahl stehen |
+| `key` | Mit `true` wählt man eine Taste aus, passend für [on_key](#auf-tasten-reagieren). |
+
+Benenne eine Einstellung später nicht um, sonst gilt für alle Spieler wieder der Anfangswert.
+
+## Eigene Gegenstände
+
+Neue Waffen, Rüstungen, Tränke und Bücher schreibst du in eine Datei `items.json` neben die `mod.json`. Jeder Gegenstand beginnt als Kopie eines vorhandenen, und du gibst nur an, was anders sein soll:
+
+```json
+[
+  {
+    "id": "FrostForgeBlade",
+    "name": "Frostklinge",
+    "like": "SteelSword",
+    "damage": 14,
+    "value": 450,
+    "enchantment": "EnchWeaponFrostDamage02",
+    "recipe": { "at": "forge", "needs": { "IngotSteel": 3, "FrostSalts": 1 } },
+    "improve": { "IngotSteel": 1 }
+  }
+]
+```
+
+Beim Importieren baut NordCore daraus ein Plugin, das wie die Mod heißt: Aus der `id` `frost-forge` wird `frost-forge.esp`. Es zählt als leichtes Plugin und verbraucht keinen der 254 normalen Plätze. Aussehen und Klang kommen von der Vorlage.
+
+| Angabe | Gilt für | Bedeutung |
+|---|---|---|
+| `id` | alles | Eigener Name aus Buchstaben ohne Umlaute, Ziffern und `_`. Pflicht. |
+| `name` | alles | So heißt der Gegenstand im Spiel. Pflicht. |
+| `like` | alles | Name der Vorlage aus dem Creation Kit, siehe [Dinge beim Namen nennen](#dinge-beim-namen-nennen). Pflicht. Sie muss aus dem Grundspiel stammen, nicht aus einer Erweiterung oder Mod. |
+| `value`, `weight` | alles | Wert in Gold und Gewicht |
+| `description` | Waffen, Rüstungen, Pfeile, Bücher | Kurzer Text in der Gegenstandsansicht |
+| `damage` | Waffen, Pfeile | Schaden |
+| `speed`, `reach` | Waffen | Tempo und Reichweite, `1` ist ein normales Einhandschwert |
+| `armor` | Rüstungen | Rüstungswert |
+| `enchantment` | Waffen, Rüstungen | Name einer Verzauberung aus Skyrim |
+| `charge` | Waffen | Ladung der Verzauberung, sonst 1000 |
+| `strength`, `duration` | Tränke, Essen | Stärke und Dauer in Sekunden. Bei mehreren Wirkungen gilt das für die erste. |
+| `text` | Bücher | Inhalt des Buchs, `\n` beginnt eine neue Zeile |
+| `recipe` | alles | Herstellen: `at` ist `forge` (Schmiede), `skyforge` (Himmelsschmiede), `smelter` (Schmelzofen), `tanning` (Gerbgestell) oder `cooking` (Kochtopf). `needs` nennt die Zutaten mit Anzahl, `count` wie viele herauskommen. |
+| `improve` | Waffen, Rüstungen | Zutaten zum Verbessern am Schleifstein oder an der Werkbank |
+
+- Als Zutat gehen auch eigene Gegenstände, mit ihrer `id`.
+- Tippfehler meldet NordCore beim Importieren und schlägt den richtigen Namen vor.
+- Ändere eine `id` nicht mehr, sobald jemand deine Mod spielt. Daran hängt die Nummer, die Spielstände sich merken. Neue Gegenstände fügst du **am Ende** der Liste an.
+- Im Skript bekommst du einen eigenen Gegenstand mit `form("FrostForgeBlade", "frost-forge.esp")`.
+
+Ein vollständiges Beispiel mit Schwert, Helm, Trank und Buch ist die [Frostschmiede](../examples/FrostForge).
 
 ## Skripte
 
@@ -387,7 +459,8 @@ end
 - In `saved` passen je Mod höchstens 20.000 Werte und 1 MB Text.
 - Schaltest du **alle** Mods mit Skripten aus und speicherst dann, fehlt in diesem neuen Spielstand, was sie sich gemerkt hatten. Solange noch eine davon läuft, bleibt auch das der anderen erhalten.
 - Tasten gibt es nur für Tastatur und Maus, nicht für Gamepads.
-- Neue Gegenstände oder Zauber kann ein Skript nicht erschaffen, sie gehören in ein Plugin in `data`.
+- Eigene Gegenstände gehen nur über [items.json](#eigene-gegenstände) und nur mit dem Aussehen einer Vorlage. Neue Zauber, Figuren, Orte und Quests brauchen weiterhin ein Plugin in `data`.
+- Gegenstände aus der `items.json` sind im echten Spiel noch nicht erprobt.
 - Es gibt noch keine eigenen Menüs. Dafür brauchst du weiterhin eine SKSE-Erweiterung oder Papyrus, beides darf in `data` liegen.
 - Listen (Arrays) von Papyrus kann ein Skript weder übergeben noch lesen.
 - Skripte haben keinen Zugriff auf Dateien, Internet oder andere Programme. Für SKSE-Erweiterungen in `data` gilt das nicht, sie dürfen alles.

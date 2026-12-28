@@ -104,6 +104,15 @@ public static class SkMod
         }
 
         name = title;
+        try
+        {
+            ModSettings.Read(root);
+        }
+        catch (InvalidDataException e)
+        {
+            return Refuse(e.Message);
+        }
+
         var needs = new List<string>();
         if (root.TryGetProperty("needs", out var wanted))
         {
@@ -131,7 +140,29 @@ public static class SkMod
 
         if (files.All(file => file.Source.Equals(Manifest, StringComparison.OrdinalIgnoreCase) || file.Source.Equals(Icon, StringComparison.OrdinalIgnoreCase)))
         {
-            return Refuse("Die Mod ist leer. Dateien für Skyrim gehören in den Ordner „data“, Skripte in „scripts“.");
+            return Refuse("Die Mod ist leer. Dateien für Skyrim gehören in den Ordner „data“, Skripte in „scripts“, eigene Gegenstände in die items.json.");
+        }
+
+        if (files.Find(file => file.Source.Equals(CustomItems.FileName, StringComparison.OrdinalIgnoreCase)) is { } items)
+        {
+            if (items.Size > MaxManifest)
+            {
+                return Refuse($"Die {CustomItems.FileName} ist zu groß.");
+            }
+
+            if (files.Exists(file => file.Target.Equals(CustomItems.PluginOf(id), StringComparison.OrdinalIgnoreCase)))
+            {
+                return Refuse($"Die Datei data/{CustomItems.PluginOf(id)} ist im Weg. So heißt schon das Plugin, das NordCore aus der {CustomItems.FileName} baut.");
+            }
+
+            try
+            {
+                CustomItems.Check(archive.Read(items.Source));
+            }
+            catch (InvalidDataException e)
+            {
+                return Refuse(e.Message);
+            }
         }
 
         var hints = files.Any(file => file.Source.StartsWith(ScriptFolder, StringComparison.OrdinalIgnoreCase))
@@ -142,6 +173,16 @@ public static class SkMod
             Package = new SkModInfo(id, Text("description", 2000), needs),
         };
     }
+
+    /// <summary>Hier liest der Spielteil, was der Spieler an den Einstellungen geändert hat.</summary>
+    internal const string SettingsTarget = Installed + "settings.json";
+
+    /// <summary>Der Ort der mod.json unter Data oder null.</summary>
+    internal static string? ManifestOf(Mod mod) => mod.Package is { } package
+        ? mod.Files.Find(file => file.Equals($"{Installed}{package.Id}/{Manifest}", StringComparison.OrdinalIgnoreCase)) : null;
+
+    /// <summary>Wo die Gegenstände dieser Mod unter Data liegen.</summary>
+    internal static string ItemsOf(string id) => $"{Installed}{id}/{CustomItems.FileName}";
 
     private static bool IsId(string id) => Regex.IsMatch(id, "^[a-z0-9]+(-[a-z0-9]+)*$") && id.Length <= 64;
 
@@ -161,7 +202,8 @@ public static class SkMod
         }
 
         return path.Equals(Manifest, StringComparison.OrdinalIgnoreCase) ? $"{Installed}{id}/{Manifest}"
-            : path.Equals(Icon, StringComparison.OrdinalIgnoreCase) ? $"{Installed}{id}/{Icon}" : null;
+            : path.Equals(Icon, StringComparison.OrdinalIgnoreCase) ? $"{Installed}{id}/{Icon}"
+            : path.Equals(CustomItems.FileName, StringComparison.OrdinalIgnoreCase) ? ItemsOf(id) : null;
     }
 
     /// <summary>Warum sich diese Mod nicht als .skmod speichern lässt, sonst null.</summary>
@@ -206,10 +248,13 @@ public static class SkMod
                     JsonSerializer.Serialize(stream, manifest, WriteOptions);
                 }
 
-                foreach (var file in mod.Files)
+                // Das gebaute Plugin enthält Teile von Skyrim. Weitergegeben wird nur die Beschreibung, daraus entsteht es überall neu.
+                var built = mod.Package is { } info && mod.Files.Contains(ItemsOf(info.Id), StringComparer.OrdinalIgnoreCase) ? CustomItems.PluginOf(info.Id) : null;
+                foreach (var file in mod.Files.Where(file => !file.Equals(built, StringComparison.OrdinalIgnoreCase)))
                 {
                     var path = own is null || !file.StartsWith(own, StringComparison.OrdinalIgnoreCase) ? DataFolder + file
-                        : file[own.Length..] is var name && (name.Equals(Manifest, StringComparison.OrdinalIgnoreCase) || name.Equals(Icon, StringComparison.OrdinalIgnoreCase))
+                        : file[own.Length..] is var name && (name.Equals(Manifest, StringComparison.OrdinalIgnoreCase) || name.Equals(Icon, StringComparison.OrdinalIgnoreCase)
+                            || name.Equals(CustomItems.FileName, StringComparison.OrdinalIgnoreCase))
                             ? name : ScriptFolder + name;
                     archive.CreateEntryFromFile(fileOf(file), path);
                 }

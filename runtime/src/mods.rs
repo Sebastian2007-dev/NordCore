@@ -4,6 +4,7 @@ use crate::events;
 use crate::keys;
 use crate::memory::{self, Memory, Saved};
 use crate::names::Found;
+use crate::settings::{self, Settings};
 use mlua::{Function, HookTriggers, IntoLuaMulti, Lua, LuaOptions, MultiValue, StdLib, Table, Thread, ThreadStatus, Value as LuaValue, Variadic, VmState};
 use serde::{Deserialize, Serialize};
 use std::cell::{Cell, RefCell};
@@ -15,6 +16,8 @@ use std::time::{Duration, Instant};
 /// Neueste Fassung des Formats, die dieser Spielteil versteht. Steht als "skmod" in der mod.json.
 pub const FORMAT: u32 = 1;
 
+/// Liegt neben den Ordnern der Mods und enthält, was der Spieler in NordCore an ihren Einstellungen geändert hat.
+const SETTINGS_FILE: &str = "settings.json";
 const MAX_FILE: u64 = 1024 * 1024;
 const MAX_MEMORY: usize = 64 * 1024 * 1024;
 const MAX_WAITING: usize = 1000;
@@ -93,7 +96,7 @@ struct Manifest {
     #[serde(default)]
     version: String,
     #[serde(default)]
-    settings: BTreeMap<String, serde_json::Value>,
+    settings: Settings,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -138,7 +141,7 @@ struct Script {
 struct LoadedMod {
     status: ModStatus,
     folder: PathBuf,
-    settings: BTreeMap<String, serde_json::Value>,
+    settings: Settings,
     /// Die Mod selbst ist nicht ausführbar, etwa wegen eines Tippfehlers.
     broken: bool,
     /// Seit dem letzten Blick auf `saved` ist etwas gelaufen.
@@ -162,7 +165,22 @@ impl Host {
             .map(|entries| entries.flatten().map(|entry| entry.path()).filter(|path| path.join("main.lua").is_file()).collect())
             .unwrap_or_default();
         folders.sort();
-        let mods = folders.into_iter().map(|path| load_mod(path, &game)).collect();
+        let file = folder.join(SETTINGS_FILE);
+        let changed: BTreeMap<String, Settings> = if file.is_file() {
+            read(&file).and_then(|text| serde_json::from_str(&text).map_err(|error| error.to_string())).unwrap_or_else(|error| {
+                game.log(&format!("{SETTINGS_FILE} ist nicht lesbar, es gelten die Standardwerte: {error}"));
+                BTreeMap::new()
+            })
+        } else {
+            BTreeMap::new()
+        };
+        let mods = folders.into_iter().map(|path| {
+            let mut item = load_mod(path, &game);
+            for name in settings::apply(&mut item.settings, changed.get(&item.status.id)) {
+                game.log(&format!("{}: Der geänderte Wert für „{name}“ passt nicht mehr, es gilt der Standardwert.", item.status.id));
+            }
+            item
+        }).collect();
         Self { game, mods, next_reply: Rc::new(Cell::new(1)), memory: Memory::new(), pressed: HashMap::new() }
     }
 
@@ -430,7 +448,7 @@ fn load_mod(folder: PathBuf, game: &Rc<dyn Game>) -> LoadedMod {
     let id = folder.file_name().unwrap_or_default().to_string_lossy().into_owned();
     let mut item = LoadedMod {
         status: ModStatus { name: id.clone(), id, version: String::new(), state: "ready", error: None },
-        folder, settings: BTreeMap::new(), broken: false, ran: false, script: None,
+        folder, settings: Settings::new(), broken: false, ran: false, script: None,
     };
     let checked = read(&item.folder.join("mod.json"))
         .and_then(|text| serde_json::from_str::<Manifest>(&text).map_err(|error| format!("mod.json ist fehlerhaft: {error}")))
@@ -603,7 +621,7 @@ fn found_values(lua: Lua, found: Found) -> mlua::Result<MultiValue> {
     }
 }
 
-fn settings_table(lua: &Lua, settings: &BTreeMap<String, serde_json::Value>) -> mlua::Result<Table> {
+fn settings_table(lua: &Lua, settings: &Settings) -> mlua::Result<Table> {
     let table = lua.create_table()?;
     for (name, value) in settings {
         table.set(name.as_str(), match value {

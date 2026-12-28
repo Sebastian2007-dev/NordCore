@@ -96,6 +96,9 @@ public sealed class ModLibrary
 
     public IReadOnlyList<Mod> Mods => _mods;
 
+    /// <summary>Skyrims Data-Ordner. Aus ihm stammen die Vorlagen für eigene Gegenstände.</summary>
+    internal string? GameData { get; set; }
+
     /// <summary>Zählt jede Änderung, damit andere ihre Zwischenstände verwerfen können.</summary>
     internal int Changes { get; private set; }
 
@@ -226,12 +229,13 @@ public sealed class ModLibrary
             var files = Path.Combine(staging, "files");
             Directory.CreateDirectory(files);
             var hash = fill(files);
+            string[] built = analysis.Package is { } package ? [.. BuildItems(files, package.Id)] : [];
             var legacy = LegacyContent.Convert(files, analysis.Files.Select(file => file.Target).ToList(), progress, cancel);
             progress?.Report(new ImportProgress(ImportStep.Finish, 1, 1, analysis.Files.Count, analysis.Files.Count, ""));
             var mod = new Mod(
                 id, analysis.Name, analysis.Version, analysis.Author, Path.GetFileName(archive), hash, replaced?.Imported ?? DateTime.UtcNow,
-                analysis.Files.Select(file => file.Target).ToList(),
-                analysis.Plugins.Select(plugin => ModPlugin.Read(Path.Combine(files, plugin))).ToList(),
+                [.. analysis.Files.Select(file => file.Target), .. built],
+                analysis.Plugins.Concat(built).Select(plugin => ModPlugin.Read(Path.Combine(files, plugin))).ToList(),
                 analysis.Skipped.ToList(), analysis.Hints.ToList(), analysis.Choices?.ToList(),
                 Path.GetFullPath(archive), replaced is null ? 0 : replaced.Revision + 1, analysis.Package, legacy);
             JsonFile.Write(Path.Combine(staging, "mod.json"), mod);
@@ -252,6 +256,17 @@ public sealed class ModLibrary
         {
             TryDelete(staging);
             throw;
+        }
+    }
+
+    private IEnumerable<string> BuildItems(string files, string package)
+    {
+        var source = Path.Combine(files, SafePath.Normalize(SkMod.ItemsOf(package)));
+        if (File.Exists(source))
+        {
+            var game = new GameRecords(Path.Combine(GameData ?? "", GameRecords.FileName));
+            File.WriteAllBytes(Path.Combine(files, CustomItems.PluginOf(package)), CustomItems.Build(File.ReadAllBytes(source), game));
+            yield return CustomItems.PluginOf(package);
         }
     }
 

@@ -256,3 +256,19 @@ Braucht eine Mod andere, die schon importiert, aber aus sind, schaltet NordCore 
 - **Tippfehler halten an, fehlende Plugins nicht:** Ein falscher Name ist ein Fehler der Mod, eine nicht installierte Mod dagegen normal.
 - **18 Ereignisse,** abgelesen am Programmcode: Skyrims eigene VM meldet sich für dieselben an, und ihre Typinformationen nennen sie beim Namen. NordCore hört nur zu, wo genau dieser Empfänger schon angemeldet ist.
 - **Nachrichten zwischen Mods** mit der Kennung des Absenders davor, damit sich gleiche Namen nicht treffen. Zugestellt wird im nächsten Takt und als Kopie: Zwei Mods, die einander antworten, können das Spiel so nicht anhalten.
+
+## 2026-12-28: Eigene Gegenstände aus einer Textdatei
+
+- **Was:** Eine `items.json` in der `.skmod` beschreibt Gegenstände, NordCore baut daraus beim Import ein leichtes Plugin. So braucht niemand das Creation Kit.
+- **Vorlage kopieren statt alles angeben:** Der Eintrag kommt aus der `Skyrim.esm` des Spielers. Daten von Bethesda liegen weder im Repo noch in der `.skmod`, und niemand muss die vielen Felder kennen.
+- **Nur Skyrim.esm als Quelle:** Sie ist immer da. Vorlagen aus Erweiterungen oder Mods würden das Plugin von ihnen abhängig machen.
+- **Fertig gebaut statt zur Laufzeit erzeugt:** Skyrim, Spielstände und Ladereihenfolge behandeln das Plugin wie jedes andere, auch ohne den Spielteil von NordCore.
+- **Nummern hängen am Namen,** nicht an der Reihenfolge, damit Spielstände neue Fassungen der Mod überstehen.
+
+## 2026-12-28: Einstellungen einer Mod in NordCore ändern
+
+- **Was:** Aus `settings` in der `mod.json` macht NordCore von selbst ein Fenster. Wer eine Mod schreibt, muss dafür nichts programmieren, einfache Werte ohne Beschreibung gehen weiterhin.
+- **Je Profil und nur Abweichungen:** `settings.json` im Profil enthält nur, was vom Standardwert abweicht. Verbessert ein Update einen Standardwert, gilt er für alle, die ihn nie geändert haben. Neue Profile beginnen mit den Standardwerten.
+- **Die mod.json bleibt unverändert,** die Werte kommen als eigene Datei nach `Data/NordCore/Mods/settings.json`.
+- **Doppelt geprüft:** Auch der Spielteil prüft die Werte und nimmt sonst den Standardwert, denn nach einem Update der Mod können alte Werte unpassend sein.
+- **Nach dem Entfernen einer Mod bleiben ihre Werte im Profil** und gelten wieder, wenn sie zurückkommt.

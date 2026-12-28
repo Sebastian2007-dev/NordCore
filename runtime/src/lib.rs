@@ -9,3 +9,4 @@ pub mod names;
 mod papyrus;
 mod plugin;
 mod report;
+mod settings;

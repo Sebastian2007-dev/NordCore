@@ -1,0 +1,42 @@
+[
+  {
+    "id": "FrostForgeBlade",
+    "name": "Frostklinge",
+    "like": "SteelSword",
+    "damage": 14,
+    "speed": 1.1,
+    "weight": 8,
+    "value": 450,
+    "description": "Der Stahl bleibt kalt, selbst neben der Esse.",
+    "enchantment": "EnchWeaponFrostDamage02",
+    "charge": 1500,
+    "recipe": { "at": "forge", "needs": { "IngotSteel": 3, "FrostSalts": 1, "LeatherStrips": 2 } },
+    "improve": { "IngotSteel": 1 }
+  },
+  {
+    "id": "FrostForgeHelmet",
+    "name": "Helm der Frostschmiede",
+    "like": "ArmorIronHelmet",
+    "armor": 19,
+    "weight": 4,
+    "value": 200,
+    "recipe": { "at": "forge", "needs": { "IngotIron": 2, "FrostSalts": 1 } },
+    "improve": { "IngotIron": 1 }
+  },
+  {
+    "id": "FrostForgePotion",
+    "name": "Glühwein aus Winterfeste",
+    "like": "RestoreHealth01",
+    "strength": 60,
+    "weight": 0.3,
+    "value": 35,
+    "recipe": { "at": "cooking", "needs": { "FoodWineAlto": 1, "JazBay": 1 }, "count": 2 }
+  },
+  {
+    "id": "FrostForgeBook",
+    "name": "Notizen einer Frostschmiedin",
+    "like": "Book0ArgonianAccountBook3",
+    "value": 5,
+    "text": "Die Klinge: drei Barren Stahl, Frostsalz und zwei Lederstreifen, an jeder Schmiede.\n\nDer Helm: zwei Barren Eisen und wieder Frostsalz.\n\nUnd gegen kalte Finger: Alto-Wein mit Jazbay-Trauben, am Kochtopf. Reicht für zwei."
+  }
+]

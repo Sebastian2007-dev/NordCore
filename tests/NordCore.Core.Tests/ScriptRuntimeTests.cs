@@ -75,6 +75,7 @@ public sealed class ScriptRuntimeTests : IDisposable
     [InlineData("BountyHunter")]
     [InlineData("GodMode")]
     [InlineData("ApiCheck")]
+    [InlineData("FrostForge")]
     public void Beispiel_im_Archiv_entspricht_dem_Ordner(string example)
     {
         using var archive = ModArchive.Open(Path.Combine(Root(), "examples", example + ".skmod"));

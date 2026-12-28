@@ -1,0 +1,9 @@
+{
+  "skmod": 1,
+  "id": "frost-forge",
+  "name": "Frostschmiede",
+  "version": "1.0",
+  "author": "NordCore",
+  "description": "Eine Klinge, ein Helm, ein Trank und ein Buch, ganz ohne Creation Kit. Das Buch bekommst du geschenkt, darin steht, wie du den Rest herstellst.",
+  "needs": ["skse"]
+}

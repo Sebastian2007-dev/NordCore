@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace NordCore.Core;
@@ -14,6 +15,7 @@ public sealed class ModManager
     internal const string ListName = "mods.json";
     internal const string BodyName = "body.json";
     internal const string OrderName = "order.json";
+    internal const string SettingsName = "settings.json";
     private const string PlayName = "play.json";
 
     private readonly ProfileStore _profiles;
@@ -49,6 +51,7 @@ public sealed class ModManager
         GameVersion = gameVersion;
         _profiles = profiles;
         _library = library;
+        _library.GameData = deployer.DataFolder;
         _deployer = deployer;
     }
 
@@ -119,6 +122,85 @@ public sealed class ModManager
 
         Log.Write($"Körperform: {choice?.Preset ?? "keine"}, Profil {_profiles.Active.Name}");
         Deploy(Mods);
+    }
+
+    // Je Mod nur, was vom Standardwert abweicht. So gelten neue Standardwerte einer Mod auch nach einem Update.
+    private string SettingsFile => Path.Combine(_profiles.ProfileFolder(_profiles.Active), SettingsName);
+
+    private Dictionary<string, Dictionary<string, JsonElement>> ReadSettings() =>
+        JsonFile.Read<Dictionary<string, Dictionary<string, JsonElement>>>(SettingsFile) ?? [];
+
+    /// <summary>Was sich an dieser Mod einstellen lässt.</summary>
+    public IReadOnlyList<ModSetting> SettingsOf(Mod mod)
+    {
+        if (!SkMod.HasScripts(mod.Files) || SkMod.ManifestOf(mod) is not { } manifest)
+        {
+            return [];
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(Encoding.UTF8.GetString(File.ReadAllBytes(_library.FileOf(mod, manifest))).TrimStart('\uFEFF'));
+            return ModSettings.Read(document.RootElement);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
+        {
+            Log.Write($"Einstellungen nicht lesbar: {mod.Name}: {e.Message}");
+            return [];
+        }
+    }
+
+    /// <summary>Die Werte, die im aktiven Profil gelten.</summary>
+    public IReadOnlyDictionary<string, object> SettingValuesOf(Mod mod)
+    {
+        var changed = ReadSettings().GetValueOrDefault(mod.Package?.Id ?? "");
+        return SettingsOf(mod).ToDictionary(setting => setting.Id, setting =>
+            changed is not null && changed.TryGetValue(setting.Id, out var value) && setting.Accept(ModSettings.ValueOf(value)) is { } accepted ? accepted : setting.Default);
+    }
+
+    /// <summary>Merkt sich die Werte für das aktive Profil. Fehlende und unpassende gelten als Standardwert.</summary>
+    public void SetSettings(Mod mod, IReadOnlyDictionary<string, object> values)
+    {
+        if (mod.Package is not { } package)
+        {
+            return;
+        }
+
+        var before = ReadSettings();
+        var after = new Dictionary<string, Dictionary<string, JsonElement>>(before);
+        after.Remove(package.Id);
+        var changed = SettingsOf(mod).Where(setting => values.TryGetValue(setting.Id, out var value) && setting.Accept(value) is { } accepted && !accepted.Equals(setting.Default))
+            .ToDictionary(setting => setting.Id, setting => JsonSerializer.SerializeToElement(setting.Accept(values[setting.Id])));
+        if (changed.Count > 0)
+        {
+            after[package.Id] = changed;
+        }
+
+        try
+        {
+            WriteSettings(after);
+            Deploy(Mods);
+        }
+        catch
+        {
+            WriteSettings(before);
+            Deploy(Mods);
+            throw;
+        }
+
+        Log.Write($"Einstellungen geändert: {mod.Name}, {changed.Count} eigene Werte, Profil {_profiles.Active.Name}");
+    }
+
+    private void WriteSettings(Dictionary<string, Dictionary<string, JsonElement>> settings)
+    {
+        if (settings.Count == 0)
+        {
+            File.Delete(SettingsFile);
+        }
+        else
+        {
+            JsonFile.Write(SettingsFile, settings);
+        }
     }
 
     private bool NeedsAnimations => Mods.Any(entry => entry.Enabled && entry.Mod.HasAnimations);
@@ -528,6 +610,12 @@ public sealed class ModManager
         {
             var runtime = _runtime!.ToDeploy();
             files[runtime.Target] = runtime;
+            if (File.Exists(SettingsFile))
+            {
+                // Der Hash gehört zur Kennung, damit geänderte Werte die alten im Spielordner ersetzen.
+                var hash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(SettingsFile)))[..12].ToLowerInvariant();
+                files[SkMod.SettingsTarget] = new DeployFile(SkMod.SettingsTarget, $"nordcore-settings-{hash}", SettingsFile);
+            }
         }
 
         return files;
@@ -684,6 +772,7 @@ public sealed class ModManager
         JsonFile.Write(ListFile(profile), Read(profile) with { Mods = entries.Select(entry => new Item(entry.Mod.Id, entry.Enabled)).ToList() });
         JsonFile.Write(Path.Combine(_profiles.ProfileFolder(profile), OrderName), list.Rules);
         File.Delete(Path.Combine(_profiles.ProfileFolder(profile), BodyName));
+        File.Delete(Path.Combine(_profiles.ProfileFolder(profile), SettingsName));
         _profiles.Activate(profile);
         if (list.Body is { } body && ReadBodies().Presets.Any(preset => preset.Name == body.Preset))
         {
@@ -704,6 +793,7 @@ public sealed class ModManager
         JsonFile.Write(ListFile(profile), Read(profile) with { Mods = entries.Select(entry => new Item(entry.Mod.Id, entry.Enabled && entry.Mod.IsTool)).ToList() });
         File.Delete(Path.Combine(_profiles.ProfileFolder(profile), BodyName));
         File.Delete(Path.Combine(_profiles.ProfileFolder(profile), OrderName));
+        File.Delete(Path.Combine(_profiles.ProfileFolder(profile), SettingsName));
         return profile;
     }
 

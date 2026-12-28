@@ -156,3 +156,17 @@ Nach jeder Sitzung kurz notieren: Was funktioniert, was ist offen, womit geht es
 - **Geprüft:** Adressen, Prüfwerte und Namen gegen das installierte Spiel, ohne es zu starten (`NORDCORE_GAME` auf den Spielordner setzen, dann `runtime\cargo.cmd test`). Rund 90.000 Namen, gelesen in unter einer Sekunde.
 - **Offen:** Die neuen Ereignisse, `send`, Namen, `saved` und `on_key` sind noch nicht im Spiel gelaufen. Eine neuere Skyrim-Version als 1.7.104 ist nur nachgebaut getestet.
 - **Nächste Quest:** API-Prüfung im Spiel laufen lassen, danach Einstellungen einer Mod in NordCore ändern.
+
+## 2026-12-28: Eigene Gegenstände
+
+- **Neu:** `items.json` in der `.skmod` mit Waffen, Rüstungen, Pfeilen, Tränken, Büchern und Verschiedenem samt Rezepten. Dazu die Beispiel-Mod [Frostschmiede](../examples/FrostForge).
+- **Geprüft:** Das Plugin der Frostschmiede wurde mit der echten `Skyrim.esm` gebaut und mit einem zweiten, unabhängigen Programm gelesen. Zutaten, Werkbänke und Werte stimmen.
+- **Offen:** Noch nicht im echten Spiel geladen.
+- **Nächste Quest:** Einstellungen einer Mod in NordCore ändern.
+
+## 2026-12-28: Einstellungen einer Mod
+
+- **Neu:** Der Knopf „Einstellungen“ im Fenster „Mods“ zeigt, was eine `.skmod` unter `settings` anbietet: Schalter, Zahlen, Texte, Auswahl und Tasten, je Profil eigens. Bounty Hunter 1.2 und API-Prüfung 1.1 nutzen das.
+- **Geprüft:** Speichern, Profilwechsel, Update der Mod und unpassende Werte in App und Spielteil, das Fenster unsichtbar gerendert.
+- **Offen:** Noch nicht im echten Spiel ausprobiert. Geteilte Mod-Listen enthalten die Einstellungen noch nicht.
+- **Nächste Quest:** API-Prüfung, Frostschmiede und geänderte Einstellungen im Spiel ausprobieren.
