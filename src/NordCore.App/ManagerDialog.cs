@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Threading;
 using Microsoft.Win32;
 using NordCore.Core;
 
@@ -170,6 +171,19 @@ public abstract class ManagerDialog(ModManager manager) : Window
         IsHitTestVisible = false;
         Mouse.OverrideCursor = Cursors.Wait;
         Exception? error = null;
+        // Erst nach einer Sekunde, damit bei kleinen Mods nichts aufblitzt.
+        var start = DateTime.UtcNow;
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        timer.Tick += (_, _) =>
+        {
+            if (DateTime.UtcNow - start is { TotalSeconds: >= 1 } time)
+            {
+                ErrorBlock.Text = (Manager.DeployProgress is { } progress
+                    ? $"Dateien im Spiel werden angepasst: {progress.Done:N0} von {progress.Total:N0}"
+                    : "Änderung wird übernommen …") + $"  ·  läuft seit {ImportWatch.Clock(time)}";
+            }
+        };
+        timer.Start();
         try
         {
             await Task.Run(action);
@@ -180,6 +194,8 @@ public abstract class ManagerDialog(ModManager manager) : Window
         }
         finally
         {
+            timer.Stop();
+            ErrorBlock.Text = "";
             Mouse.OverrideCursor = null;
             _busy = false;
             IsHitTestVisible = true;

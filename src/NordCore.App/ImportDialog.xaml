@@ -10,7 +10,12 @@
             <Button x:Name="OtherButton" Content="Anderes Archiv" Margin="0,0,26,0" Visibility="Collapsed" Click="Other_Click" />
             <Button x:Name="CancelButton" Content="Abbrechen" IsCancel="True" />
         </StackPanel>
-        <ProgressBar x:Name="Progress" DockPanel.Dock="Bottom" Maximum="1" Margin="0,18,0,0" />
+        <TextBlock x:Name="PatienceText" DockPanel.Dock="Bottom" Visibility="Collapsed" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,16,0,0" />
+        <TextBlock x:Name="FileText" DockPanel.Dock="Bottom" Visibility="Collapsed" Foreground="{StaticResource MutedBrush}" FontSize="14" TextTrimming="CharacterEllipsis" TextAlignment="Center" Margin="0,4,0,0" />
+        <TextBlock x:Name="TimeText" DockPanel.Dock="Bottom" Visibility="Collapsed" TextAlignment="Center" Margin="0,4,0,0" />
+        <TextBlock x:Name="AmountText" DockPanel.Dock="Bottom" Visibility="Collapsed" TextAlignment="Center" Margin="0,10,0,0" />
+        <ProgressBar x:Name="Progress" DockPanel.Dock="Bottom" Maximum="1" Margin="0,8,0,0" />
+        <TextBlock x:Name="StepText" DockPanel.Dock="Bottom" Visibility="Collapsed" FontSize="21" TextAlignment="Center" Margin="0,18,0,0" />
         <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
             <StackPanel>
                 <TextBlock x:Name="NameText" FontSize="27" TextWrapping="Wrap" TextAlignment="Center" />

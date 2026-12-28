@@ -183,12 +183,15 @@ public sealed class ModManager
         }
     }
 
+    /// <summary>Wie viele Dateien gerade im Spiel eingesetzt oder entfernt sind. Null, wenn nichts läuft.</summary>
+    public (int Done, int Total)? DeployProgress => _deployer.Progress;
+
     private sealed record Known((string, int, int) State, IReadOnlyList<ModEntry> Entries);
 
     private Known? _known;
     private int _writes;
 
-    public Mod Import(ModArchive archive, ModAnalysis analysis, IProgress<double>? progress = null, CancellationToken cancel = default)
+    public Mod Import(ModArchive archive, ModAnalysis analysis, IProgress<ImportProgress>? progress = null, CancellationToken cancel = default)
     {
         // Vorher festhalten, damit die neue Mod sicher am Ende steht.
         var entries = Mods;
@@ -198,7 +201,7 @@ public sealed class ModManager
     /// <summary>Entpackt eine Mod mit Auswahl-Installer. Danach folgen OpenInstaller und Import.</summary>
     /// <param name="replaced">Die Mod, die neu installiert wird.</param>
     public UnpackedMod Unpack(
-        ModArchive archive, IProgress<double>? progress = null, CancellationToken cancel = default, Mod? replaced = null) =>
+        ModArchive archive, IProgress<ImportProgress>? progress = null, CancellationToken cancel = default, Mod? replaced = null) =>
         _library.Unpack(archive, progress, cancel, replaced);
 
     /// <summary>Bei einer Neuinstallation ist die bisherige Auswahl vorgegeben.</summary>
@@ -210,21 +213,22 @@ public sealed class ModManager
         return installer;
     }
 
-    public Mod Import(UnpackedMod unpacked, ModAnalysis resolved)
+    public Mod Import(UnpackedMod unpacked, ModAnalysis resolved, IProgress<ImportProgress>? progress = null, CancellationToken cancel = default)
     {
         var entries = Mods;
-        return Register(_library.Import(unpacked, resolved), entries);
+        return Register(_library.Import(unpacked, resolved, progress: progress, cancel: cancel), entries);
     }
 
     /// <summary>
     /// Ersetzt eine Mod durch eine frisch entpackte. Platz und Schalter bleiben in allen Profilen erhalten.
     /// Schlägt etwas fehl, gilt wieder der bisherige Stand.
     /// </summary>
-    public Mod Reinstall(Mod mod, ModArchive archive, ModAnalysis analysis, IProgress<double>? progress = null, CancellationToken cancel = default) =>
+    public Mod Reinstall(Mod mod, ModArchive archive, ModAnalysis analysis, IProgress<ImportProgress>? progress = null, CancellationToken cancel = default) =>
         Reinstall(mod, analysis, apply => _library.Import(archive, analysis, progress, cancel, mod, apply));
 
-    public Mod Reinstall(Mod mod, UnpackedMod unpacked, ModAnalysis resolved) =>
-        Reinstall(mod, resolved, apply => _library.Import(unpacked, resolved, mod, apply));
+    public Mod Reinstall(
+        Mod mod, UnpackedMod unpacked, ModAnalysis resolved, IProgress<ImportProgress>? progress = null, CancellationToken cancel = default) =>
+        Reinstall(mod, resolved, apply => _library.Import(unpacked, resolved, mod, apply, progress, cancel));
 
     private Mod Reinstall(Mod mod, ModAnalysis analysis, Func<Action, Mod> replace)
     {

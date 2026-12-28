@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.IO.Hashing;
 using System.Text.RegularExpressions;
 
 namespace NordCore.Core;
@@ -216,22 +217,22 @@ internal sealed class RuleCondition(string text, RuleContext context)
             }
         }
 
-        var crc = uint.MaxValue;
+        var crc = new Crc32();
         using (var stream = File.OpenRead(path))
         {
             var buffer = new byte[256 * 1024];
             for (int read; (read = stream.Read(buffer)) > 0;)
             {
-                crc = Crc32.Append(crc, buffer.AsSpan(0, read));
+                crc.Append(buffer.AsSpan(0, read));
             }
         }
 
         lock (Checksums)
         {
-            Checksums[path] = (info.Length, info.LastWriteTimeUtc, ~crc);
+            Checksums[path] = (info.Length, info.LastWriteTimeUtc, crc.GetCurrentHashAsUInt32());
         }
 
-        return ~crc;
+        return crc.GetCurrentHashAsUInt32();
     }
 
     // Plugins haben kein Versionsfeld, viele nennen sie in der Beschreibung.

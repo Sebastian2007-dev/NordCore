@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using System.Security.Cryptography;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
@@ -104,7 +105,7 @@ public sealed class ModLibrary
     /// <param name="replaced">Diese Mod wird ersetzt und behält ihre Kennung.</param>
     /// <param name="apply">Setzt die ersetzte Mod ein. Schlägt das fehl, bleibt die bisherige.</param>
     public Mod Import(
-        ModArchive archive, ModAnalysis analysis, IProgress<double>? progress = null, CancellationToken cancel = default,
+        ModArchive archive, ModAnalysis analysis, IProgress<ImportProgress>? progress = null, CancellationToken cancel = default,
         Mod? replaced = null, Action? apply = null)
     {
         if (analysis.Problem is { } problem)
@@ -112,53 +113,93 @@ public sealed class ModLibrary
             throw new InvalidDataException(problem);
         }
 
-        var hash = RequireNew(archive, replaced);
         RequireSpace(analysis.Files.Sum(file => file.Size));
-        return Store(analysis, archive.FullPath, hash, replaced, apply, folder => archive.Extract(
-            analysis.Files.ToDictionary(file => file.Source, file => file.Target), folder, progress, cancel));
+        return Store(analysis, archive.FullPath, replaced, apply, progress, cancel, folder => WhileHashing(archive, replaced, cancel, stop => archive.Extract(
+            analysis.Files.ToDictionary(file => file.Source, file => file.Target), folder, progress, stop)));
     }
 
     /// <summary>
     /// Entpackt ein Archiv mit Auswahl-Installer vollständig. Bei zusammenhängend gepackten Archiven liegen
     /// Fragen und Bilder oft ganz hinten, einzeln gelesen würde alles doppelt entpackt.
     /// </summary>
-    public UnpackedMod Unpack(ModArchive archive, IProgress<double>? progress = null, CancellationToken cancel = default, Mod? replaced = null)
+    public UnpackedMod Unpack(ModArchive archive, IProgress<ImportProgress>? progress = null, CancellationToken cancel = default, Mod? replaced = null)
     {
-        var hash = RequireNew(archive, replaced);
         RequireSpace(archive.Files.Sum(file => file.Size));
-        var unpacked = new UnpackedMod(Path.Combine(_root, $"{StagingPrefix}{Guid.NewGuid():N}"), archive.FullPath, hash);
+        var folder = Path.Combine(_root, $"{StagingPrefix}{Guid.NewGuid():N}");
         try
         {
-            Directory.CreateDirectory(unpacked.Folder);
-            archive.Extract(archive.Files.ToDictionary(file => file.Path, file => file.Path), unpacked.Folder, progress, cancel);
-            return unpacked;
+            Directory.CreateDirectory(folder);
+            var hash = WhileHashing(archive, replaced, cancel, stop =>
+                archive.Extract(archive.Files.ToDictionary(file => file.Path, file => file.Path), folder, progress, stop));
+            return new UnpackedMod(folder, archive.FullPath, hash);
         }
         catch
         {
-            unpacked.Dispose();
+            TryDelete(folder);
             throw;
         }
     }
 
     /// <summary>Übernimmt die ausgewählten Dateien aus einem entpackten Archiv.</summary>
-    public Mod Import(UnpackedMod unpacked, ModAnalysis resolved, Mod? replaced = null, Action? apply = null) =>
-        Store(resolved, unpacked.ArchivePath, unpacked.ArchiveHash, replaced, apply, folder =>
+    public Mod Import(UnpackedMod unpacked, ModAnalysis resolved, Mod? replaced = null, Action? apply = null,
+        IProgress<ImportProgress>? progress = null, CancellationToken cancel = default) =>
+        Store(resolved, unpacked.ArchivePath, replaced, apply, progress, cancel, folder =>
         {
             foreach (var group in resolved.Files.GroupBy(file => file.Source, StringComparer.OrdinalIgnoreCase))
             {
-                // Eine Quelle kann mehrere Ziele haben. Kopieren statt verschieben, damit nach einem Fehler nichts fehlt.
+                // Eine Quelle kann mehrere Ziele haben. Verlinken statt verschieben, damit nach einem Fehler nichts fehlt.
                 foreach (var file in group)
                 {
                     var target = Path.Combine(folder, SafePath.Normalize(file.Target));
                     Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                    File.Copy(Path.Combine(unpacked.Folder, file.Source), target);
+                    ModDeployer.LinkOrCopy(Path.Combine(unpacked.Folder, SafePath.Normalize(file.Source)), target);
                 }
             }
+
+            return unpacked.ArchiveHash;
         });
 
-    private string RequireNew(ModArchive archive, Mod? replaced)
+    // Die Prüfsumme eines großen Archivs dauert, deshalb entsteht sie neben dem Entpacken. Ist die Mod schon da, endet beides.
+    private string WhileHashing(ModArchive archive, Mod? replaced, CancellationToken cancel, Action<CancellationToken> extract)
     {
-        var hash = HashOf(archive.FullPath);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        var hash = Task.Run(() =>
+        {
+            try
+            {
+                return RequireNew(archive, replaced, stop.Token);
+            }
+            catch
+            {
+                stop.Cancel();
+                throw;
+            }
+        });
+        try
+        {
+            extract(stop.Token);
+        }
+        catch (Exception e)
+        {
+            stop.Cancel();
+            try
+            {
+                hash.GetAwaiter().GetResult();
+            }
+            catch (OperationCanceledException)
+            {
+                // Dann zählt der Fehler beim Entpacken.
+            }
+
+            ExceptionDispatchInfo.Throw(e);
+        }
+
+        return hash.GetAwaiter().GetResult();
+    }
+
+    private string RequireNew(ModArchive archive, Mod? replaced, CancellationToken cancel)
+    {
+        var hash = HashOf(archive.FullPath, cancel);
         return _mods.Find(mod => mod.ArchiveHash == hash && mod.Id != replaced?.Id) is { } known
             ? throw new InvalidDataException($"Dieses Archiv ist schon importiert: {known.Name}. Du kannst sie dort neu installieren.")
             : hash;
@@ -173,7 +214,10 @@ public sealed class ModLibrary
         }
     }
 
-    private Mod Store(ModAnalysis analysis, string archive, string hash, Mod? replaced, Action? apply, Action<string> fill)
+    // fill füllt den Ordner und liefert die Prüfsumme des Archivs.
+    private Mod Store(
+        ModAnalysis analysis, string archive, Mod? replaced, Action? apply,
+        IProgress<ImportProgress>? progress, CancellationToken cancel, Func<string, string> fill)
     {
         var id = replaced?.Id ?? Guid.NewGuid().ToString("N")[..8];
         var staging = Path.Combine(_root, $"{StagingPrefix}{Guid.NewGuid():N}");
@@ -181,8 +225,9 @@ public sealed class ModLibrary
         {
             var files = Path.Combine(staging, "files");
             Directory.CreateDirectory(files);
-            fill(files);
-            var legacy = LegacyContent.Convert(files, analysis.Files.Select(file => file.Target));
+            var hash = fill(files);
+            var legacy = LegacyContent.Convert(files, analysis.Files.Select(file => file.Target).ToList(), progress, cancel);
+            progress?.Report(new ImportProgress(ImportStep.Finish, 1, 1, analysis.Files.Count, analysis.Files.Count, ""));
             var mod = new Mod(
                 id, analysis.Name, analysis.Version, analysis.Author, Path.GetFileName(archive), hash, replaced?.Imported ?? DateTime.UtcNow,
                 analysis.Files.Select(file => file.Target).ToList(),
@@ -287,10 +332,18 @@ public sealed class ModLibrary
         }
     }
 
-    internal static string HashOf(string file)
+    internal static string HashOf(string file, CancellationToken cancel = default)
     {
         using var stream = File.OpenRead(file);
-        return Convert.ToHexString(SHA256.HashData(stream));
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var buffer = new byte[1 << 20];
+        for (int read; (read = stream.Read(buffer)) > 0;)
+        {
+            cancel.ThrowIfCancellationRequested();
+            hash.AppendData(buffer, 0, read);
+        }
+
+        return Convert.ToHexString(hash.GetHashAndReset());
     }
 
     internal static void TryDelete(string folder)

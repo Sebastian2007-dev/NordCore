@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.IO;
 using System.Windows;
+using System.Windows.Shell;
+using System.Windows.Threading;
 using NordCore.Core;
 
 namespace NordCore.App;
@@ -19,6 +21,7 @@ public partial class ImportDialog : Window
     private ModAnalysis? _analysis;
     private UnpackedMod? _unpacked;
     private bool _busy;
+    private ImportWatch? _watch;
 
     /// <param name="replaced">Diese Mod wird neu installiert, statt eine weitere anzulegen.</param>
     /// <param name="choices">Vorgabe für den Auswahl-Installer, etwa aus einer Mod-Liste.</param>
@@ -92,21 +95,21 @@ public partial class ImportDialog : Window
 
         if (analysis.HasInstaller)
         {
-            var unpacked = _archive!.Files.Sum(file => file.Size) / 1024 / 1024;
+            var unpacked = _archive!.Files.Sum(file => file.Size);
             ShowText(
-                $"Bei dieser Mod kannst du auswählen, was installiert wird. NordCore entpackt sie zuerst ({unpacked} MB), danach folgen die Fragen."
-                    + (unpacked > 500 ? "\nBei dieser Größe dauert das einen Moment." : ""),
+                $"Bei dieser Mod kannst du auswählen, was installiert wird. NordCore entpackt sie zuerst ({ImportWatch.SizeOf(unpacked)}), danach folgen die Fragen."
+                    + (unpacked > 500L << 20 ? "\nBei dieser Größe dauert das einen Moment." : ""),
                 "", "");
             ShowButtons(true);
             return;
         }
 
-        var size = analysis.Files.Sum(file => file.Size) / 1024.0 / 1024.0;
+        var size = analysis.Files.Sum(file => file.Size);
         var folders = analysis.Files.Where(file => file.Target.Contains('/') && !file.Target.StartsWith('@')).Select(file => file.Target.Split('/')[0].ToLowerInvariant())
             .Distinct().Order().ToList();
         var plugins = analysis.Plugins.ToList();
         ShowText(
-            (analysis.Package?.Description is { } description ? description + "\n\n" : "") + $"{analysis.Files.Count} {(analysis.Files.Count == 1 ? "Datei" : "Dateien")}, {(size < 0.1 ? "unter 0,1" : size.ToString("0.#"))} MB"
+            (analysis.Package?.Description is { } description ? description + "\n\n" : "") + $"{analysis.Files.Count} {(analysis.Files.Count == 1 ? "Datei" : "Dateien")}, {ImportWatch.SizeOf(size)}"
                 + (plugins.Count == 0 ? "" : $"\nPlugins: {string.Join(", ", plugins)}")
                 + (folders.Count == 0 ? "" : $"\nOrdner: {string.Join(", ", folders)}"),
             string.Join("\n", HintsOf(analysis)),
@@ -164,7 +167,7 @@ public partial class ImportDialog : Window
         ShowButtons(false);
         OtherButton.Visibility = Visibility.Collapsed;
         Progress.Visibility = Visibility.Visible;
-        var progress = new Progress<double>(value => Progress.Value = value);
+        var progress = StartWatch();
         await Run(async () =>
         {
             Imported = _analysis!.HasInstaller
@@ -181,7 +184,7 @@ public partial class ImportDialog : Window
     }
 
     // Liefert null, wenn der Nutzer die Auswahl abbricht. Das Entpackte bleibt dann für einen neuen Versuch liegen.
-    private async Task<Mod?> ImportWithChoices(IProgress<double> progress)
+    private async Task<Mod?> ImportWithChoices(IProgress<ImportProgress> progress)
     {
         var archive = _archive!;
         _unpacked ??= await Task.Run(() => _manager.Unpack(archive, progress, _cancel.Token, _replaced));
@@ -193,6 +196,8 @@ public partial class ImportDialog : Window
         }
         else
         {
+            // Während der Auswahl wartet NordCore, dann soll keine Zeit laufen.
+            StopWatch();
             var dialog = new FomodDialog(installer, resolved) { Owner = this };
             if (dialog.ShowDialog() != true)
             {
@@ -201,12 +206,12 @@ public partial class ImportDialog : Window
             }
 
             resolved = dialog.Result!;
+            progress = StartWatch();
         }
 
-        Progress.IsIndeterminate = true;
         return await Task.Run(() => _replaced is null
-            ? _manager.Import(_unpacked, resolved)
-            : _manager.Reinstall(_replaced, _unpacked, resolved));
+            ? _manager.Import(_unpacked, resolved, progress, _cancel.Token)
+            : _manager.Reinstall(_replaced, _unpacked, resolved, progress, _cancel.Token));
     }
 
     private async Task Run(Func<Task> action)
@@ -228,6 +233,7 @@ public partial class ImportDialog : Window
         finally
         {
             _busy = false;
+            StopWatch();
             OtherButton.Visibility = _replaced is null ? Visibility.Collapsed : Visibility.Visible;
             // Ohne Knopf zum Importieren gibt es nichts mehr abzubrechen.
             CancelButton.Content = ImportButton.Visibility == Visibility.Visible ? "Abbrechen" : "Schließen";
@@ -237,6 +243,70 @@ public partial class ImportDialog : Window
             {
                 Close();
             }
+        }
+    }
+
+    // Fragt den Stand regelmäßig ab. So läuft die Uhr sichtbar weiter, auch wenn gerade nichts Neues kommt.
+    private ImportWatch StartWatch()
+    {
+        StopWatch();
+        var watch = _watch = new ImportWatch();
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        timer.Tick += (_, _) =>
+        {
+            if (_watch == watch)
+            {
+                ShowProgress(watch.Read(DateTime.UtcNow));
+            }
+            else
+            {
+                timer.Stop();
+            }
+        };
+        timer.Start();
+        ShowProgress(watch.Read(DateTime.UtcNow));
+        return watch;
+    }
+
+    private void StopWatch()
+    {
+        _watch = null;
+        ShowProgress(null);
+        if (Owner?.TaskbarItemInfo is { } taskbar)
+        {
+            taskbar.ProgressState = TaskbarItemProgressState.None;
+        }
+    }
+
+    internal void ShowProgress(ImportStatus? status)
+    {
+        if (status is not null && _cancel.IsCancellationRequested)
+        {
+            status = new ImportStatus("Wird abgebrochen und aufgeräumt …", null, "", "", "", "");
+        }
+
+        foreach (var (block, text) in new[]
+        {
+            (StepText, status?.Step), (AmountText, status?.Amount), (TimeText, status?.Time), (FileText, status?.File), (PatienceText, status?.Patience),
+        })
+        {
+            block.Text = text ?? "";
+            block.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        if (status is null)
+        {
+            return;
+        }
+
+        Progress.IsIndeterminate = status.Share is null;
+        Progress.Value = status.Share ?? 1;
+        if (Owner is not null)
+        {
+            // Auch wenn NordCore verkleinert ist, zeigt die Taskleiste, wie weit es ist.
+            Owner.TaskbarItemInfo ??= new TaskbarItemInfo();
+            Owner.TaskbarItemInfo.ProgressState = status.Share is null ? TaskbarItemProgressState.Indeterminate : TaskbarItemProgressState.Normal;
+            Owner.TaskbarItemInfo.ProgressValue = status.Share ?? 0;
         }
     }
 

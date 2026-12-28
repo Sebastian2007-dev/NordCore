@@ -21,6 +21,8 @@ public sealed class ModDeployer
     private readonly string _data;
     private readonly string _stateFile;
     private readonly string _replaced;
+    private volatile int _done;
+    private volatile int _total;
 
     private sealed record Entry(string Target, string ModId, long Size, DateTime Modified);
 
@@ -36,6 +38,9 @@ public sealed class ModDeployer
     }
 
     public string DataFolder => _data;
+
+    /// <summary>Wie viele Dateien gerade eingesetzt oder entfernt sind. Null, wenn nichts läuft.</summary>
+    public (int Done, int Total)? Progress => _total is > 0 and var total ? (_done, total) : null;
 
     /// <summary>Plugins in Data, die nicht von NordCore stammen, also Skyrim selbst und die Creations.</summary>
     public IReadOnlySet<string> ForeignPlugins()
@@ -74,14 +79,24 @@ public sealed class ModDeployer
         Save(new State(true, [.. state.Files, .. added.Values], folders));
 
         var rescue = Path.Combine(_replaced, $"{DateTime.Now:yyyy-MM-dd HH-mm-ss}");
-        foreach (var group in remove)
+        _done = 0;
+        _total = remove.Count + add.Count;
+        try
         {
-            TakeOut(group.Key, group, rescue);
+            Workers.Run(remove, Workers.Count, default, group =>
+            {
+                TakeOut(group.Key, group, rescue);
+                Interlocked.Increment(ref _done);
+            });
+            Workers.Run(add, Workers.Count, default, file =>
+            {
+                Place(file.Source, PathOf(file.Target));
+                Interlocked.Increment(ref _done);
+            });
         }
-
-        foreach (var file in add)
+        finally
         {
-            PutIn(file);
+            _total = 0;
         }
 
         var kept = state.Files.Where(entry => target.TryGetValue(entry.Target, out var file) && !added.ContainsKey(file));
@@ -131,16 +146,24 @@ public sealed class ModDeployer
         Log.Write($"Veränderte Datei gesichert: {target}");
     }
 
-    private void PutIn(DeployFile file)
-    {
-        Place(file.Source, PathOf(file.Target));
-    }
-
     /// <summary>Verlinkt große Spieldateien und kopiert alles andere.</summary>
     internal static void Place(string source, string target)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-        if (!LinkedTypes.Contains(Path.GetExtension(target)) || !CreateHardLink(target, source, 0))
+        if (LinkedTypes.Contains(Path.GetExtension(target)))
+        {
+            LinkOrCopy(source, target);
+        }
+        else
+        {
+            File.Copy(source, target);
+        }
+    }
+
+    /// <summary>Verlinken geht nur auf demselben Laufwerk, sonst wird kopiert.</summary>
+    internal static void LinkOrCopy(string source, string target)
+    {
+        if (!CreateHardLink(target, source, 0))
         {
             File.Copy(source, target);
         }

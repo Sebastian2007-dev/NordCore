@@ -116,3 +116,9 @@ Nach jeder Sitzung kurz notieren: Was funktioniert, was ist offen, womit geht es
 - **Funktioniert:** Modelle und Texturen für LE beim Import umwandeln. Geprüft mit einer Rüstungs-Mod (33 Modelle) und 39 weiteren alten Modellen: Punkte, Normalen und Gewichte wie bei NiflySharp, Aufbau und Tangenten wie bei Skyrims eigenen Modellen. NordCore startet Steam jetzt selbst und wartet darauf.
 - **Offen:** Beides im echten Spiel ansehen. Animationen, BSA-Archive, Gesichter, Frisuren und Partikel für LE fehlen noch.
 - **Nächste Quest:** alte BSA-Archive auspacken, danach Animationen.
+
+## 2026-12-28: Große Mods schneller und mit sichtbarem Fortschritt
+
+- **Funktioniert:** 7z-Archive entpackt jetzt der mitgelieferte 7-Zip-Kern, blockweise auf mehreren Kernen. Import und Aktivieren zeigen, wie weit sie sind. Geprüft mit einer echten Mod (7 GB, 23.909 Dateien, entpackt 33 GB): 11:40 statt rund 25 Minuten, beides bei stark ausgelastetem PC. Namen und 1500 verglichene Dateien stimmen mit dem alten Weg überein. Abbrechen räumt in wenigen Sekunden auf.
+- **Offen:** Das Aktivieren derselben Mod dauerte in einem Probe-Ordner rund eine Minute, das Herausnehmen eine halbe. 113 von 6550 alten Modellen derselben Mod ließen sich nicht umwandeln, fast alle wegen Partikeln.
+- **Nächste Quest:** alte Animationen umwandeln, danach alte BSA-Archive.

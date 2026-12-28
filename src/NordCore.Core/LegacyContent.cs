@@ -22,15 +22,20 @@ internal static class LegacyContent
 {
     private const uint LastLegacyArchive = 104;
 
+    // Es gibt Mods mit kaputten Modellen von mehreren GB, die in keinen Speicher passen.
+    private const long LargestFile = 1L << 30;
+
     /// <summary>Ändert nur die Kopie in NordCores Ablage. Was sich nicht umwandeln lässt, bleibt, wie es ist.</summary>
     /// <returns>Null, wenn nichts davon für LE gemacht ist.</returns>
-    public static LegacyReport? Convert(string folder, IEnumerable<string> files)
+    public static LegacyReport? Convert(
+        string folder, IReadOnlyCollection<string> files, IProgress<ImportProgress>? progress = null, CancellationToken cancel = default)
     {
         var (meshes, textures) = (0, 0);
         var (failed, animations, archives) = (new List<string>(), 0, new List<string>());
         var guard = new Lock();
+        var done = 0;
         // Große Texturen brauchen viel Speicher, deshalb nur wenige gleichzeitig.
-        Parallel.ForEach(files, new ParallelOptions { MaxDegreeOfParallelism = Math.Min(4, Environment.ProcessorCount) }, name =>
+        Workers.Run(files, Math.Min(4, Workers.Count), cancel, name =>
         {
             var file = Path.Combine(folder, name);
             switch (Path.GetExtension(name).ToLowerInvariant())
@@ -38,7 +43,7 @@ internal static class LegacyContent
                 case ".nif" when LegacyMesh.IsLegacy(ReadStart(file)):
                     try
                     {
-                        File.WriteAllBytes(file, LegacyMesh.Convert(File.ReadAllBytes(file)));
+                        Replace(file, LegacyMesh.Convert(ReadMesh(file)));
                         Interlocked.Increment(ref meshes);
                     }
                     catch (InvalidDataException e)
@@ -51,8 +56,8 @@ internal static class LegacyContent
                     }
 
                     break;
-                case ".dds" when LegacyTexture.IsLegacy(ReadStart(file)):
-                    File.WriteAllBytes(file, LegacyTexture.Convert(File.ReadAllBytes(file)));
+                case ".dds" when new FileInfo(file).Length <= LargestFile && LegacyTexture.IsLegacy(ReadStart(file)):
+                    Replace(file, LegacyTexture.Convert(File.ReadAllBytes(file)));
                     Interlocked.Increment(ref textures);
                     break;
                 // Havok nennt im Kopf, wie groß Zeiger sind: 4 Byte im alten Spiel, 8 im neuen.
@@ -68,6 +73,9 @@ internal static class LegacyContent
 
                     break;
             }
+
+            var count = Interlocked.Increment(ref done);
+            progress?.Report(new ImportProgress(ImportStep.Convert, count, files.Count, count, files.Count, name));
         });
 
         var open = new List<string>();
@@ -91,6 +99,17 @@ internal static class LegacyContent
 
         return meshes + textures + open.Count == 0 ? null : new LegacyReport(meshes, textures, open);
     }
+
+    // Neu anlegen statt überschreiben: Die Datei kann mit dem entpackten Archiv verlinkt sein.
+    private static void Replace(string file, byte[] content)
+    {
+        File.Delete(file);
+        File.WriteAllBytes(file, content);
+    }
+
+    private static byte[] ReadMesh(string file) => new FileInfo(file).Length <= LargestFile
+        ? File.ReadAllBytes(file)
+        : throw new InvalidDataException("Es ist zu groß.");
 
     private static byte[] ReadStart(string file)
     {

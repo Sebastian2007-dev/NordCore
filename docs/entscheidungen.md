@@ -205,3 +205,11 @@ Programme (`.exe`) unter `SKSE/Plugins` übernimmt NordCore jetzt, alle anderen 
 - **Lieber nennen als raten:** Gesichter, Frisuren, Partikel und einige Sonderformen wandelt er nicht um. Solche Dateien bleiben unverändert und stehen bei der Mod als Hinweis, ebenso alte Animationen und BSA-Archive.
 - **Plugins bleiben unverändert.** Das alte Format (Form 43) liest die Special Edition meist richtig. Sicher ist das nicht bei jeder Mod.
 - **Weitergeben:** Umgewandelte Mods anderer darf man nur mit deren Erlaubnis verbreiten.
+
+## 2026-12-28: Große Mods schneller importieren
+
+- **7-Zip-Kern liegt bei** (`tools/7zip/7za.exe`, Version 26.06, LGPL/BSD, unverändert von der offiziellen Seite). Bei einer Probe entpackte er dasselbe Archiv mit 276 statt 21 MB/s. Installieren muss man nichts.
+- **NordCore behält die Kontrolle:** 7-Zip liefert nur den Inhalt. Pfade, Größen und Prüfsummen prüft NordCore wie bisher und schreibt die Dateien selbst. Fehlt der Kern oder kennt er das Archiv nicht, entpackt weiter SharpCompress. Es bleibt für RAR und ZIP zuständig.
+- **Mehrere Kerne, aber nur die Hälfte:** Der PC soll nebenbei benutzbar bleiben. Eine niedrigere Priorität für 7-Zip war bei laufenden Programmen fast dreimal so langsam und ist deshalb verworfen.
+- **Immer ein Lebenszeichen:** Schritt, Menge, Laufzeit, Restzeit und aktuelle Datei. Die Uhr läuft auch dann weiter, wenn gerade nichts fertig wird. Nach 20 Sekunden ohne Fortschritt sagt NordCore das offen.
+- **Kein doppelter Platz bei Auswahl-Installern:** Die gewählten Dateien werden aus dem entpackten Archiv verlinkt statt kopiert.

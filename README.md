@@ -35,6 +35,7 @@ dev.bat test     nur die Tests
 | `src/NordCore.App` | Desktop-Oberfläche (WPF) |
 | `src/NordCore.Core` | Logik ohne Oberfläche |
 | `runtime` | NordCores Teil im Spiel (Rust), fertig gebaut in `runtime/dist` |
+| `tools/7zip` | 7-Zip-Kern zum Entpacken, unverändert, mit eigener [Lizenz](tools/7zip/LIZENZ.txt) |
 | `examples` | Beispiel-Mods |
 | `tests/NordCore.Core.Tests` | Automatisierte Tests |
 | `docs` | Entscheidungen und Entwicklungslog |
