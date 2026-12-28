@@ -17,7 +17,14 @@ jobs:
         with:
           global-json-file: global.json
       - run: dotnet build -c Release
-      - run: dotnet test -c Release --no-build
+      - name: dotnet test
+        run: |
+          $output = dotnet test -c Release --no-build 2>&1 | ForEach-Object { "$_" }
+          $output
+          if ($LASTEXITCODE -ne 0) {
+            "::error title=dotnet test::" + (($output | Select-Object -Last 40) -join '%0A')
+            exit 1
+          }
 
   runtime:
     runs-on: windows-latest

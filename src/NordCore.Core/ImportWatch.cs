@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace NordCore.Core;
 
 /// <summary>Was das Import-Fenster gerade zeigt. Share ist null, solange sich kein Anteil nennen lässt.</summary>
@@ -12,6 +14,10 @@ public sealed class ImportWatch : IProgress<ImportProgress>
     // Erst nach etwas Zeit ist das Tempo aussagekräftig.
     private static readonly TimeSpan Warmup = TimeSpan.FromSeconds(5);
 
+    // Die Oberfläche ist deutsch, also auch die Zahlen, selbst auf einem englischen Windows.
+    private static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
+
+    private readonly Lock _guard = new();
     private readonly DateTime _start;
     private volatile ImportProgress? _last;
     private ImportProgress? _shown;
@@ -29,9 +35,13 @@ public sealed class ImportWatch : IProgress<ImportProgress>
     // Kommt von mehreren Kernen zugleich, deshalb zählt nur der höchste Stand.
     public void Report(ImportProgress value)
     {
-        if (_last is not { } last || value.Step > last.Step || (value.Step == last.Step && value.Done >= last.Done))
+        // Prüfen und Merken gehören zusammen, sonst gewinnt ein älterer Stand.
+        lock (_guard)
         {
-            _last = value;
+            if (_last is not { } last || value.Step > last.Step || (value.Step == last.Step && value.Done >= last.Done))
+            {
+                _last = value;
+            }
         }
     }
 
@@ -63,7 +73,7 @@ public sealed class ImportWatch : IProgress<ImportProgress>
 
         // Nie 100 Prozent zeigen, solange noch gearbeitet wird.
         var percent = Math.Min(99, (int)(last.Share * 100));
-        var files = $"Datei {last.Files:N0} von {last.FileCount:N0}";
+        var files = $"Datei {CountOf(last.Files, last.FileCount)}";
         return new ImportStatus(
             last.Step == ImportStep.Extract ? $"Wird entpackt: {percent} %" : $"Wird geprüft und angepasst: {percent} %",
             last.Share,
@@ -107,10 +117,12 @@ public sealed class ImportWatch : IProgress<ImportProgress>
 
     public static string Clock(TimeSpan time) => time.TotalHours >= 1 ? $"{(int)time.TotalHours}:{time:mm\\:ss}" : $"{(int)time.TotalMinutes}:{time:ss}";
 
+    public static string CountOf(int done, int total) => string.Create(German, $"{done:N0} von {total:N0}");
+
     public static string SizeOf(long bytes) => bytes switch
     {
         < 100 * 1024 => "unter 0,1 MB",
-        < 1L << 30 => $"{bytes / 1048576.0:0.#} MB",
-        _ => $"{bytes / 1073741824.0:0.0} GB",
+        < 1L << 30 => string.Create(German, $"{bytes / 1048576.0:0.#} MB"),
+        _ => string.Create(German, $"{bytes / 1073741824.0:0.0} GB"),
     };
 }

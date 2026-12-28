@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using NordCore.Core;
 
 namespace NordCore.Core.Tests;
@@ -102,9 +103,12 @@ public sealed class ModArchiveTests : IDisposable
         public void Report(ImportProgress value) => action();
     }
 
-    [Fact]
-    public void Der_Stand_nennt_Menge_Restzeit_und_Stillstand()
+    [Theory]
+    [InlineData("de-DE")]
+    [InlineData("en-US")]
+    public void Der_Stand_nennt_Menge_Restzeit_und_Stillstand(string language)
     {
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(language);
         var start = new DateTime(2026, 12, 28, 12, 0, 0, DateTimeKind.Utc);
         var watch = new ImportWatch(start);
         Assert.Null(watch.Read(start).Share);

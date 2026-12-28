@@ -179,7 +179,7 @@ public abstract class ManagerDialog(ModManager manager) : Window
             if (DateTime.UtcNow - start is { TotalSeconds: >= 1 } time)
             {
                 ErrorBlock.Text = (Manager.DeployProgress is { } progress
-                    ? $"Dateien im Spiel werden angepasst: {progress.Done:N0} von {progress.Total:N0}"
+                    ? $"Dateien im Spiel werden angepasst: {ImportWatch.CountOf(progress.Done, progress.Total)}"
                     : "Änderung wird übernommen …") + $"  ·  läuft seit {ImportWatch.Clock(time)}";
             }
         };
