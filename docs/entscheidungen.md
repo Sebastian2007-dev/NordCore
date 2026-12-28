@@ -234,3 +234,25 @@ Braucht eine Mod andere, die schon importiert, aber aus sind, schaltet NordCore 
 - **Nichts geht verloren:** In der Ablage bleibt die DLL liegen. Passt sie nach einem Wechsel der Spielversion, setzt NordCore sie beim nächsten Abgleich von selbst ein.
 - **Sagen, was fehlt:** Hinweis beim Import, bei der Mod, beim Start und im Spielbericht. Bei Auswahl-Installern kommt er vor dem Abschluss, damit man noch eine andere Ausgabe wählen kann. Bei 7z- und RAR-Archiven über 500 MB erscheint er erst nach dem Import, weil das Nachsehen vorher zu lange dauern kann.
 - **Im Zweifel einsetzen:** DLLs, die NordCore nicht lesen kann oder die keine SKSE-Erweiterungen sind, bleiben drin.
+
+## 2026-12-28: Skripte merken sich etwas und reagieren auf Tasten
+
+- **Im Spielstand, nicht in einer eigenen Datei:** `saved` geht über SKSEs Speicher-Schnittstelle in die `.skse`-Datei neben dem Spielstand. So passt es immer zum geladenen Stand, und SKSE ordnet Formen nach geänderter Ladereihenfolge neu zu.
+- **Eine gewöhnliche Tabelle:** kein Speichern-Befehl, den man vergessen kann. NordCore legt nach jedem Schritt eine fertige Kopie bereit, damit Skyrim beim Speichern nie auf ein Skript wartet.
+- **Nichts still verlieren:** Was sich nicht merken lässt, hält die Mod mit einer Meldung an, die die Stelle nennt. Daten ausgeschalteter Mods bleiben im Spielstand, solange NordCores Spielteil läuft.
+- **Tasten über Windows** statt über feste Adressen in Skyrim, nur für angemeldete Tasten und nur mit Skyrim im Vordergrund. Vor jedem Aufruf fragt NordCore, ob ein Menü offen ist.
+
+## 2026-12-28: Mappings statt fester Adressen
+
+- **Was:** `runtime/src/mapping.rs` gibt jeder Stelle in `SkyrimSE.exe`, die NordCore benutzt, einen Namen und die Nummer aus der Address Library. Das entspricht den Mappings bei Forge und Fabric, nur dass Skyrim keine verschleierten Namen hat, sondern gar keine.
+- **1.7.104 wie bisher:** Hier gelten die geprüften festen Adressen, ohne Address Library.
+- **Neuere Versionen nur mit Beweis:** NordCore übernimmt die Adressen aus der Address Library nur, wenn an jeder Stelle derselbe Programmcode steht und jede Funktionstabelle noch gleich aufgebaut ist. Sonst laufen keine Skripte, und der Spielbericht sagt es. Von anderen Erweiterungen umgeleitete Plätze sind erlaubt.
+- **Ältere Versionen bleiben draußen:** Dafür fehlt ein Spiel zum Prüfen.
+- **SKSE gegenüber** gibt die DLL an, ihre Stellen selbst zu suchen (Signaturen). Mit der Angabe „Address Library“ könnte sie ohne diese auch in 1.7.104 abgelehnt werden.
+
+## 2026-12-28: Namen, Ereignisse und Nachrichten
+
+- **Namen statt FormIDs:** Skyrim vergisst die Namen aus dem Creation Kit beim Laden. NordCore liest sie bei Bedarf in einem eigenen Thread aus den Plugins des Spielers. So liegen keine Daten von Bethesda im Repo, und es geht auch mit fremden Mods.
+- **Tippfehler halten an, fehlende Plugins nicht:** Ein falscher Name ist ein Fehler der Mod, eine nicht installierte Mod dagegen normal.
+- **18 Ereignisse,** abgelesen am Programmcode: Skyrims eigene VM meldet sich für dieselben an, und ihre Typinformationen nennen sie beim Namen. NordCore hört nur zu, wo genau dieser Empfänger schon angemeldet ist.
+- **Nachrichten zwischen Mods** mit der Kennung des Absenders davor, damit sich gleiche Namen nicht treffen. Zugestellt wird im nächsten Takt und als Kopie: Zwei Mods, die einander antworten, können das Spiel so nicht anhalten.

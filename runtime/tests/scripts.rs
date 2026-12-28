@@ -1,5 +1,7 @@
 //! Prüft Skript-Mods ohne Spiel. Papyrus ist hier nachgestellt.
 
+use nordcore::memory::{Memory, Saved};
+use nordcore::names::Found;
 use nordcore::mods::{Game, Host, Kind, Target, Value};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -30,6 +32,21 @@ impl Game for FakeGame {
         };
         self.calls.borrow_mut().push((name, args, reply));
         Ok(())
+    }
+
+    fn find(&self, name: &str, plugin: Option<&str>, reply: u64) -> Option<Found> {
+        match (name, plugin) {
+            ("Slow", _) => {
+                self.calls.borrow_mut().push(("find".into(), Vec::new(), Some(reply)));
+                None
+            }
+            ("Nix", _) => Some(Found::Unknown("In Skyrim gibt es nichts mit dem Namen „Nix“.".into())),
+            (_, Some("Fehlt.esp")) => Some(Found::NoPlugin),
+            (_, Some(plugin)) => Some(Found::Form(0x801, Some(plugin.into()))),
+            ("Gold001", _) => Some(Found::Form(0xF, None)),
+            ("Lockpick", _) => Some(Found::Form(0xA, None)),
+            _ => Some(Found::Form(0x12EB7, None)),
+        }
     }
 
     fn log(&self, line: &str) {
@@ -120,6 +137,14 @@ fn bounty_hunter_pays_only_for_own_kills() {
     assert_eq!(vec![Value::Form(0xF), Value::Int(34), Value::Bool(true)], setup.game.calls.borrow()[2].1);
     setup.answer(Value::None);
     assert_eq!(vec![Value::Text("Kopfgeld: 34 Gold".into())], setup.game.calls.borrow()[3].1);
+
+    // Nach dem nächsten Laden kennt die Mod die Summe noch.
+    let memory = setup.host.memory().unwrap().clone();
+    setup.host.restore(memory);
+    setup.host.start();
+    setup.host.key(b'K', Instant::now());
+    setup.answer(Value::Bool(false));
+    assert_eq!(vec![Value::Text("Bisher 34 Gold für 1 Gegner".into())], setup.game.calls.borrow().last().unwrap().1);
     setup.assert_running();
 }
 
@@ -157,6 +182,28 @@ fn god_mode_refills_and_gives_the_spell_once() {
 }
 
 #[test]
+fn api_check_notices_every_event() {
+    let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples/ApiCheck");
+    let read = |name: &str| std::fs::read_to_string(example.join(name)).unwrap();
+    let mut setup = Setup::new("check", &[("api-check/mod.json", &read("mod.json")), ("api-check/main.lua", &read("scripts/main.lua"))]);
+    setup.host.start();
+    let shown = |setup: &Setup| setup.game.calls.borrow().iter().filter(|call| call.0 == "Debug.Notification")
+        .map(|call| match &call.1[0] { Value::Text(text) => text.clone(), _ => panic!() }).collect::<Vec<_>>();
+    assert!(shown(&setup).contains(&"Geht: Namen".to_string()));
+    for event in nordcore::events::names() {
+        assert!(setup.host.listens(event), "{event}");
+        setup.host.event(event, &[]);
+        assert!(shown(&setup).contains(&format!("Geht: {event}")));
+    }
+    setup.host.tick(Instant::now());
+    assert!(shown(&setup).contains(&"Geht: send".to_string()));
+    setup.host.key(b'J', Instant::now());
+    setup.answer(Value::Bool(false));
+    assert_eq!("Alle Ereignisse sind angekommen.", shown(&setup).last().unwrap());
+    setup.assert_running();
+}
+
+#[test]
 fn time_functions_wait() {
     let mut setup = Setup::script("time", r#"
         after(5, function() print("after") end)
@@ -189,6 +236,133 @@ fn values_keep_their_kind() {
 }
 
 #[test]
+fn forms_have_names() {
+    let mut setup = Setup::script("names", r#"
+        print(form("Gold001") == form(0xF), form("X", "Fehlt.esp"))
+        print(form("Slow") == form(0x99))
+        print(form("Blitz", "Mod.esp"))"#);
+    assert_eq!(["true nil"], *setup.printed());
+    let id = setup.game.calls.borrow()[0].2.unwrap();
+    setup.host.found(id, Found::Form(0x99, None));
+    // Die Nummer im Plugin übersetzt erst Skyrim in eine FormID.
+    assert_eq!(vec![Value::Int(0x801), Value::Text("Mod.esp".into())], setup.game.calls.borrow()[1].1);
+    setup.answer(Value::Form(0x0500_0801));
+    assert_eq!(["true nil", "true", "Form 05000801"], *setup.printed());
+    setup.assert_running();
+}
+
+#[test]
+fn mods_send_each_other_messages() {
+    let manifest = r#"{"skmod":1,"id":"x","name":"X"}"#;
+    let mut setup = Setup::new("send", &[
+        ("a/mod.json", manifest), ("a/main.lua", r#"
+            on("b:pong", function(data) print("pong", data.count) send("ping", { who = player, count = data.count }) end)
+            send("ping", { who = player, list = { 1, 2 } }) send("leer")"#),
+        ("b/mod.json", manifest), ("b/main.lua", r#"
+            on("a:leer", function(data) print(next(data)) end)
+            on("a:ping", function(data) data.count = (data.count or 0) + 1 print(data.who == player, data.count) send("pong", data) end)
+            on("a:ping", function(data) print("zweiter", data.count) end)"#)]);
+    setup.host.start();
+    let lines = |setup: &Setup| setup.game.lines.borrow().iter().filter(|line| !line.ends_with("bereit")).cloned().collect::<Vec<_>>();
+    assert!(lines(&setup).is_empty(), "Zugestellt wird erst, wenn alle Mods laufen");
+    setup.host.tick(Instant::now());
+    // Der zweite Empfänger sieht nicht, was der erste geändert hat.
+    assert_eq!(["b: true 1", "b: zweiter nil", "b: nil"], *lines(&setup));
+    setup.host.tick(Instant::now());
+    setup.host.tick(Instant::now());
+    assert_eq!(["a: pong 1", "b: true 2", "b: zweiter 1"], lines(&setup)[3..]);
+    // Nach dem Laden ist nichts Altes mehr unterwegs.
+    setup.host.stop();
+    setup.host.tick(Instant::now());
+    assert_eq!(6, lines(&setup).len());
+}
+
+#[test]
+fn saved_survives_and_keeps_its_kinds() {
+    let mut setup = Setup::script("saved", r#"
+        if saved.list then
+            print(saved.list[1], saved.list[2].name, saved.flag, saved.half, math.type(saved.count), saved.seen[player], saved.who == player)
+        else
+            saved = { list = { "ä", { name = "x" } }, flag = false, half = 0.5, count = 3, seen = { [player] = "ja" }, who = player }
+        end"#);
+    let memory = setup.host.memory().unwrap().clone();
+    assert!(setup.host.memory().is_none());
+    let text = serde_json::to_string(&memory).unwrap();
+    setup.host.restore(serde_json::from_str(&text).unwrap());
+    setup.host.start();
+    assert_eq!(["ä x false 0.5 integer ja true"], *setup.printed());
+    setup.assert_running();
+    assert!(setup.host.memory().is_none(), "Gleiche Werte ergeben denselben Stand");
+}
+
+#[test]
+fn other_mods_and_failed_mods_keep_what_they_saved() {
+    let mut setup = Setup::script("kept", r#"saved.x = (saved.x or 0) + 1 on("death", function() saved.x = 99 error("aus") end)"#);
+    setup.host.restore(Memory::from([("fremd".to_string(), Saved::Int(5))]));
+    setup.host.start();
+    let good = setup.host.memory().unwrap().clone();
+    assert_eq!(2, good.len());
+    setup.host.event("death", &[]);
+    assert!(setup.error().contains("aus"));
+    assert!(setup.host.memory().is_none());
+    setup.host.start();
+    let Saved::Table(entries) = &setup.host.memory().unwrap()["a"] else { panic!() };
+    assert_eq!([(Saved::Text("x".into()), Saved::Int(2))], **entries);
+}
+
+#[test]
+fn what_cannot_be_saved_is_named() {
+    for (script, expected) in [
+        ("saved.a = { b = print }", "saved.a.b lässt sich nicht merken"),
+        ("saved.me = saved", "zu tief verschachtelt"),
+        ("saved.x = 0/0", "saved.x ist keine gültige Zahl"),
+        ("saved = nil", "saved muss eine Tabelle bleiben"),
+        ("saved[{}] = 1", "eine Tabelle der Schlüssel"),
+        ("for i = 1, 30000 do saved[i] = i end", "zu viel"),
+        ("saved.x = string.rep('x', 2000000)", "zu viel"),
+    ] {
+        let mut setup = Setup::script("unsaved", script);
+        assert!(setup.host.memory().is_none());
+        assert!(setup.error().contains(expected), "{script}: {}", setup.error());
+    }
+}
+
+#[test]
+fn vanished_forms_leave_no_gaps() {
+    let list = |items: &[Saved]| Saved::Table(items.iter().enumerate().map(|(index, item)| (Saved::Int(index as i64 + 1), item.clone())).collect());
+    let find = |id: u32| (id != 2).then_some(id + 10);
+    assert_eq!(Some(list(&[Saved::Form(11), Saved::Form(13)])), list(&[Saved::Form(1), Saved::Form(2), Saved::Form(3)]).resolve(&find));
+    assert_eq!(Some(Saved::Table(vec![])), Saved::Table(vec![(Saved::Form(2), Saved::Int(1))]).resolve(&find));
+}
+
+#[test]
+fn keys_only_count_outside_menus() {
+    let mut setup = Setup::script("keys", r#"on_key("k", function() print("k") end) on_key("F6", function() player:GetLevel() print("f6") end)"#);
+    assert_eq!(vec![b'K', 0x75], setup.host.keys());
+    setup.host.key(b'X', Instant::now());
+    assert!(setup.names().is_empty());
+
+    setup.host.key(b'K', Instant::now());
+    assert_eq!(["Utility.IsInMenuMode"], *setup.names());
+    setup.answer(Value::Bool(true));
+    assert!(setup.printed().is_empty());
+    setup.host.key(b'K', Instant::now());
+    setup.answer(Value::Bool(false));
+    assert_eq!(["k"], *setup.printed());
+
+    // Kommt die Antwort erst nach dem Schließen eines Menüs, war die Taste nicht für die Mod gedacht.
+    setup.host.key(b'K', Instant::now().checked_sub(Duration::from_secs(5)).unwrap());
+    setup.answer(Value::Bool(false));
+    assert_eq!(["k"], *setup.printed());
+
+    setup.host.key(0x75, Instant::now());
+    setup.answer(Value::Bool(false));
+    setup.answer(Value::Int(1));
+    assert_eq!(["k", "f6"], *setup.printed());
+    setup.assert_running();
+}
+
+#[test]
 fn numbers_fit_where_nothing_is_lost() {
     assert_eq!(Some(Value::Float(5.0)), Kind::Float.convert(Value::Int(5)));
     assert_eq!(Some(Value::Int(5)), Kind::Int.convert(Value::Float(5.0)));
@@ -217,10 +391,17 @@ fn mistakes_get_helpful_messages() {
     for (test, script, expected) in [
         ("unknown", "\nplayer:Unknown()", "main.lua:2: Actor hat keine Funktion Unknown."),
         ("event", "on(\"deaht\", print)", "main.lua:1: Das Ereignis „deaht“ gibt es nicht."),
+        ("key", "on_key(\"Ä\", print)", "main.lua:1: Die Taste „Ä“ kennt"),
         ("dot", "player.GetLevel()", "main.lua:1: Schreibe einen Doppelpunkt"),
         ("setting", "print(settings.gld)", "main.lua:1: In mod.json fehlt"),
         ("change", "player.x = 1", "main.lua:1: An einer Form"),
         ("table", "player:AddItem({})", "main.lua:1: Papyrus kann mit"),
+        ("name", "\nform(\"Nix\")", "main.lua:2: In Skyrim gibt es nichts mit dem Namen „Nix“."),
+        ("nothing", "form(nil)", "main.lua:1: form braucht einen Namen"),
+        ("plugin", "form(1, 2)", "main.lua:1: Das Plugin ist ein Text"),
+        ("send", "send(\"a:b\")", "main.lua:1: send braucht einen Namen ohne Doppelpunkt"),
+        ("sendform", "send(\"a\", player)", "main.lua:1: send braucht eine Tabelle"),
+        ("senddata", "send(\"a\", { x = print })", "main.lua:1: data.x lässt sich nicht"),
         ("time", "wait(-1)", "main.lua:1: Die Zeit muss"),
         ("require", "require(\"../b/main\")", "main.lua:1: require braucht"),
         ("missing", "require(\"nix\")", "main.lua:1: nix.lua fehlt."),
@@ -298,11 +479,21 @@ fn documented_examples_work() {
     let examples: Vec<_> = guide.split("```lua\n").skip(1).map(|rest| rest.split("```").next().unwrap()).collect();
     assert!(examples.len() > 5);
     for (index, example) in examples.iter().enumerate() {
-        let mut setup = Setup::script(&format!("guide{index}"), example);
+        // Eine zweite Mod hört zu und antwortet, so wirken auch Beispiele, die nur Nachrichten verschicken oder erwarten.
+        let mut setup = Setup::new(&format!("guide{index}"), &[
+            ("a/mod.json", r#"{"skmod":1,"id":"a","name":"A","settings":{"gold":10}}"#), ("a/main.lua", example),
+            ("meine-erste-mod/mod.json", r#"{"skmod":1,"id":"meine-erste-mod","name":"B"}"#),
+            ("meine-erste-mod/main.lua", r#"on("a:level", function(data) papyrus.Game.Received(data.level) end) after(1, function() send("level", { level = 5 }) end)"#)]);
+        setup.host.start();
         setup.host.tick(after(60));
-        for event in nordcore::mods::EVENTS {
+        for event in nordcore::events::names() {
             setup.host.event(event, &[("killer", Value::Form(PLAYER)), ("victim", Value::Form(ENEMY)), ("actor", Value::Form(PLAYER)),
-                ("target", Value::Form(ENEMY)), ("item", Value::Form(0xF)), ("count", Value::Int(100)), ("to", Value::Form(PLAYER))]);
+                ("target", Value::Form(ENEMY)), ("item", Value::Form(0xF)), ("count", Value::Int(100)), ("to", Value::Form(PLAYER)), ("attacker", Value::Form(PLAYER)),
+                ("name", Value::Text("Level Increases".into())), ("value", Value::Int(5)), ("hours", Value::Float(8.0)), ("sneak", Value::Bool(true))]);
+        }
+        setup.host.tick(after(61));
+        for key in setup.host.keys() {
+            setup.host.key(key, Instant::now());
         }
         let mut answered = 0;
         while answered < setup.game.calls.borrow().len() {
@@ -310,6 +501,7 @@ fn documented_examples_work() {
             let value = match name.split('.').next_back().unwrap() {
                 "GetFormFromFile" => Value::Form(0x800),
                 "IsInCombat" => Value::Bool(true),
+                "IsInMenuMode" => Value::Bool(false),
                 "HasSpell" => Value::Bool(false),
                 "GetCurrentGameTime" => Value::Float(1.5),
                 "GetLevel" | "GetItemCount" => Value::Int(0),
@@ -320,6 +512,7 @@ fn documented_examples_work() {
             }
             answered += 1;
         }
+        setup.host.memory();
         let status = setup.host.status().remove(0);
         assert_eq!(None, status.error, "{example}");
         assert!(!setup.names().is_empty() || !setup.printed().is_empty(), "Beispiel tut nichts: {example}");

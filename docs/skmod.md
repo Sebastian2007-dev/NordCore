@@ -4,9 +4,9 @@ Eine `.skmod` ist eine Mod in einer einzigen Datei. Wer sie bekommt, macht einen
 
 Hinein darf alles, was Skyrim-Mods heute können: Plugins, Texturen, Modelle, Papyrus-Skripte und SKSE-Erweiterungen. Dazu kommen einfache Skripte in der Sprache [Lua](https://www.lua.org/manual/5.4/), die NordCore im Spiel ausführt. Dafür brauchst du kein Creation Kit und musst nichts kompilieren.
 
-> **Stand:** Die Skripte laufen zurzeit nur mit Skyrim **1.7.104** (Steam) und SKSE. Mods ohne Skripte laufen mit jeder Version. Der Spielteil ist neu und noch wenig im echten Spiel erprobt.
+> **Stand:** Skripte brauchen SKSE und Skyrim **1.7.104** oder neuer. Geprüft ist nur 1.7.104 von Steam. Nach einem Update von Skyrim schaut NordCore beim Start nach, ob es sich noch zurechtfindet, und sagt es sonst im Spielbericht. Dafür braucht es die passende Address Library. Mods ohne Skripte laufen mit jeder Version. Der Spielteil ist neu und noch wenig im echten Spiel erprobt.
 
-**Inhalt:** [Deine erste Mod](#deine-erste-mod) · [Aufbau](#aufbau) · [mod.json](#modjson) · [Skripte](#skripte) · [Papyrus](#alles-aus-papyrus-benutzen) · [Rezepte](#rezepte) · [Fehler finden](#fehler-finden) · [Mit anderen Mods vertragen](#mit-anderen-mods-vertragen) · [Grenzen](#grenzen)
+**Inhalt:** [Deine erste Mod](#deine-erste-mod) · [Aufbau](#aufbau) · [mod.json](#modjson) · [Skripte](#skripte) · [Ereignisse](#auf-etwas-reagieren) · [Namen](#dinge-beim-namen-nennen) · [Papyrus](#alles-aus-papyrus-benutzen) · [Rezepte](#rezepte) · [Fehler finden](#fehler-finden) · [Mit anderen Mods vertragen](#mit-anderen-mods-vertragen) · [Grenzen](#grenzen)
 
 ## Deine erste Mod
 
@@ -30,9 +30,11 @@ Hinein darf alles, was Skyrim-Mods heute können: Plugins, Texturen, Modelle, Pa
 4. Benenne die ZIP-Datei in `Meine erste Mod.skmod` um.
 5. Doppelklick, importieren, einschalten, spielen. Sobald dein Spielstand geladen ist, erscheint oben links dein Text.
 
-Ein vollständiges Beispiel ist [Bounty Hunter](../examples/BountyHunter): Es zahlt dir für jeden besiegten Gegner Kopfgeld. Zum Ausprobieren gibt es die [fertige Datei](../examples/BountyHunter.skmod).
+Ein vollständiges Beispiel ist [Bounty Hunter](../examples/BountyHunter): Es zahlt dir für jeden besiegten Gegner Kopfgeld, merkt sich die Summe und zeigt sie auf Tastendruck. Zum Ausprobieren gibt es die [fertige Datei](../examples/BountyHunter.skmod).
 
 Das zweite Beispiel, [Göttermodus](../examples/GodMode) ([fertige Datei](../examples/GodMode.skmod)), verbindet ein Skript mit einem Plugin: Du bist unverwundbar und bekommst einen eigenen Zauber.
+
+Mit der [API-Prüfung](../examples/ApiCheck) ([fertige Datei](../examples/ApiCheck.skmod)) siehst du beim Spielen, wann welches Ereignis kommt und was darin steht.
 
 ## Aufbau
 
@@ -97,8 +99,96 @@ end)
 | `item` | Ein Gegenstand wechselt den Besitzer | `item`, `count`, `from`, `to` |
 | `equip` | Jemand legt etwas an oder ab | `actor`, `item`, `equipped` (`true` beim Anlegen) |
 | `activate` | Jemand benutzt etwas, etwa eine Tür oder Truhe | `target`, `actor` |
+| `open` | Eine Tür oder Truhe geht auf oder zu | `target`, `actor`, `opened` |
+| `hit` | Ein Treffer | `target`, `attacker`, `source` (Waffe oder Zauber), `projectile`, dazu `power`, `sneak`, `bash`, `blocked` (`true` oder `false`) |
+| `shot` | Die Spielfigur schießt mit Bogen oder Armbrust | `weapon`, `ammo`, `power` (0 bis 1) |
+| `spell` | Jemand wirkt einen Zauber | `actor`, `spell` |
+| `effect` | Ein magischer Effekt beginnt | `target`, `caster`, `effect` |
+| `combat` | Ein Kampf beginnt oder endet | `actor`, `target`, `state` (`"start"`, `"search"` oder `"end"`) |
+| `bleedout` | Jemand geht schwer verletzt in die Knie | `actor` |
+| `location` | Jemand wechselt den Ort | `actor`, `from`, `to` |
+| `furniture` | Jemand setzt sich, legt sich hin oder benutzt eine Werkbank | `actor`, `furniture`, `entered` (`false` beim Aufstehen) |
+| `sleep` | Die Spielfigur legt sich schlafen | `hours` (geplante Stunden) |
+| `wake` | Die Spielfigur wacht auf | `interrupted` (`true`, wenn sie geweckt wurde) |
+| `travel` | Eine Schnellreise ist zu Ende | `hours` (vergangene Stunden) |
+| `quest` | Eine Quest erreicht einen neuen Abschnitt | `quest`, `stage` |
+| `stat` | Skyrims Statistik ändert sich | `name` (englisch), `value` (neuer Stand) |
 
-Jedes Feld kann `nil` sein. Beim Tod durch einen Sturz gibt es zum Beispiel keinen `killer`.
+- Jedes Feld kann `nil` sein. Beim Tod durch einen Sturz gibt es zum Beispiel keinen `killer`.
+- Fast alles gilt für **alle** Figuren in der Nähe, nicht nur für dich. Prüfe also zum Beispiel `event.actor == player`.
+- `hit` und `effect` kommen im Kampf sehr oft, ein einziger Schlag mit einer verzauberten Waffe löst mehrere aus.
+- Hinter `stat` steckt mehr, als man denkt: Unter „Level Increases“ meldet Skyrim zum Beispiel einen Stufenaufstieg, unter „Locations Discovered“ einen neuen Ort. Weitere sind „Dungeons Cleared“, „Quests Completed“, „Days Passed“ und „Dragon Souls Collected“. Die [API-Prüfung](../examples/ApiCheck) schreibt dir jeden ins Protokoll, den sie sieht.
+- Die FormIDs in `source`, `spell`, `effect` und `quest` gehören zur Vorlage, also zum Beispiel zu „Eisenschwert“ und nicht zu genau diesem einen Schwert.
+
+### Dinge beim Namen nennen
+
+Fast alles in Skyrim hat einen Namen aus dem Creation Kit. Damit musst du keine Nummern abschreiben:
+
+```lua
+local sword = form("IronSword")
+player:AddItem(sword, 1, false)
+```
+
+- Es ist nicht der Name, den man im Spiel sieht, sondern der aus dem Creation Kit, dort „Editor ID“ genannt. Groß- und Kleinschreibung ist egal.
+- **Den richtigen Namen finden:** Schreib vorübergehend `form("*Sword*")` in dein Skript. Die Mod hält dann an, und im [Bericht](#fehler-finden) stehen alle Namen, in denen „Sword“ vorkommt, bis zu 60 davon.
+- Ohne weitere Angabe sucht NordCore in Skyrim und seinen drei Erweiterungen. Für eine andere Mod schreibst du ihr Plugin dazu: `form("MeinZauber", "MeineMod.esp")`. Fehlt es, kommt `nil`.
+- Bei einem Tippfehler hält die Mod an und NordCore schlägt den ähnlichsten Namen vor.
+- Nicht dabei sind Innenräume, Welten, Gespräche und einzelne Dinge oder Figuren, die irgendwo in der Welt stehen. Dafür brauchst du die FormID.
+
+### Auf Tasten reagieren
+
+```lua
+on_key("K", function()
+    notify("Du hast K gedrückt.")
+end)
+```
+
+Möglich sind `A` bis `Z`, `0` bis `9`, `F1` bis `F12`, `Num0` bis `Num9` sowie `Space`, `Tab`, `Enter`, `Backspace`, `Insert`, `Delete`, `Home`, `End`, `PageUp`, `PageDown`, `Left`, `Right`, `Up`, `Down`, `Mouse4` und `Mouse5`.
+
+- In Menüs, in der Konsole und solange Skyrim nicht im Vordergrund ist, passiert nichts.
+- Skyrim bekommt die Taste trotzdem. Nimm also eine, die im Spiel frei ist, zum Beispiel `K`, `G` oder `B`.
+- Schreib die Taste am besten in `settings` und benutze `on_key(settings.key, …)`. Dann muss niemand dein Skript ändern, um sie zu wechseln.
+
+### Sich etwas merken
+
+Alles in der Tabelle `saved` landet im Spielstand und ist nach dem Laden wieder da:
+
+```lua
+saved.visits = (saved.visits or 0) + 1
+notify("Du bist zum " .. saved.visits .. ". Mal hier.")
+```
+
+- Beim ersten Mal ist `saved` leer, deshalb das `or 0`.
+- Merken lassen sich Zahlen, Texte, `true` und `false`, Formen wie `player` und Tabellen daraus. Funktionen gehen nicht.
+- **Jeder Spielstand hat sein eigenes `saved`.** Lädst du einen älteren, gilt wieder dessen Stand. Ein neues Spiel beginnt leer.
+- Gespeichert wird zusammen mit dem Spiel. Was seit dem letzten Speichern passiert ist, geht beim Laden verloren, genau wie im Spiel selbst.
+- Gibt es eine gemerkte Form nicht mehr, weil ihr Plugin fehlt, fällt sie weg.
+- Gewöhnliche Variablen beginnen weiterhin bei jedem Laden von vorn.
+
+### Mit anderen Mods reden
+
+Mit `send` verschickst du eine Nachricht, auf die jede Mod mit `on` warten kann:
+
+```lua
+on("stat", function(event)
+    if event.name == "Level Increases" then
+        send("level", { level = event.value + 1 })
+    end
+end)
+```
+
+Die andere Mod setzt die `id` deiner Mod davor. Heißt sie `meine-erste-mod`, sieht das so aus:
+
+```lua
+on("meine-erste-mod:level", function(data)
+    notify("Stufe " .. data.level .. "!")
+end)
+```
+
+- Mitgeben kannst du dasselbe, was auch in `saved` darf. Jeder Empfänger bekommt eine eigene Kopie.
+- Hört niemand zu, passiert nichts. Du musst also nicht prüfen, ob die andere Mod da ist.
+- Eine Nachricht kommt einen Augenblick später an. Direkt nach dem Laden warten alle Mods schon, die ihr `on` gleich am Anfang von `main.lua` stehen haben.
+- Beschreibe deine Nachrichten in der Anleitung deiner Mod und ändere sie später möglichst nicht mehr.
 
 ### Was immer da ist
 
@@ -110,9 +200,13 @@ Jedes Feld kann `nil` sein. Beim Tod durch einen Sturz gibt es zum Beispiel kein
 | `after(5, function() … end)` | Führt etwas in 5 Sekunden aus, das Skript läuft sofort weiter. |
 | `every(5, function() … end)` | Wiederholt etwas alle 5 Sekunden. |
 | `player` | Die Spielfigur. |
-| `form(0xF)` | Etwas aus Skyrim über seine FormID, hier Gold. |
+| `form("Gold001")` | Etwas aus Skyrim über seinen [Namen](#dinge-beim-namen-nennen). |
+| `form(0xF)` | Dasselbe über die FormID. |
 | `form(0x800, "MeineMod.esp")` | Etwas aus einem Plugin. Fehlt das Plugin, kommt `nil`. |
 | `settings.name` | Ein Wert aus der `mod.json`. |
+| `saved.name` | Ein Wert, der [im Spielstand bleibt](#sich-etwas-merken). |
+| `on_key("K", function() … end)` | Reagiert auf eine [Taste](#auf-tasten-reagieren). |
+| `send("name", { … })` | Schickt eine [Nachricht an andere Mods](#mit-anderen-mods-reden). |
 | `require("teile/beute")` | Lädt ein eigenes Skript, hier `scripts/teile/beute.lua`. |
 
 Zeiten sind Sekunden in Echtzeit, nicht in Spielzeit, und mindestens 0,1. Aus Lua gibt es außerdem `string`, `table`, `math` und `utf8`.
@@ -166,6 +260,30 @@ every(2, function()
 end)
 ```
 
+**Ausgeruht aufwachen**
+
+```lua
+on("wake", function(event)
+    if not event.interrupted then
+        player:RestoreActorValue("Stamina", 1000)
+        notify("Du hast gut geschlafen.")
+    end
+end)
+```
+
+**Schleichangriffe belohnen**
+
+```lua
+local reward = form("Gold001")
+
+on("hit", function(event)
+    if event.attacker == player and event.sneak then
+        player:AddItem(reward, 5, true)
+        notify("Lautlos!")
+    end
+end)
+```
+
 **Kisten und Türen zählen**
 
 ```lua
@@ -175,6 +293,28 @@ on("activate", function(event)
     if event.actor == player then
         count = count + 1
         print("Benutzt: " .. count)
+    end
+end)
+```
+
+**Einen Ort merken und dorthin zurückkehren**
+
+```lua
+on_key("G", function()
+    if saved.marker then
+        saved.marker:MoveTo(player, 0.0, 0.0, 0.0, true)
+    else
+        -- 0x3B ist ein unsichtbarer Marker aus Skyrim.
+        saved.marker = player:PlaceAtMe(form(0x3B), 1, true, false)
+    end
+    notify("Ort gemerkt.")
+end)
+
+on_key("B", function()
+    if saved.marker then
+        player:MoveTo(saved.marker, 0.0, 0.0, 0.0, true)
+    else
+        notify("Du hast noch keinen Ort gemerkt.")
     end
 end)
 ```
@@ -228,20 +368,26 @@ end
 |---|---|
 | `… braucht 3 Werte …` | Du hast Werte weggelassen, die in Papyrus freiwillig sind. |
 | `… hat keine Funktion …` | Tippfehler, oder die Funktion gehört zu einer anderen Art von Form. |
+| `… gibt es nichts mit dem Namen …` | Tippfehler im Namen, oder er gehört zu einem Plugin, das du dazuschreiben musst. |
 | `Das Papyrus-Skript … gibt es nicht` | Tippfehler, oder die Mod mit diesem Skript fehlt. |
 | `attempt to index a nil value` | Etwas ist `nil`. Prüfe es vorher mit `if`. |
+| `saved… lässt sich nicht merken` | In `saved` steht etwas Verbotenes, etwa eine Funktion. |
 | `Das Skript rechnet zu lange` | Meist eine Schleife ohne Ende. Mit `wait(1)` darin läuft sie im Hintergrund. |
 
 ## Mit anderen Mods vertragen
 
 - Skripte ändern keine Dateien. Beliebig viele Mods können auf dasselbe Ereignis reagieren, ohne sich in die Quere zu kommen.
 - Lege in `data` nur ab, was du wirklich änderst. Bei gleichen Dateien gewinnt die Mod, die in der Liste weiter unten steht.
+- Soll eine andere Mod auf deine reagieren können, [verschicke Nachrichten](#mit-anderen-mods-reden).
 - Verlass dich nicht auf fremde Mods. Prüfe mit `form(…, "Plugin.esp")`, ob sie da sind, oder trage sie bei `needs` ein.
 - Jede Mod läuft für sich. Ihre Variablen sieht keine andere.
 
 ## Grenzen
 
-- **Merken geht noch nicht.** Variablen beginnen bei jedem Laden von vorn. Gold, Gegenstände und andere Änderungen am Spiel speichert Skyrim wie gewohnt.
-- Es gibt noch keine Tasten, keine eigenen Menüs und keine weiteren Ereignisse. Dafür brauchst du weiterhin eine SKSE-Erweiterung oder Papyrus, beides darf in `data` liegen.
+- In `saved` passen je Mod höchstens 20.000 Werte und 1 MB Text.
+- Schaltest du **alle** Mods mit Skripten aus und speicherst dann, fehlt in diesem neuen Spielstand, was sie sich gemerkt hatten. Solange noch eine davon läuft, bleibt auch das der anderen erhalten.
+- Tasten gibt es nur für Tastatur und Maus, nicht für Gamepads.
+- Neue Gegenstände oder Zauber kann ein Skript nicht erschaffen, sie gehören in ein Plugin in `data`.
+- Es gibt noch keine eigenen Menüs. Dafür brauchst du weiterhin eine SKSE-Erweiterung oder Papyrus, beides darf in `data` liegen.
 - Listen (Arrays) von Papyrus kann ein Skript weder übergeben noch lesen.
 - Skripte haben keinen Zugriff auf Dateien, Internet oder andere Programme. Für SKSE-Erweiterungen in `data` gilt das nicht, sie dürfen alles.

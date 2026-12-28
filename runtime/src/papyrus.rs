@@ -1,29 +1,16 @@
 //! Die Brücke zu Skyrims Skriptsprache Papyrus. Über sie sind alle Papyrus-Funktionen erreichbar, deshalb braucht
 //! NordCore nur wenige feste Adressen. Alles hier läuft im Hauptthread des Spiels, außer `Reply`.
 //!
-//! Adressen und Strukturen: SKSE 2.3.1 und CommonLibSSE, geprüft am Programmcode von SkyrimSE.exe 1.7.104.
+//! Strukturen: SKSE 2.3.1 und CommonLibSSE, geprüft am Programmcode von SkyrimSE.exe 1.7.104. Adressen: `mapping`.
 
-use crate::mods::{EVENTS, Kind, Target, Value};
+use crate::events::Event;
+use crate::mapping::Addresses;
+use crate::mods::{Kind, Target, Value};
 use std::ffi::{CStr, CString, c_char, c_void};
 use std::ptr::null_mut;
 use std::sync::atomic::{AtomicU32, Ordering, fence};
 
 type Ptr = *mut c_void;
-
-/// Abstände zum Anfang von SkyrimSE.exe 1.7.104.
-mod address {
-    pub const EVENTS: usize = 0x1DA8F0;
-    pub const LOOKUP_FORM: usize = 0x1E5860;
-    pub const ADD_SINK: usize = 0x5EB480;
-    pub const RESIZE_ARGUMENTS: usize = 0x9D5630;
-    pub const STRING_CREATE: usize = 0xEB0F90;
-    pub const STRING_RELEASE: usize = 0xEB2360;
-    pub const BIND_OBJECT: usize = 0x1489B40;
-    pub const VALUE_DESTROY: usize = 0x1491A00;
-    pub const FIND_STATIC: usize = 0x1492470;
-    pub const FIND_METHOD: usize = 0x14B9750;
-    pub const SKYRIM_VM: usize = 0x21A36E0;
-}
 
 /// Plätze in den Funktionstabellen.
 mod slot {
@@ -42,10 +29,6 @@ mod slot {
     pub const HANDLE_IS_AVAILABLE: usize = 2;
     pub const HANDLE_FOR: usize = 4;
 }
-
-/// Abstände der Ereignisquellen, in der Reihenfolge von `mods::EVENTS`.
-const SOURCES: [usize; EVENTS.len()] = [0x370, 0x318, 0x478, 0x058];
-const SKYRIM_VM_SIZE: usize = 0x210;
 
 const TYPE_OBJECT: u64 = 1;
 const TYPE_STRING: u64 = 2;
@@ -77,15 +60,15 @@ macro_rules! virtual_call {
 struct GameString(*const c_char);
 
 pub struct Papyrus {
-    base: usize,
+    addresses: Addresses,
     vm: Ptr,
 }
 
 impl Papyrus {
     /// # Safety
-    /// `base` muss SkyrimSE.exe 1.7.104 sein und `vm` die Papyrus-VM, die SKSE übergeben hat.
-    pub unsafe fn new(base: usize, vm: *mut c_void) -> Self {
-        Self { base, vm }
+    /// `addresses` müssen zum laufenden Spiel gehören und `vm` muss die Papyrus-VM sein, die SKSE übergeben hat.
+    pub unsafe fn new(addresses: Addresses, vm: *mut c_void) -> Self {
+        Self { addresses, vm }
     }
 
     pub fn call(&self, target: &Target, function: &str, args: Vec<Value>, reply: Option<u64>, answer: AnswerFn) -> Result<(), String> {
@@ -121,12 +104,12 @@ impl Papyrus {
                 let arg = kind.convert(arg).ok_or_else(|| format!("{function}: Der {}. Wert passt nicht, erwartet wird: {}.", index + 1, kind.name()))?;
                 packed.push(self.pack(&arg)?);
             }
-            let mut arguments = Arguments { table: &ARGUMENTS, values: packed, resize: self.base + address::RESIZE_ARGUMENTS };
+            let mut arguments = Arguments { table: &ARGUMENTS, values: packed, resize: self.addresses.resize_arguments };
             let arguments = (&raw mut arguments).cast();
             let name = self.string(function)?;
             let mut callback: Ptr = reply.map_or(null_mut(), |id| {
                 Box::into_raw(Box::new(Reply {
-                    table: &REPLY, references: AtomicU32::new(1), padding: 0, id, answer, destroy: self.base + address::VALUE_DESTROY,
+                    table: &REPLY, references: AtomicU32::new(1), padding: 0, id, answer, destroy: self.addresses.value_destroy,
                 })).cast()
             });
             let accepted = match target {
@@ -175,7 +158,7 @@ impl Papyrus {
                     let known = virtual_call!(self.vm, slot::TYPE_BY_NAME, fn(*const *const c_char, *mut Ptr) -> bool, &script_name.0, &mut class) && !class.is_null();
                     self.release_string(script_name);
                     if known {
-                        let find: extern "system" fn(Ptr, *const *const c_char, *mut Ptr, bool) -> bool = std::mem::transmute(self.base + address::FIND_STATIC);
+                        let find: extern "system" fn(Ptr, *const *const c_char, *mut Ptr, bool) -> bool = std::mem::transmute(self.addresses.find_static);
                         find(class, &name.0, &mut found, true);
                         format!("Die Funktion {script}.{function} gibt es nicht.")
                     } else {
@@ -186,7 +169,7 @@ impl Papyrus {
                     let instance = object.data as *mut u8;
                     let own: Ptr = *instance.add(8).cast();
                     let find: extern "system" fn(Ptr, *const Ptr, *const *const c_char, *const u8, *mut Ptr, *mut Ptr) -> bool =
-                        std::mem::transmute(self.base + address::FIND_METHOD);
+                        std::mem::transmute(self.addresses.find_method);
                     find(self.vm, &own, &name.0, instance.add(0x10), &mut class, &mut found);
                     let class_name = *own.cast::<u8>().add(8).cast::<*const c_char>();
                     format!("{} hat keine Funktion {function}.", if class_name.is_null() { "Die Form".into() } else { CStr::from_ptr(class_name).to_string_lossy() })
@@ -237,7 +220,7 @@ impl Papyrus {
     /// Verbindet eine Form mit einem Papyrus-Objekt, genau wie `PackHandle` in SKSE.
     unsafe fn bind(&self, id: u32) -> Result<Variable, String> {
         unsafe {
-            let lookup: extern "system" fn(u32) -> Ptr = std::mem::transmute(self.base + address::LOOKUP_FORM);
+            let lookup: extern "system" fn(u32) -> Ptr = std::mem::transmute(self.addresses.lookup_form);
             let form = lookup(id);
             if form.is_null() {
                 return Err(format!("{id:08X} gibt es im Spiel nicht oder nicht mehr."));
@@ -263,7 +246,7 @@ impl Papyrus {
                     && virtual_call!(handles, slot::HANDLE_IS_TYPE, fn(u32, u64) -> bool, type_id, handle)
                     && virtual_call!(handles, slot::HANDLE_IS_AVAILABLE, fn(u64) -> bool, handle)
                 {
-                    let bind: extern "system" fn(Ptr, *mut Ptr, u64) = std::mem::transmute(self.base + address::BIND_OBJECT);
+                    let bind: extern "system" fn(Ptr, *mut Ptr, u64) = std::mem::transmute(self.addresses.bind_object);
                     bind(virtual_call!(self.vm, slot::BIND_POLICY, fn() -> Ptr,), &mut object, handle);
                 }
             }
@@ -278,7 +261,7 @@ impl Papyrus {
         let text = CString::new(text).map_err(|_| "Der Text enthält ein ungültiges Zeichen.".to_string())?;
         let mut string = GameString(std::ptr::null());
         unsafe {
-            let create: extern "system" fn(*mut *const c_char, *const c_char) -> Ptr = std::mem::transmute(self.base + address::STRING_CREATE);
+            let create: extern "system" fn(*mut *const c_char, *const c_char) -> Ptr = std::mem::transmute(self.addresses.string_create);
             create(&mut string.0, text.as_ptr());
         }
         Ok(string)
@@ -286,33 +269,33 @@ impl Papyrus {
 
     unsafe fn release_string(&self, mut string: GameString) {
         unsafe {
-            let release: extern "system" fn(*mut *const c_char) = std::mem::transmute(self.base + address::STRING_RELEASE);
+            let release: extern "system" fn(*mut *const c_char) = std::mem::transmute(self.addresses.string_release);
             release(&mut string.0);
         }
     }
 
     unsafe fn destroy(&self, value: &mut Variable) {
-        unsafe { destroy(self.base + address::VALUE_DESTROY, value) }
+        unsafe { destroy(self.addresses.value_destroy, value) }
     }
 
-    /// Meldet einen Empfänger für ein Ereignis aus `mods::EVENTS` an. Vorher muss an der Stelle auch Skyrims eigene Papyrus-VM angemeldet
+    /// Meldet einen Empfänger für ein Ereignis an. Vorher muss an der Stelle auch Skyrims eigene Papyrus-VM angemeldet
     /// sein, sonst ist es nicht das erwartete Ereignis.
     ///
     /// # Safety
     /// `sink` muss bis zum Ende des Spiels gültig bleiben.
-    pub unsafe fn listen(&self, event: usize, sink: *mut c_void) -> bool {
+    pub unsafe fn listen(&self, event: &Event, sink: *mut c_void) -> bool {
         unsafe {
-            let events: extern "system" fn() -> *mut u8 = std::mem::transmute(self.base + address::EVENTS);
-            let source = events().add(SOURCES[event]);
-            let game_vm = *((self.base + address::SKYRIM_VM) as *const usize);
+            let events: extern "system" fn() -> *mut u8 = std::mem::transmute(self.addresses.events);
+            let source = events().add(event.source);
+            let game_vm = *(self.addresses.skyrim_vm as *const usize);
             let sinks = *source.cast::<*const usize>();
             let count = *source.add(0x10).cast::<u32>() as usize;
             if sinks.is_null() || count > 4096 || game_vm == 0
-                || !(0..count).any(|index| (game_vm..game_vm + SKYRIM_VM_SIZE).contains(&*sinks.add(index)))
+                || !(0..count).any(|index| *sinks.add(index) == game_vm + event.receiver)
             {
                 return false;
             }
-            let add: extern "system" fn(*mut u8, Ptr) = std::mem::transmute(self.base + address::ADD_SINK);
+            let add: extern "system" fn(*mut u8, Ptr) = std::mem::transmute(self.addresses.add_sink);
             add(source, sink);
             true
         }

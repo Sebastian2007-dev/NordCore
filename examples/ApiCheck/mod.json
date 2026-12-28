@@ -1,0 +1,12 @@
+{
+  "skmod": 1,
+  "id": "api-check",
+  "name": "API-Prüfung",
+  "version": "1.0",
+  "author": "NordCore",
+  "description": "Für alle, die Mods bauen: Zeigt beim Spielen, welche Ereignisse bei Skripten ankommen. Mit J siehst du, was noch fehlt. Alle Einzelheiten stehen im Protokoll.",
+  "needs": ["skse"],
+  "settings": {
+    "key": "J"
+  }
+}

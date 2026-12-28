@@ -1,7 +1,8 @@
 -- Was jedes Skript vorfindet. Beschrieben in docs/skmod.md.
 -- request: Aufruf an Papyrus, liefert eine Nummer. read: liest ein weiteres Skript derselben Mod.
+-- find: sucht eine Form über ihren Namen, siehe names.rs.
 -- check_time: bricht ab, wenn das Skript seine Rechenzeit verbraucht hat.
-local request, read, yield, clock_wait, check_time = ...
+local request, read, yield, clock_wait, check_time, find = ...
 
 -- Sonst könnte ein Skript mit pcall in einer Schleife auch das Anhalten abfangen und das Spiel einfrieren.
 for _, name in ipairs({ "pcall", "xpcall" }) do
@@ -59,8 +60,23 @@ papyrus = setmetatable({}, { __index = function(scripts, script)
 end })
 
 function form(id, plugin)
+    if plugin ~= nil and type(plugin) ~= "string" then
+        error("Das Plugin ist ein Text, zum Beispiel form(0x800, \"MeineMod.esp\")", 2)
+    end
+    if type(id) == "string" then
+        local state, found, owner = find(id, plugin)
+        if state == "wait" then
+            state, found, owner = yield("reply", found)
+        end
+        if state == "missing" then
+            return nil
+        elseif state == "unknown" then
+            error(found, 2)
+        end
+        id, plugin = found, owner
+    end
     if math.type(id) ~= "integer" or id < 0 or id > 0xFFFFFFFF then
-        error("form braucht eine FormID, zum Beispiel form(0xF)", 2)
+        error("form braucht einen Namen oder eine FormID, zum Beispiel form(\"Gold001\") oder form(0xF)", 2)
     end
     if plugin then
         return papyrus.Game.GetFormFromFile(id, plugin)

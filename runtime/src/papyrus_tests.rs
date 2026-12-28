@@ -7,7 +7,7 @@ use std::sync::Mutex;
 
 const FORM: u32 = 0x14;
 const HANDLE: u64 = 0xFFFF_0000_0014;
-const REGION: usize = address::SKYRIM_VM + 0x1000;
+const REGION: usize = 0x21A_5000;
 
 #[derive(Default)]
 struct Fake {
@@ -227,15 +227,16 @@ fn world() -> &'static World {
         // Reservieren und belegen, beschreibbar und ausführbar.
         let base = VirtualAlloc(null_mut(), REGION, 0x3000, 0x40) as usize;
         assert_ne!(0, base);
-        for (offset, function) in [
-            (address::EVENTS, events as *const () as usize), (address::LOOKUP_FORM, lookup as *const () as usize),
-            (address::ADD_SINK, add_sink as *const () as usize), (address::RESIZE_ARGUMENTS, resize as *const () as usize),
-            (address::STRING_CREATE, string_create as *const () as usize), (address::STRING_RELEASE, string_release as *const () as usize),
-            (address::BIND_OBJECT, bind_object as *const () as usize), (address::VALUE_DESTROY, value_destroy as *const () as usize),
-            (address::FIND_STATIC, find_static as *const () as usize), (address::FIND_METHOD, find_method as *const () as usize),
+        let addresses = Addresses::known(base);
+        for (address, function) in [
+            (addresses.events, events as *const () as usize), (addresses.lookup_form, lookup as *const () as usize),
+            (addresses.add_sink, add_sink as *const () as usize), (addresses.resize_arguments, resize as *const () as usize),
+            (addresses.string_create, string_create as *const () as usize), (addresses.string_release, string_release as *const () as usize),
+            (addresses.bind_object, bind_object as *const () as usize), (addresses.value_destroy, value_destroy as *const () as usize),
+            (addresses.find_static, find_static as *const () as usize), (addresses.find_method, find_method as *const () as usize),
         ] {
             // mov rax, Funktion; jmp rax
-            let code = (base + offset) as *mut u8;
+            let code = address as *mut u8;
             code.cast::<[u8; 2]>().write([0x48, 0xB8]);
             code.add(2).cast::<usize>().write_unaligned(function);
             code.add(10).cast::<[u8; 2]>().write([0xFF, 0xE0]);
@@ -280,7 +281,7 @@ fn world() -> &'static World {
 #[test]
 fn bridge_follows_skyrims_rules() {
     let world = world();
-    let papyrus = unsafe { Papyrus::new(world.base, world.vm as Ptr) };
+    let papyrus = unsafe { Papyrus::new(Addresses::known(world.base), world.vm as Ptr) };
     let answer: AnswerFn = |id, value| ANSWERS.lock().unwrap().push((id, value));
     let args = || vec![Value::Form(FORM), Value::Int(5), Value::Text("Hallo".into())];
     let game = Target::Script("Game".into());
@@ -311,15 +312,16 @@ fn bridge_follows_skyrims_rules() {
     // Ohne Skyrims eigene VM in der Liste ist es nicht das erwartete Ereignis.
     let sink = 0x1234 as Ptr;
     unsafe {
-        *((world.base + address::SKYRIM_VM) as *mut usize) = 0x5000;
-        assert!(!papyrus.listen(0, sink));
+        let events = &crate::events::EVENTS;
+        *(Addresses::known(world.base).skyrim_vm as *mut usize) = 0x5000;
+        assert!(!papyrus.listen(&events[0], sink));
         let list = leak(2);
-        *list.add(1) = 0x5000 + 0x40;
+        *list.add(1) = 0x5000 + events[0].receiver;
         let source = (world.events as *mut u8).add(0x370);
         *source.cast::<*mut usize>() = list;
         *source.add(0x10).cast::<u32>() = 2;
-        assert!(papyrus.listen(0, sink));
-        assert!(!papyrus.listen(1, sink));
+        assert!(papyrus.listen(&events[0], sink));
+        assert!(!papyrus.listen(&events[1], sink));
     }
     assert_eq!([0x1234], *fake(|fake| fake.sinks.clone()));
 }

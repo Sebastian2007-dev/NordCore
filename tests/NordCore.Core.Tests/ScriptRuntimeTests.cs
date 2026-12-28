@@ -45,9 +45,10 @@ public sealed class ScriptRuntimeTests : IDisposable
     private string Deployed(string file) => Path.Combine(_data, file);
 
     [Fact]
-    public void Mitgelieferter_Spielteil_passt_nur_zur_unterstuetzten_Version()
+    public void Mitgelieferter_Spielteil_passt_ab_der_unterstuetzten_Version()
     {
         Assert.True(ScriptRuntime.Shipped.Fits(Supported));
+        Assert.True(ScriptRuntime.Shipped.Fits(new Version(1, 7, 120, 0)));
         Assert.False(ScriptRuntime.Shipped.Fits(new Version(1, 6, 1170, 0)));
         Assert.False(ScriptRuntime.Shipped.Fits(new Version(1, 5, 97, 0)));
         Assert.False(new ScriptRuntime(Path.Combine(_temp, "fehlt.dll")).Fits(Supported));
@@ -73,6 +74,7 @@ public sealed class ScriptRuntimeTests : IDisposable
     [Theory]
     [InlineData("BountyHunter")]
     [InlineData("GodMode")]
+    [InlineData("ApiCheck")]
     public void Beispiel_im_Archiv_entspricht_dem_Ordner(string example)
     {
         using var archive = ModArchive.Open(Path.Combine(Root(), "examples", example + ".skmod"));

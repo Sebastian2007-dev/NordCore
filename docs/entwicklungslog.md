@@ -141,3 +141,18 @@ Nach jeder Sitzung kurz notieren: Was funktioniert, was ist offen, womit geht es
 
 - **Geändert:** Der Todesblitz im [Göttermodus](../examples/GodMode) (1.1) muss nicht mehr aufgeladen werden. Er wirkt wie Skyrims „Funken“, solange man die Taste hält. Aufbau, Geschoss und Klang sind mit der echten `Skyrim.esm` abgeglichen.
 - **Offen:** Noch nicht im echten Spiel ausprobiert.
+
+## 2026-12-28: API: merken und Tasten
+
+- **Neu:** `saved` und `on_key`, beschrieben in der [Anleitung](skmod.md). Bounty Hunter 1.1 zählt damit die Summe und zeigt sie mit K.
+- **Geprüft:** ohne Spiel, mit nachgestelltem SKSE. Laden, Speichern, neues Spiel, verschobene Plugins und Fehler sind abgedeckt.
+- **Offen:** Noch nicht im echten Spiel ausprobiert.
+- **Nächste Quest:** Einstellungen einer Mod in NordCore ändern.
+
+## 2026-12-28: Mappings, Namen und mehr Ereignisse
+
+- **Im echten Spiel bestätigt:** Das Protokoll von 13:35 zeigt den Spielteil geladen, Bounty Hunter 1.0 und Göttermodus 1.1 liefen ohne Fehler. Ob ihre Wirkung zu sehen war, steht dort nicht.
+- **Neu:** `form("IronSword")` mit Tippfehler-Vorschlag und Suche, 18 statt 4 Ereignisse, `send` für Nachrichten zwischen Mods, Mappings mit Prüfung für neuere Spielversionen. Dazu die Mod [API-Prüfung](../examples/ApiCheck).
+- **Geprüft:** Adressen, Prüfwerte und Namen gegen das installierte Spiel, ohne es zu starten (`NORDCORE_GAME` auf den Spielordner setzen, dann `runtime\cargo.cmd test`). Rund 90.000 Namen, gelesen in unter einer Sekunde.
+- **Offen:** Die neuen Ereignisse, `send`, Namen, `saved` und `on_key` sind noch nicht im Spiel gelaufen. Eine neuere Skyrim-Version als 1.7.104 ist nur nachgebaut getestet.
+- **Nächste Quest:** API-Prüfung im Spiel laufen lassen, danach Einstellungen einer Mod in NordCore ändern.

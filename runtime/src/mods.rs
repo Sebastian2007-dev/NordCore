@@ -1,6 +1,10 @@
 //! Lädt Skript-Mods und führt sie aus. Kennt Skyrim nur über `Game` und lässt sich deshalb ohne Spiel testen.
 
-use mlua::{Function, HookTriggers, Lua, LuaOptions, MultiValue, StdLib, Table, Thread, ThreadStatus, Value as LuaValue, Variadic, VmState};
+use crate::events;
+use crate::keys;
+use crate::memory::{self, Memory, Saved};
+use crate::names::Found;
+use mlua::{Function, HookTriggers, IntoLuaMulti, Lua, LuaOptions, MultiValue, StdLib, Table, Thread, ThreadStatus, Value as LuaValue, Variadic, VmState};
 use serde::{Deserialize, Serialize};
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap};
@@ -11,12 +15,11 @@ use std::time::{Duration, Instant};
 /// Neueste Fassung des Formats, die dieser Spielteil versteht. Steht als "skmod" in der mod.json.
 pub const FORMAT: u32 = 1;
 
-/// Ereignisse, auf die ein Skript mit `on` warten kann.
-pub const EVENTS: [&str; 4] = ["death", "item", "equip", "activate"];
-
 const MAX_FILE: u64 = 1024 * 1024;
 const MAX_MEMORY: usize = 64 * 1024 * 1024;
 const MAX_WAITING: usize = 1000;
+/// Länger wartet eine Taste nicht auf die Antwort, ob gerade ein Menü offen ist.
+const MAX_KEY_AGE: Duration = Duration::from_secs(1);
 const MIN_INTERVAL: f64 = 0.1;
 /// So viele Lua-Befehle darf ein Skript am Stück ausführen, das ist deutlich unter einer Sekunde.
 const MAX_STEPS: u32 = 10_000_000;
@@ -78,6 +81,8 @@ pub enum Target {
 pub trait Game {
     /// Ruft eine Papyrus-Funktion auf. Das Ergebnis kommt später über `Host::reply` mit dieser Nummer.
     fn call(&self, target: &Target, function: &str, args: Vec<Value>, reply: Option<u64>) -> Result<(), String>;
+    /// Sucht eine Form über ihren Namen. None heißt: Die Antwort kommt später über `Host::found` mit dieser Nummer.
+    fn find(&self, name: &str, plugin: Option<&str>, reply: u64) -> Option<Found>;
     fn log(&self, line: &str);
 }
 
@@ -111,9 +116,12 @@ struct Timer {
 #[derive(Default)]
 struct Pending {
     handlers: Vec<(String, Function)>,
+    keys: Vec<(u8, Function)>,
     timers: Vec<Timer>,
     sleeping: Vec<(Instant, Thread)>,
     replies: HashMap<u64, Thread>,
+    /// Mit `send` verschickt, aber noch nicht zugestellt.
+    sent: Vec<(String, Saved)>,
 }
 
 type Shared = Rc<RefCell<Pending>>;
@@ -123,6 +131,7 @@ struct Script {
     pending: Shared,
     steps: Rc<Cell<u32>>,
     wrap: Function,
+    form: Table,
     lua: Lua,
 }
 
@@ -132,6 +141,8 @@ struct LoadedMod {
     settings: BTreeMap<String, serde_json::Value>,
     /// Die Mod selbst ist nicht ausführbar, etwa wegen eines Tippfehlers.
     broken: bool,
+    /// Seit dem letzten Blick auf `saved` ist etwas gelaufen.
+    ran: bool,
     script: Option<Script>,
 }
 
@@ -139,6 +150,9 @@ pub struct Host {
     game: Rc<dyn Game>,
     mods: Vec<LoadedMod>,
     next_reply: Rc<Cell<u64>>,
+    memory: Memory,
+    /// Gedrückte Tasten, für die noch offen ist, ob gerade ein Menü offen ist.
+    pressed: HashMap<u64, (u8, Instant)>,
 }
 
 impl Host {
@@ -149,11 +163,41 @@ impl Host {
             .unwrap_or_default();
         folders.sort();
         let mods = folders.into_iter().map(|path| load_mod(path, &game)).collect();
-        Self { game, mods, next_reply: Rc::new(Cell::new(1)) }
+        Self { game, mods, next_reply: Rc::new(Cell::new(1)), memory: Memory::new(), pressed: HashMap::new() }
     }
 
     pub fn status(&self) -> Vec<ModStatus> {
         self.mods.iter().map(|item| item.status.clone()).collect()
+    }
+
+    /// Setzt ein, was sich die Mods in diesem Spielstand gemerkt haben. Gilt ab dem nächsten `start`.
+    pub fn restore(&mut self, memory: Memory) {
+        self.memory = memory;
+    }
+
+    /// Was sich die Mods gemerkt haben. Eine angehaltene Mod behält ihren letzten Stand vor dem Fehler.
+    /// None, wenn sich seit dem letzten Aufruf nichts geändert haben kann.
+    pub fn memory(&mut self) -> Option<&Memory> {
+        let mut changed = false;
+        for item in &mut self.mods {
+            if !std::mem::take(&mut item.ran) {
+                continue;
+            }
+            let Some(script) = &item.script else { continue };
+            let saved = match script.lua.globals().raw_get::<LuaValue>("saved") {
+                Ok(LuaValue::Table(table)) => memory::read(&table, "saved", &|table| table.metatable().as_ref() == Some(&script.form)),
+                _ => Err("saved muss eine Tabelle bleiben.".into()),
+            };
+            match saved {
+                Ok(saved) if self.memory.get(&item.status.id) == Some(&saved) => {}
+                Ok(saved) => {
+                    self.memory.insert(item.status.id.clone(), saved);
+                    changed = true;
+                }
+                Err(text) => fail(item, &self.game, &problem(&text)),
+            }
+        }
+        changed.then_some(&self.memory)
     }
 
     /// Startet alle Skripte von vorn, sobald ein Spielstand geladen ist.
@@ -161,7 +205,7 @@ impl Host {
         self.stop();
         for item in self.mods.iter_mut().filter(|item| !item.broken) {
             item.status.state = "running";
-            let result = create_script(item, &self.game, &self.next_reply).and_then(|(script, main)| {
+            let result = create_script(item, &self.game, &self.next_reply, &self.memory).and_then(|(script, main)| {
                 let thread = script.lua.create_thread(main)?;
                 item.script = Some(script);
                 Ok(thread)
@@ -175,6 +219,7 @@ impl Host {
 
     /// Vergisst alles aus dem bisherigen Spielstand.
     pub fn stop(&mut self) {
+        self.pressed.clear();
         for item in self.mods.iter_mut().filter(|item| !item.broken) {
             release(item);
             item.status.state = "ready";
@@ -188,7 +233,51 @@ impl Host {
             .any(|script| script.pending.borrow().handlers.iter().any(|(name, _)| name == event))
     }
 
+    /// Alle Tasten, auf die gerade ein Skript wartet.
+    pub fn keys(&self) -> Vec<u8> {
+        self.mods.iter().filter_map(|item| item.script.as_ref())
+            .flat_map(|script| script.pending.borrow().keys.iter().map(|(key, _)| *key).collect::<Vec<_>>()).collect()
+    }
+
+    /// Eine Taste wurde gedrückt. In Menüs, der Konsole und beim Tippen gehört sie dem Spiel, deshalb wird zuerst danach gefragt.
+    pub fn key(&mut self, key: u8, now: Instant) {
+        if !self.keys().contains(&key) {
+            return;
+        }
+        self.pressed.retain(|_, (_, since)| now.saturating_duration_since(*since) <= MAX_KEY_AGE);
+        let id = self.next_reply.replace(self.next_reply.get() + 1);
+        match self.game.call(&Target::Script("Utility".into()), "IsInMenuMode", Vec::new(), Some(id)) {
+            Ok(()) => drop(self.pressed.insert(id, (key, now))),
+            Err(error) => self.game.log(&format!("Taste nicht gemeldet: {error}")),
+        }
+    }
+
+    fn run_key(&mut self, key: u8) {
+        for item in &mut self.mods {
+            let Some(script) = &item.script else { continue };
+            let handlers: Vec<Function> = script.pending.borrow().keys.iter().filter(|(own, _)| *own == key).map(|(_, handler)| handler.clone()).collect();
+            for handler in handlers {
+                let Some(script) = &item.script else { break };
+                match script.lua.create_thread(handler) {
+                    Ok(thread) => resume(item, &self.game, thread, MultiValue::new()),
+                    Err(error) => fail(item, &self.game, &error),
+                }
+            }
+        }
+    }
+
     pub fn event(&mut self, event: &str, fields: &[(&str, Value)]) {
+        self.dispatch(event, |script| {
+            let table = script.lua.create_table()?;
+            for (name, value) in fields {
+                table.set(*name, to_lua(script, value.clone())?)?;
+            }
+            Ok(LuaValue::Table(table))
+        });
+    }
+
+    /// Ruft alle auf, die mit `on` darauf warten. Jeder bekommt eigene Daten und kann den anderen nichts verändern.
+    fn dispatch(&mut self, event: &str, data: impl Fn(&Script) -> mlua::Result<LuaValue>) {
         for item in &mut self.mods {
             let Some(script) = &item.script else { continue };
             let handlers: Vec<Function> = script.pending.borrow().handlers.iter()
@@ -196,27 +285,46 @@ impl Host {
             for handler in handlers {
                 // Nach einem Fehler ist das Skript weg.
                 let Some(script) = &item.script else { break };
-                let data = script.lua.create_table().and_then(|table| {
-                    for (name, value) in fields {
-                        table.set(*name, to_lua(script, value.clone())?)?;
-                    }
-                    Ok((script.lua.create_thread(handler)?, table))
-                });
-                match data {
-                    Ok((thread, table)) => resume(item, &self.game, thread, MultiValue::from_iter([LuaValue::Table(table)])),
+                match data(script).and_then(|data| Ok((script.lua.create_thread(handler)?, data))) {
+                    Ok((thread, data)) => resume(item, &self.game, thread, MultiValue::from_iter([data])),
                     Err(error) => fail(item, &self.game, &error),
                 }
             }
         }
     }
 
+    /// Stellt zu, was seit dem letzten Mal verschickt wurde. Antworten darauf kommen erst beim nächsten Mal an die Reihe, deshalb
+    /// können zwei Mods, die sich gegenseitig antworten, das Spiel nicht anhalten.
+    fn deliver(&mut self) {
+        let sent: Vec<_> = self.mods.iter().filter_map(|item| item.script.as_ref())
+            .flat_map(|script| std::mem::take(&mut script.pending.borrow_mut().sent)).collect();
+        for (name, data) in sent {
+            self.dispatch(&name, |script| data.to_lua(&script.lua, &|id| script.wrap.call(id)));
+        }
+    }
+
+    /// Das Ergebnis einer Suche nach einem Namen.
+    pub fn found(&mut self, id: u64, found: Found) {
+        self.answer(id, |script| found_values(script.lua.clone(), found));
+    }
+
     /// Das Ergebnis eines Papyrus-Aufrufs. Nummern aus einem früheren Spielstand sind nicht mehr bekannt.
     pub fn reply(&mut self, id: u64, value: Value) {
+        if let Some((key, since)) = self.pressed.remove(&id) {
+            if value == Value::Bool(false) && since.elapsed() <= MAX_KEY_AGE {
+                self.run_key(key);
+            }
+            return;
+        }
+        self.answer(id, |script| Ok(MultiValue::from_iter([to_lua(script, value)?])));
+    }
+
+    fn answer(&mut self, id: u64, values: impl FnOnce(&Script) -> mlua::Result<MultiValue>) {
         for item in &mut self.mods {
             let Some(script) = &item.script else { continue };
             let Some(thread) = script.pending.borrow_mut().replies.remove(&id) else { continue };
-            match to_lua(script, value) {
-                Ok(value) => resume(item, &self.game, thread, MultiValue::from_iter([value])),
+            match values(script) {
+                Ok(values) => resume(item, &self.game, thread, values),
                 Err(error) => fail(item, &self.game, &error),
             }
             return;
@@ -224,6 +332,7 @@ impl Host {
     }
 
     pub fn tick(&mut self, now: Instant) {
+        self.deliver();
         for item in &mut self.mods {
             let Some(script) = &item.script else { continue };
             let mut due = Vec::new();
@@ -263,6 +372,7 @@ impl Host {
 fn resume(item: &mut LoadedMod, game: &Rc<dyn Game>, thread: Thread, values: MultiValue) {
     let Some(script) = &item.script else { return };
     script.steps.set(0);
+    item.ran = true;
     let result = thread.resume::<(Option<String>, LuaValue)>(values).and_then(|(reason, value)| {
         if thread.status() != ThreadStatus::Resumable {
             return Ok(());
@@ -320,7 +430,7 @@ fn load_mod(folder: PathBuf, game: &Rc<dyn Game>) -> LoadedMod {
     let id = folder.file_name().unwrap_or_default().to_string_lossy().into_owned();
     let mut item = LoadedMod {
         status: ModStatus { name: id.clone(), id, version: String::new(), state: "ready", error: None },
-        folder, settings: BTreeMap::new(), broken: false, script: None,
+        folder, settings: BTreeMap::new(), broken: false, ran: false, script: None,
     };
     let checked = read(&item.folder.join("mod.json"))
         .and_then(|text| serde_json::from_str::<Manifest>(&text).map_err(|error| format!("mod.json ist fehlerhaft: {error}")))
@@ -366,7 +476,7 @@ fn read(file: &Path) -> Result<String, String> {
 }
 
 /// Ein Skript kann nur, was hier angemeldet ist: keine Dateien, kein Internet, keine anderen Programme.
-fn create_script(item: &LoadedMod, game: &Rc<dyn Game>, next_reply: &Rc<Cell<u64>>) -> mlua::Result<(Script, Function)> {
+fn create_script(item: &LoadedMod, game: &Rc<dyn Game>, next_reply: &Rc<Cell<u64>>, memory: &Memory) -> mlua::Result<(Script, Function)> {
     let lua = Lua::new_with(StdLib::TABLE | StdLib::STRING | StdLib::UTF8 | StdLib::MATH | StdLib::COROUTINE, LuaOptions::default())?;
     lua.set_memory_limit(MAX_MEMORY)?;
     let globals = lua.globals();
@@ -395,12 +505,22 @@ fn create_script(item: &LoadedMod, game: &Rc<dyn Game>, next_reply: &Rc<Cell<u64
 
     let shared = pending.clone();
     globals.set("on", lua.create_function(move |_, (event, handler): (String, Function)| {
-        if !EVENTS.contains(&event.as_str()) {
-            return Err(problem(&format!("Das Ereignis „{event}“ gibt es nicht. Möglich sind: {}", EVENTS.join(", "))));
+        let from_mod = event.split_once(':').is_some_and(|(id, name)| !id.is_empty() && !name.is_empty());
+        if !from_mod && !events::names().any(|name| name == event) {
+            return Err(problem(&format!("Das Ereignis „{event}“ gibt es nicht. Möglich sind: {}. Nachrichten anderer Mods heißen „kennung:name“.",
+                events::names().collect::<Vec<_>>().join(", "))));
         }
         let handlers = &mut shared.borrow_mut().handlers;
         room(handlers.len())?;
         handlers.push((event, handler));
+        Ok(())
+    })?)?;
+    let shared = pending.clone();
+    globals.set("on_key", lua.create_function(move |_, (name, handler): (String, Function)| {
+        let key = keys::find(&name).ok_or_else(|| problem(&format!("Die Taste „{name}“ kennt NordCore nicht. Möglich sind A bis Z, 0 bis 9, F1 bis F12 und einige mehr, siehe Anleitung.")))?;
+        let keys = &mut shared.borrow_mut().keys;
+        room(keys.len())?;
+        keys.push((key, handler));
         Ok(())
     })?)?;
     for (name, repeats) in [("after", false), ("every", true)] {
@@ -428,6 +548,30 @@ fn create_script(item: &LoadedMod, game: &Rc<dyn Game>, next_reply: &Rc<Cell<u64
         skyrim.call(&target, &function, args, wants_reply.then_some(id)).map_err(|text| problem(&text))?;
         Ok(id)
     })?;
+    let (own, shared, form_type) = (item.status.id.clone(), pending.clone(), form.clone());
+    globals.set("send", lua.create_function(move |_, (name, data): (String, Option<Table>)| {
+        if name.is_empty() || name.contains(':') {
+            return Err(problem("send braucht einen Namen ohne Doppelpunkt. Die Kennung deiner Mod setzt NordCore selbst davor."));
+        }
+        let is_form = |table: &Table| table.metatable() == *form_type.borrow();
+        let data = match data {
+            Some(table) if is_form(&table) => return Err(problem("send braucht eine Tabelle, zum Beispiel send(\"fertig\", { wer = player }).")),
+            Some(table) => memory::read(&table, "data", &is_form).map_err(|text| problem(&text))?,
+            None => Saved::Table(Vec::new()),
+        };
+        let sent = &mut shared.borrow_mut().sent;
+        room(sent.len())?;
+        sent.push((format!("{own}:{name}"), data));
+        Ok(())
+    })?)?;
+    let (skyrim, next) = (game.clone(), next_reply.clone());
+    let find = lua.create_function(move |lua, (name, plugin): (String, Option<String>)| {
+        let id = next.replace(next.get() + 1);
+        match skyrim.find(&name, plugin.as_deref(), id) {
+            Some(found) => found_values(lua.clone(), found),
+            None => ("wait", id).into_lua_multi(lua),
+        }
+    })?;
     let folder = item.folder.clone();
     let read_script = lua.create_function(move |lua, name: String| {
         let path = name.replace('.', "/");
@@ -439,11 +583,24 @@ fn create_script(item: &LoadedMod, game: &Rc<dyn Game>, next_reply: &Rc<Cell<u64
     let spent = steps.clone();
     let check_time = lua.create_function(move |_, ()| check_steps(&spent))?;
     let limit = lua.create_function(|_, seconds: f64| checked_time(seconds))?;
-    let (wrap, metatable): (Function, Table) = compile(&lua, include_str!("prelude.lua"), "prelude")?.call((request, read_script, yielding, limit, check_time))?;
-    *form.borrow_mut() = Some(metatable);
+    let (wrap, metatable): (Function, Table) = compile(&lua, include_str!("prelude.lua"), "prelude")?.call((request, read_script, yielding, limit, check_time, find))?;
+    *form.borrow_mut() = Some(metatable.clone());
+    globals.set("saved", match memory.get(&item.status.id) {
+        Some(saved) => saved.to_lua(&lua, &|id| wrap.call(id))?,
+        None => LuaValue::Table(lua.create_table()?),
+    })?;
 
     let main = compile(&lua, &read(&item.folder.join("main.lua")).map_err(|text| problem(&text))?, "main.lua")?;
-    Ok((Script { pending, steps, wrap, lua }, main))
+    Ok((Script { pending, steps, wrap, form: metatable, lua }, main))
+}
+
+/// So erwartet es `form` in prelude.lua.
+fn found_values(lua: Lua, found: Found) -> mlua::Result<MultiValue> {
+    match found {
+        Found::Form(id, plugin) => ("found", id, plugin).into_lua_multi(&lua),
+        Found::NoPlugin => "missing".into_lua_multi(&lua),
+        Found::Unknown(text) => ("unknown", text).into_lua_multi(&lua),
+    }
 }
 
 fn settings_table(lua: &Lua, settings: &BTreeMap<String, serde_json::Value>) -> mlua::Result<Table> {
