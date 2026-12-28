@@ -107,6 +107,12 @@ public sealed class GameDetectionTests : IDisposable
         new AppSettings { GameFolder = @"C:\Spiel" }.Save(file);
         Assert.Equal(@"C:\Spiel", AppSettings.Load(file).GameFolder);
 
+        // Ältere Dateien kennen den Schalter nicht, dann gilt die Vorgabe.
+        File.WriteAllText(file, "{}");
+        Assert.True(AppSettings.Load(file).ActivateNewProfiles);
+        new AppSettings { ActivateNewProfiles = false }.Save(file);
+        Assert.False(AppSettings.Load(file).ActivateNewProfiles);
+
         File.WriteAllText(file, "{ kaputt");
         Assert.Null(AppSettings.Load(file).GameFolder);
     }

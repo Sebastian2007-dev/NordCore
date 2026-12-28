@@ -159,7 +159,7 @@ public sealed class ModManagerTests : IDisposable
     }
 
     [Fact]
-    public void Neues_Profil_uebernimmt_die_aktiven_Mods()
+    public void Kopiertes_Profil_uebernimmt_die_aktiven_Mods()
     {
         var profiles = Profiles();
         var manager = Open(profiles);
@@ -167,6 +167,29 @@ public sealed class ModManagerTests : IDisposable
         profiles.Activate(profiles.Create("Kopie"));
         manager.Sync();
         Assert.True(manager.Mods.Single().Enabled);
+        Assert.EndsWith("*A.esp\r\n", File.ReadAllText(_plugins));
+    }
+
+    [Fact]
+    public void Im_neuen_Profil_sind_alle_Mods_aus_und_die_alten_bleiben_an()
+    {
+        var profiles = Profiles();
+        var vanilla = profiles.Active;
+        var manager = Open(profiles);
+        manager.SetEnabled(Import(manager, "A", ("A.esp", Plugin(false))), true);
+        var tool = Import(manager, "Adressen", ("SKSE/Plugins/versionlib-1-6-1170-0.bin", Text("a")));
+        Assert.True(tool.IsTool);
+        manager.SetEnabled(tool, true);
+
+        profiles.Activate(manager.CreateProfile("Neu"));
+        manager.Sync();
+        Assert.Equal([tool.Name], manager.Mods.Where(entry => entry.Enabled).Select(entry => entry.Mod.Name));
+        Assert.DoesNotContain("A.esp", File.ReadAllText(_plugins));
+        Assert.False(File.Exists(Path.Combine(_data, "A.esp")));
+
+        profiles.Activate(vanilla);
+        manager.Sync();
+        Assert.All(manager.Mods, entry => Assert.True(entry.Enabled));
         Assert.EndsWith("*A.esp\r\n", File.ReadAllText(_plugins));
     }
 

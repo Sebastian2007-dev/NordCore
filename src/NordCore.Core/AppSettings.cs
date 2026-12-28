@@ -12,6 +12,9 @@ public sealed record AppSettings
 
     public bool MuteGame { get; init; }
 
+    /// <summary>Wechselt gleich nach dem Anlegen in das neue Profil.</summary>
+    public bool ActivateNewProfiles { get; init; } = true;
+
     /// <summary>Fehlende oder beschädigte Dateien ergeben Standardwerte; das Spiel wird dann neu gesucht.</summary>
     public static AppSettings Load(string file)
     {

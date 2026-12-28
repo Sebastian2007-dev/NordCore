@@ -8,11 +8,16 @@ namespace NordCore.App;
 public partial class ProfilesDialog : Window
 {
     private readonly ProfileStore _store;
+    private readonly GameInstallation _game;
+    private readonly bool _activateNew;
 
-    public ProfilesDialog(ProfileStore store)
+    /// <param name="activateNew">Neue Profile werden sofort aktiv.</param>
+    public ProfilesDialog(ProfileStore store, GameInstallation game, bool activateNew)
     {
         InitializeComponent();
         _store = store;
+        _game = game;
+        _activateNew = activateNew;
         ShowProfiles(store.Active);
     }
 
@@ -45,6 +50,8 @@ public partial class ProfilesDialog : Window
         StatusText.Text = active ? "Aktives Profil" : "Nicht aktiv";
         ActivateButton.IsEnabled = !active;
         DeleteButton.IsEnabled = !active;
+        // Kopieren lässt sich nur der Stand, der gerade im Spiel liegt.
+        CopyButton.IsEnabled = active;
         var own = _store.HasOwnSaves(Selected);
         SavesSwitch.IsChecked = own;
         SavesSwitch.Content = own ? "Ein" : "Aus";
@@ -55,7 +62,28 @@ public partial class ProfilesDialog : Window
         var dialog = new NameDialog("Neues Profil", "", name => _store.CheckName(name)) { Owner = this };
         if (dialog.ShowDialog() == true)
         {
-            Change(() => ShowProfiles(_store.Create(dialog.EnteredName)));
+            Change(() => ShowNew(ModManager.Open(_game, _store).CreateProfile(dialog.EnteredName)));
+        }
+    }
+
+    private void Copy_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new NameDialog("Profil kopieren", "", name => _store.CheckName(name)) { Owner = this };
+        if (dialog.ShowDialog() == true)
+        {
+            Change(() => ShowNew(_store.Create(dialog.EnteredName)));
+        }
+    }
+
+    private void ShowNew(Profile profile)
+    {
+        // Auch wenn der Wechsel scheitert, gibt es das neue Profil schon.
+        ShowProfiles(profile);
+        if (_activateNew)
+        {
+            _store.Activate(profile);
+            Log.Write($"Profil aktiviert: {profile.Name}");
+            ShowDetails();
         }
     }
 

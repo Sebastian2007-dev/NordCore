@@ -592,6 +592,18 @@ public sealed class ModManager
         return off;
     }
 
+    /// <summary>Legt ein Profil an, in dem alle Mods aus sind. Werkzeuge wie SKSE bleiben an, denn sie ändern allein nichts am Spiel.</summary>
+    public Profile CreateProfile(string name)
+    {
+        var entries = Mods;
+        var profile = _profiles.Create(name);
+        // Die Plugins des kopierten Profils bleiben eingetragen, damit der Abgleich sie austragen kann.
+        JsonFile.Write(ListFile(profile), Read(profile) with { Mods = entries.Select(entry => new Item(entry.Mod.Id, entry.Enabled && entry.Mod.IsTool)).ToList() });
+        File.Delete(Path.Combine(_profiles.ProfileFolder(profile), BodyName));
+        File.Delete(Path.Combine(_profiles.ProfileFolder(profile), OrderName));
+        return profile;
+    }
+
     public string ProfileName => _profiles.Active.Name;
 
     public string? CheckProfileName(string name) => _profiles.CheckName(name);

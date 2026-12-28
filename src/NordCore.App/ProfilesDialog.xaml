@@ -25,6 +25,7 @@
             <StackPanel Orientation="Horizontal" Margin="0,22,0,26">
                 <Button x:Name="ActivateButton" Content="Aktivieren" Margin="0,0,26,0" Click="Activate_Click" />
                 <Button x:Name="RenameButton" Content="Umbenennen" Margin="0,0,26,0" Click="Rename_Click" />
+                <Button x:Name="CopyButton" Content="Kopieren" Margin="0,0,26,0" Click="Copy_Click" />
                 <Button x:Name="DeleteButton" Content="Löschen" Click="Delete_Click" />
             </StackPanel>
             <DockPanel>
@@ -36,6 +37,8 @@
                        Text="Eingeschaltet benutzt das Profil einen eigenen Ordner. Vorhandene Spielstände werden dabei weder verschoben noch gelöscht." />
             <TextBlock Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,18,0,0"
                        Text="Jedes Profil merkt sich außerdem Grafikoptionen, Spieleinstellungen und die Liste aktiver Plugins." />
+            <TextBlock Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,18,0,0"
+                       Text="In einem neuen Profil sind alle Mods aus, nur Werkzeuge wie SKSE bleiben an. „Kopieren“ übernimmt die Mods des aktiven Profils." />
         </StackPanel>
     </DockPanel>
 </Window>

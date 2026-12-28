@@ -225,10 +225,10 @@ public partial class MainWindow : Window
         }
 
         LoadProfiles();
-        if (_profiles is not null)
+        if (_profiles is not null && _game is not null)
         {
             var before = _profiles.Active.Id;
-            new ProfilesDialog(_profiles) { Owner = this }.ShowDialog();
+            new ProfilesDialog(_profiles, _game, _settings.ActivateNewProfiles) { Owner = this }.ShowDialog();
             ShowProfile();
             if (_profiles.Active.Id != before)
             {
@@ -247,6 +247,7 @@ public partial class MainWindow : Window
         }
 
         IsEnabled = false;
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         try
         {
             var manager = await Task.Run(() => ModManager.Open(game, profiles));
@@ -268,6 +269,12 @@ public partial class MainWindow : Window
                 };
             }
 
+            // Bei großen Mods dauert der Austausch, dann soll man sehen, dass es weitergeht.
+            var text = MessageText.Text;
+            timer.Tick += (_, _) => MessageText.Text = manager.DeployProgress is { } progress
+                ? $"Dateien im Spiel werden ausgetauscht: {ImportWatch.CountOf(progress.Done, progress.Total)}"
+                : text;
+            timer.Start();
             _useSkse = await Task.Run(() =>
             {
                 if (starting && manager.Mods.Any(entry => entry.Enabled))
@@ -279,16 +286,19 @@ public partial class MainWindow : Window
                 _startWarning = starting ? manager.BeginPlay() : null;
                 return manager.ActiveSkse is not null;
             });
+            MessageText.Text = text;
             return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             Log.Write($"Mods nicht abgeglichen: {e}");
+            timer.Stop();
             MessageText.Text = $"{failure}: {e.Message}";
             return false;
         }
         finally
         {
+            timer.Stop();
             IsEnabled = true;
         }
     }
@@ -523,13 +533,22 @@ public partial class MainWindow : Window
 
     private void Options_Click(object sender, RoutedEventArgs e)
     {
+        string SaveActivateNewProfiles(bool activate)
+        {
+            MessageText.Text = "";
+            _settings = _settings with { ActivateNewProfiles = activate };
+            SaveSettings();
+            return MessageText.Text;
+        }
+
         string Report(Action action)
         {
             action();
             return MessageText.Text;
         }
 
-        new OptionsDialog(() => _game, LoadGraphics, () => Report(ScanForGame), () => Report(BrowseForGame), _nexus) { Owner = this }.ShowDialog();
+        new OptionsDialog(() => _game, LoadGraphics, () => Report(ScanForGame), () => Report(BrowseForGame), _nexus,
+            _settings.ActivateNewProfiles, SaveActivateNewProfiles) { Owner = this }.ShowDialog();
     }
 
     private void BrowseForGame()

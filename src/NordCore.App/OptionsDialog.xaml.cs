@@ -7,7 +7,7 @@ using NordCore.Core;
 
 namespace NordCore.App;
 
-/// <summary>Alle Einstellungen: Grafik, Spielordner und Nexus.</summary>
+/// <summary>Alle Einstellungen: Grafik, Spielordner, Profile und Nexus.</summary>
 public partial class OptionsDialog : Window
 {
     private const string Custom = "Eigene Einstellung";
@@ -28,6 +28,7 @@ public partial class OptionsDialog : Window
     private readonly Func<string> _scan;
     private readonly Func<string> _browse;
     private readonly NexusService _nexus;
+    private readonly Func<bool, string> _activateNewProfiles;
     private GraphicsSettings _settings = null!;
     private int _graphicsPages;
     private bool _changed;
@@ -39,7 +40,11 @@ public partial class OptionsDialog : Window
     /// <param name="loadGraphics">Liefert null, solange es noch keine Einstellungsdateien gibt.</param>
     /// <param name="scan">Sucht Skyrim neu und liefert eine Meldung, falls etwas nicht ging.</param>
     /// <param name="browse">Lässt den Ordner wählen, sonst wie scan.</param>
-    public OptionsDialog(Func<GameInstallation?> game, Func<GraphicsSettings?> loadGraphics, Func<string> scan, Func<string> browse, NexusService nexus)
+    /// <param name="activateNew">Bisheriger Stand des Schalters für neue Profile.</param>
+    /// <param name="activateNewProfiles">Speichert ihn und liefert eine Meldung, falls etwas nicht ging.</param>
+    public OptionsDialog(
+        Func<GameInstallation?> game, Func<GraphicsSettings?> loadGraphics, Func<string> scan, Func<string> browse, NexusService nexus,
+        bool activateNew, Func<bool, string> activateNewProfiles)
     {
         InitializeComponent();
         _game = game;
@@ -47,6 +52,9 @@ public partial class OptionsDialog : Window
         _scan = scan;
         _browse = browse;
         _nexus = nexus;
+        _activateNewProfiles = activateNewProfiles;
+        ActivateNewSwitch.IsChecked = activateNew;
+        ActivateNewSwitch.Content = activateNew ? "Ein" : "Aus";
         ShowGraphics();
         CategoryList.SelectedIndex = 0;
         ShowGame("");
@@ -92,6 +100,7 @@ public partial class OptionsDialog : Window
 
         _graphicsPages = Pages.Children.Count;
         CategoryList.Items.Add("Spielordner");
+        CategoryList.Items.Add("Profile");
         CategoryList.Items.Add("Nexus");
         ShowButtons();
     }
@@ -125,7 +134,8 @@ public partial class OptionsDialog : Window
 
         PresetArea.Visibility = VisibleIf(index < _graphicsPages && PresetPanel.Children.Count > 0);
         GamePage.Visibility = VisibleIf(index == _graphicsPages);
-        NexusPage.Visibility = VisibleIf(index == _graphicsPages + 1);
+        ProfilesPage.Visibility = VisibleIf(index == _graphicsPages + 1);
+        NexusPage.Visibility = VisibleIf(index == _graphicsPages + 2);
         ErrorText.Text = "";
     }
 
@@ -362,6 +372,13 @@ public partial class OptionsDialog : Window
     }
 
     private void KeyPage_Click(object sender, RoutedEventArgs e) => ErrorText.Text = WebPage.Open("https://next.nexusmods.com/settings/api-keys") ?? "";
+
+    private void ActivateNew_Click(object sender, RoutedEventArgs e)
+    {
+        var activate = ActivateNewSwitch.IsChecked == true;
+        ActivateNewSwitch.Content = activate ? "Ein" : "Aus";
+        ErrorText.Text = _activateNewProfiles(activate);
+    }
 
     private void ShowHandler()
     {

@@ -219,3 +219,7 @@ Programme (`.exe`) unter `SKSE/Plugins` übernimmt NordCore jetzt, alle anderen 
 - **Eigener Umwandler:** Das Creation Kit mit Bethesdas Werkzeug dafür muss niemand installieren. NordCore liest Havoks altes Speicherabbild (32 Bit), das binäre Austauschformat und XML und schreibt das Speicherabbild der Special Edition (64 Bit).
 - **Nur bekannte Klassen:** acht, aus denen Animationen und Skelette bestehen. Kommt etwas anderes vor, etwa in Verhaltensdateien, bleibt die Datei unverändert und steht bei der Mod als Hinweis.
 - **Maßstab** ist die Ausgabe von Bethesdas Werkzeug, Byte für Byte. Fremde Dateien dafür liegen nicht im Repo, die Tests nutzen eine selbst geschriebene Animation.
+
+## 2026-12-28: Neue Profile beginnen ohne Mods
+
+Ein neues Profil übernimmt Grafik- und Spieleinstellungen, aber alle Mods sind aus. Nur Werkzeuge wie SKSE bleiben an. Wer dieselben Mods will, nimmt „Kopieren“. Das neue Profil ist sofort aktiv, unter „Optionen“ lässt sich das abschalten.

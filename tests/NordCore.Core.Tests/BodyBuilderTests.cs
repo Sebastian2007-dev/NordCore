@@ -161,7 +161,7 @@ public sealed class BodyBuilderTests : IDisposable
     }
 
     [Fact]
-    public void Neues_Profil_uebernimmt_die_Form()
+    public void Kopiertes_Profil_uebernimmt_die_Form()
     {
         var manager = Open();
         AddBody(manager);

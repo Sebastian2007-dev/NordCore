@@ -41,6 +41,16 @@
                     <TextBlock Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,18,0,0"
                                Text="Beim Scannen sucht NordCore Skyrim bei Steam und GOG." />
                 </StackPanel>
+                <StackPanel x:Name="ProfilesPage" Visibility="Collapsed" Margin="0,0,20,0">
+                    <TextBlock Text="Neue Profile" FontSize="27" />
+                    <DockPanel Margin="0,14,0,0">
+                        <CheckBox x:Name="ActivateNewSwitch" DockPanel.Dock="Right" Width="110" Style="{StaticResource SwitchStyle}" VerticalAlignment="Center"
+                                  AutomationProperties.Name="Neues Profil sofort aktivieren" Click="ActivateNew_Click" />
+                        <TextBlock Text="Neues Profil sofort aktivieren" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <TextBlock Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,8,0,0"
+                               Text="Ausgeschaltet bleibt das bisherige Profil aktiv, bis du selbst wechselst. In einem neuen Profil sind alle Mods aus, nur Werkzeuge wie SKSE bleiben an." />
+                </StackPanel>
                 <StackPanel x:Name="NexusPage" Visibility="Collapsed" Margin="0,0,20,0">
                     <TextBlock Text="Nexus-Konto" FontSize="27" />
                     <TextBlock x:Name="AccountText" TextWrapping="Wrap" Margin="0,8,0,0" />
