@@ -21,7 +21,6 @@ public sealed class ModManager
     private readonly ProfileStore _profiles;
     private readonly ModLibrary _library;
     private readonly ModDeployer _deployer;
-    private readonly AnimationBuilder? _animations;
     private readonly BodyBuilder? _bodies;
     private readonly BehaviorBuilder? _behaviors;
     private readonly string? _prefsFile;
@@ -40,7 +39,7 @@ public sealed class ModManager
 
     public ModManager(
         ProfileStore profiles, ModLibrary library,
-        ModDeployer deployer, Version? gameVersion = null, AnimationBuilder? animations = null, BodyBuilder? bodies = null,
+        ModDeployer deployer, Version? gameVersion = null, BodyBuilder? bodies = null,
         string? prefsFile = null, LoadOrderRuleStore? rules = null, string? savesRoot = null, ScriptRuntime? runtime = null, string? generated = null)
     {
         _runtime = runtime;
@@ -48,7 +47,6 @@ public sealed class ModManager
         Rules = rules;
         _prefsFile = prefsFile;
         _bodies = bodies;
-        _animations = animations;
         GameVersion = gameVersion;
         _profiles = profiles;
         _library = library;
@@ -67,7 +65,6 @@ public sealed class ModManager
             new ModLibrary(Path.Combine(root, "mods")),
             new ModDeployer(game.Folder, Path.Combine(root, "deployed", key + ".json"), Path.Combine(root, "replaced")),
             game.Version,
-            new AnimationBuilder(Path.Combine(root, "generated", key), new PandoraTool(Path.Combine(root, "tools", "pandora"))),
             new BodyBuilder(Path.Combine(root, "generated", key + "-body"), new BodySlideTool(Path.Combine(root, "tools", "bodyslide"))),
             Path.Combine(settings, "SkyrimPrefs.ini"),
             new LoadOrderRuleStore(Path.Combine(root, "rules")),
@@ -75,15 +72,6 @@ public sealed class ModManager
             ScriptRuntime.Shipped,
             Path.Combine(root, "generated", key + "-behaviors"));
     }
-
-    public IAnimationTool? AnimationTool => _animations?.Tool;
-
-    /// <summary>Das Werkzeug für Animationen, falls es noch fehlt und eine aktive Mod es braucht.</summary>
-    public IAnimationTool? MissingAnimationTool => NeedsAnimations && _animations is { Tool.IsInstalled: false } builder ? builder.Tool : null;
-
-    /// <summary>Vor dem nächsten Start müssen Animationen neu gebaut werden.</summary>
-    public bool AnimationsOutdated =>
-        NeedsAnimations && _animations is { } builder && builder.Find(_profiles.Active.Id, FilesOf(Mods)) is null;
 
     /// <summary>Mods, deren Animationen NordCore nicht oder nur teilweise einbauen konnte.</summary>
     public IReadOnlyList<string> FailedAnimations =>
@@ -214,8 +202,6 @@ public sealed class ModManager
             JsonFile.Write(SettingsFile, settings);
         }
     }
-
-    private bool NeedsAnimations => Mods.Any(entry => entry.Enabled && entry.Mod.NeedsPandora);
 
     public Mod? ActiveEnb => Mods.LastOrDefault(entry => entry.Enabled && entry.Mod.IsEnb)?.Mod;
 
@@ -537,7 +523,7 @@ public sealed class ModManager
 
     /// <summary>Stellt den Spielordner auf das aktive Profil ein, etwa nach einem Profilwechsel oder vor dem Start.</summary>
     /// <exception cref="InvalidDataException">Eine Mod passt nicht, die Meldung nennt den Grund.</exception>
-    /// <param name="build">Baut vorher Körper und Animationen neu, falls sich daran etwas geändert hat. Das dauert einige Sekunden.</param>
+    /// <param name="build">Baut vorher Körper neu, falls sich daran etwas geändert hat. Das dauert einige Sekunden.</param>
     public void Sync(bool build = false)
     {
         var entries = Mods;
@@ -546,11 +532,6 @@ public sealed class ModManager
         if (build && BodyOutdated)
         {
             _bodies!.Build(_profiles.Active.Id, Body!, FilesOf(entries));
-        }
-
-        if (build && AnimationsOutdated)
-        {
-            _animations!.Build(_profiles.Active.Id, FilesOf(entries));
         }
 
         Deploy(entries);
@@ -611,9 +592,8 @@ public sealed class ModManager
         var files = FilesOf(entries).ToDictionary(file => file.Target, StringComparer.OrdinalIgnoreCase);
         var own = files.Values.ToList();
         var body = Body is { } choice ? _bodies!.Find(_profiles.Active.Id, choice, own) : null;
-        var animations = NeedsAnimations ? _animations?.Find(_profiles.Active.Id, own) : null;
         // Erzeugte Dateien entstehen aus denen der Mods und gelten deshalb immer.
-        foreach (var file in (body ?? []).Concat(animations ?? []))
+        foreach (var file in body ?? [])
         {
             files[file.Target] = file;
         }

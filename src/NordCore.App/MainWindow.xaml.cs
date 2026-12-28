@@ -251,22 +251,9 @@ public partial class MainWindow : Window
         try
         {
             var manager = await Task.Run(() => ModManager.Open(game, profiles));
-            if (starting && manager.MissingAnimationTool is PandoraTool tool
-                && new PandoraDialog(tool) { Owner = this }.ShowDialog() != true)
-            {
-                MessageText.Text = $"{failure}: Eine aktive Mod braucht Pandora für ihre Bewegungsabläufe.";
-                return false;
-            }
-
             if (starting)
             {
-                MessageText.Text = await Task.Run(() => (manager.BodyOutdated, manager.AnimationsOutdated)) switch
-                {
-                    (true, true) => "Körper und Animationen werden gebaut …",
-                    (true, false) => "Körper werden gebaut …",
-                    (false, true) => "Animationen werden gebaut …",
-                    _ => "",
-                };
+                MessageText.Text = await Task.Run(() => manager.BodyOutdated) ? "Körper werden gebaut …" : "";
             }
 
             // Bei großen Mods dauert der Austausch, dann soll man sehen, dass es weitergeht.

@@ -1,0 +1,1281 @@
+# Havoks Klassen für Verhaltensdateien, Fassung hk_2010.2.0-r1. Ausgelesen aus der Selbstbeschreibung in SkyrimSE.exe.
+# Feld: Name, Art, bei Bedarf =Aufzählung (| heißt mehrere zugleich), ! steht für nie gespeichert.
+enum BGSGamebryoSequenceGeneratorBlendModeFunction BMF_NONE=0 BMF_PERCENT=1 BMF_ONE_MINUS_PERCENT=2
+enum BlendCurve BLEND_CURVE_SMOOTH=0 BLEND_CURVE_LINEAR=1 BLEND_CURVE_LINEAR_TO_SMOOTH=2 BLEND_CURVE_SMOOTH_TO_LINEAR=3
+enum EventMode EVENT_MODE_DEFAULT=0 EVENT_MODE_PROCESS_ALL=1 EVENT_MODE_IGNORE_FROM_GENERATOR=2 EVENT_MODE_IGNORE_TO_GENERATOR=3
+enum hkbAttachmentSetupAttachmentType ATTACHMENT_TYPE_KEYFRAME_RIGID_BODY=0 ATTACHMENT_TYPE_BALL_SOCKET_CONSTRAINT=1 ATTACHMENT_TYPE_RAGDOLL_CONSTRAINT=2 ATTACHMENT_TYPE_SET_WORLD_FROM_MODEL=3 ATTACHMENT_TYPE_NONE=4
+enum hkbBehaviorGraphVariableMode VARIABLE_MODE_DISCARD_WHEN_INACTIVE=0 VARIABLE_MODE_MAINTAIN_VALUES_WHEN_INACTIVE=1
+enum hkbBlendingTransitionEffectEndMode END_MODE_NONE=0 END_MODE_TRANSITION_UNTIL_END_OF_FROM_GENERATOR=1 END_MODE_CAP_DURATION_AT_END_OF_FROM_GENERATOR=2
+enum hkbBlendingTransitionEffectFlagBits FLAG_NONE=0 FLAG_IGNORE_FROM_WORLD_FROM_MODEL=1 FLAG_SYNC=2 FLAG_IGNORE_TO_WORLD_FROM_MODEL=4
+enum hkbCharacterControllerModifierInitialVelocityCoordinates INITIAL_VELOCITY_IN_WORLD_COORDINATES=0 INITIAL_VELOCITY_IN_MODEL_COORDINATES=1
+enum hkbCharacterControllerModifierMotionMode MOTION_MODE_FOLLOW_ANIMATION=0 MOTION_MODE_DYNAMIC=1
+enum hkbClipGeneratorPlaybackMode MODE_SINGLE_PLAY=0 MODE_LOOPING=1 MODE_USER_CONTROLLED=2 MODE_PING_PONG=3 MODE_COUNT=4
+enum hkbCompiledExpressionSetTokenOperator OP_NOP=0 OP_RAND01=1 OP_LOGICAL_NOT=2 OP_UNARY_MINUS=3 OP_UNARY_PLUS=4 OP_SIN=5 OP_COS=6 OP_ASIN=7 OP_ACOS=8 OP_SQRT=9 OP_FABS=10 OP_CEIL=11 OP_FLOOR=12 OP_SQRTINV=13 OP_MUL=14 OP_DIV=15 OP_ADD=16 OP_SUB=17 OP_LOGICAL_OR=18 OP_LOGICAL_AND=19 OP_EQ=20 OP_NEQ=21 OP_LT=22 OP_GT=23 OP_LEQ=24 OP_GEQ=25 OP_POW=26 OP_MAX2=27 OP_MIN2=28 OP_RANDRANGE=29 OP_ATAN2APPROX=30 OP_CLAMP=31 OP_MOD=32 OP_DEG2RAD=33 OP_RAD2DEG=34 OP_COSD=35 OP_SIND=36 OP_ACOSD=37 OP_ASIND=38 OP_ATAN2APPROXD=39 OP_SIGN=40 OP_LERP=41 OP_CLERP=42 OP_COND=43
+enum hkbCompiledExpressionSetTokenTokenType TOKEN_TYPE_NONE=0 TOKEN_TYPE_OPERATOR=1 TOKEN_TYPE_NUMBER=2 TOKEN_TYPE_VARIABLE_INDEX=3 TOKEN_TYPE_OPENING_PAREN=4 TOKEN_TYPE_CLOSING_PAREN=5 TOKEN_TYPE_COMMA=6 TOKEN_TYPE_CHARACTER_PROPERTY_INDEX=7
+enum hkbEvaluateHandleModifierHandleChangeMode HANDLE_CHANGE_MODE_ABRUPT=0 HANDLE_CHANGE_MODE_CONSTANT_VELOCITY=1
+enum hkbEventInfoFlags FLAG_SILENT=1 FLAG_SYNC_POINT=2
+enum hkbEventRangeDataEventRangeMode EVENT_MODE_SEND_ON_ENTER_RANGE=0 EVENT_MODE_SEND_WHEN_IN_RANGE=1
+enum hkbExpressionDataExpressionEventMode EVENT_MODE_SEND_ONCE=0 EVENT_MODE_SEND_ON_TRUE=1 EVENT_MODE_SEND_ON_FALSE_TO_TRUE=2 EVENT_MODE_SEND_EVERY_FRAME_ONCE_TRUE=3
+enum hkbFootIkModifierAlignMode ALIGN_MODE_FORWARD_RIGHT=0 ALIGN_MODE_FORWARD=1
+enum hkbHandIkControlDataHandleChangeMode HANDLE_CHANGE_MODE_ABRUPT=0 HANDLE_CHANGE_MODE_CONSTANT_VELOCITY=1
+enum hkbPoseMatchingGeneratorMode MODE_MATCH=0 MODE_PLAY=1
+enum hkbProxyModifierLinearVelocityMode LINEAR_VELOCITY_MODE_WORLD=0 LINEAR_VELOCITY_MODE_MODEL=1
+enum hkbProxyModifierPhantomType PHANTOM_TYPE_SIMPLE=0 PHANTOM_TYPE_CACHING=1
+enum hkbRoleAttributeRole ROLE_DEFAULT=0 ROLE_FILE_NAME=1 ROLE_BONE_INDEX=2 ROLE_BONE_INDEX_MAP=3 ROLE_EVENT_ID=4 ROLE_VARIABLE_INDEX=5 ROLE_ATTRIBUTE_INDEX=6 ROLE_TIME=7
+enum hkbRoleAttributeRoleFlags FLAG_NONE=0 FLAG_RAGDOLL=1 FLAG_NORMALIZED=2 FLAG_NOT_VARIABLE=4 FLAG_HIDDEN=8 FLAG_OUTPUT=16 FLAG_NOT_CHARACTER_PROPERTY=32
+enum hkbSenseHandleModifierSensingMode SENSE_IN_NEARBY_RIGID_BODIES=0 SENSE_IN_RIGID_BODIES_OUTSIDE_THIS_CHARACTER=1 SENSE_IN_OTHER_CHARACTER_RIGID_BODIES=2 SENSE_IN_THIS_CHARACTER_RIGID_BODIES=3 SENSE_IN_GIVEN_CHARACTER_RIGID_BODIES=4 SENSE_IN_GIVEN_RIGID_BODY=5 SENSE_IN_OTHER_CHARACTER_SKELETON=6 SENSE_IN_THIS_CHARACTER_SKELETON=7 SENSE_IN_GIVEN_CHARACTER_SKELETON=8 SENSE_IN_GIVEN_LOCAL_FRAME_GROUP=9
+enum hkbStateMachineStartStateMode START_STATE_MODE_DEFAULT=0 START_STATE_MODE_SYNC=1 START_STATE_MODE_RANDOM=2 START_STATE_MODE_CHOOSER=3
+enum hkbStateMachineStateMachineSelfTransitionMode SELF_TRANSITION_MODE_NO_TRANSITION=0 SELF_TRANSITION_MODE_TRANSITION_TO_START_STATE=1 SELF_TRANSITION_MODE_FORCE_TRANSITION_TO_START_STATE=2
+enum hkbStateMachineTransitionInfoTransitionFlags FLAG_USE_TRIGGER_INTERVAL=1 FLAG_USE_INITIATE_INTERVAL=2 FLAG_UNINTERRUPTIBLE_WHILE_PLAYING=4 FLAG_UNINTERRUPTIBLE_WHILE_DELAYED=8 FLAG_DELAY_STATE_CHANGE=16 FLAG_DISABLED=32 FLAG_DISALLOW_RETURN_TO_PREVIOUS_STATE=64 FLAG_DISALLOW_RANDOM_TRANSITION=128 FLAG_DISABLE_CONDITION=256 FLAG_ALLOW_SELF_TRANSITION_BY_TRANSITION_FROM_ANY_STATE=512 FLAG_IS_GLOBAL_WILDCARD=1024 FLAG_IS_LOCAL_WILDCARD=2048 FLAG_FROM_NESTED_STATE_ID_IS_VALID=4096 FLAG_TO_NESTED_STATE_ID_IS_VALID=8192 FLAG_ABUT_AT_END_OF_FROM_GENERATOR=16384
+enum hkbTransitionEffectEventMode EVENT_MODE_DEFAULT=0 EVENT_MODE_PROCESS_ALL=1 EVENT_MODE_IGNORE_FROM_GENERATOR=2 EVENT_MODE_IGNORE_TO_GENERATOR=3
+enum hkbTransitionEffectSelfTransitionMode SELF_TRANSITION_MODE_CONTINUE_IF_CYCLIC_BLEND_IF_ACYCLIC=0 SELF_TRANSITION_MODE_CONTINUE=1 SELF_TRANSITION_MODE_RESET=2 SELF_TRANSITION_MODE_BLEND=3
+enum hkbTwistModifierRotationAxisCoordinates ROTATION_AXIS_IN_MODEL_COORDINATES=0 ROTATION_AXIS_IN_LOCAL_COORDINATES=1
+enum hkbTwistModifierSetAngleMethod LINEAR=0 RAMPED=1
+enum hkbVariableBindingSetBindingBindingType BINDING_TYPE_VARIABLE=0 BINDING_TYPE_CHARACTER_PROPERTY=1
+enum hkbVariableInfoVariableType VARIABLE_TYPE_INVALID=-1 VARIABLE_TYPE_BOOL=0 VARIABLE_TYPE_INT8=1 VARIABLE_TYPE_INT16=2 VARIABLE_TYPE_INT32=3 VARIABLE_TYPE_REAL=4 VARIABLE_TYPE_POINTER=5 VARIABLE_TYPE_VECTOR3=6 VARIABLE_TYPE_VECTOR4=7 VARIABLE_TYPE_QUATERNION=8
+enum hkbWorldFromModelModeDataWorldFromModelMode WORLD_FROM_MODEL_MODE_USE_OLD=0 WORLD_FROM_MODEL_MODE_USE_INPUT=1 WORLD_FROM_MODEL_MODE_COMPUTE=2 WORLD_FROM_MODEL_MODE_NONE=3 WORLD_FROM_MODEL_MODE_RAGDOLL=4
+class hkbKeyframeBonesModifierKeyframeInfo 72DEB7A6
+ keyframedPosition v16
+ keyframedRotation v16
+ boneIndex i2
+ isValid b1
+class hkaKeyFrameHierarchyUtilityControlData A3D0AC71
+ hierarchyGain f4
+ velocityDamping f4
+ accelerationGain f4
+ velocityGain f4
+ positionGain f4
+ positionMaxLinearVelocity f4
+ positionMaxAngularVelocity f4
+ snapGain f4
+ snapMaxLinearVelocity f4
+ snapMaxAngularVelocity f4
+ snapMaxLinearDistance f4
+ snapMaxAngularDistance f4
+class hkbRigidBodyRagdollControlData 1E0BC068
+ keyFrameHierarchyControlData struct hkaKeyFrameHierarchyUtilityControlData
+ durationToBlend f4
+ align v0 !
+class hkbBindable 2C1432D7 hkReferencedObject
+ variableBindingSet ref
+ cachedBindables u1* !
+ areBindablesCached b1 !
+class hkbNode 6D26F61D hkbBindable
+ userData ptr
+ name text
+ id i2 !
+ cloneState i1 !
+ padNode b1 !
+class hkbModifier 96EC5CED hkbNode
+ enable b1
+ padModifier b1[3] !
+class hkbRigidBodyRagdollControlsModifier AA87D1EB hkbModifier
+ controlData struct hkbRigidBodyRagdollControlData
+ bones ref
+class hkbGenerator 0D68AEFC hkbNode
+class BGSGamebryoSequenceGenerator C8DF2D77 hkbGenerator
+ pSequence text
+ eBlendModeFunction i1 =BGSGamebryoSequenceGeneratorBlendModeFunction
+ fPercent f4
+ events u1* !
+ fTime f4 !
+ bDelayedActivate b1 !
+ bLooping b1 !
+class BSBoneSwitchGenerator F33D3EEA hkbGenerator
+ align v0 !
+ pDefaultGenerator ref
+ ChildrenA ref*
+class BSBoneSwitchGeneratorBoneData C1215BE6 hkbBindable
+ pGenerator ref
+ spBoneWeight ref
+class BSComputeAddBoneAnimModifier A67F8C46 hkbModifier
+ boneIndex i2
+ translationLSOut v16
+ rotationLSOut v16
+ scaleLSOut v16
+ pSkeletonMemory ref !
+class hkbEventBase 76BDDB31
+ id i4
+ payload ref
+class hkbEventProperty 0DB38A15 hkbEventBase
+class BSCyclicBlendTransitionGenerator 5119EB06 hkbGenerator
+ align v0 !
+ pBlenderGenerator ref
+ EventToFreezeBlendValue struct hkbEventProperty
+ EventToCrossBlend struct hkbEventProperty
+ fBlendParameter f4
+ fTransitionDuration f4
+ eBlendCurve i1 =BlendCurve
+ align v0 !
+ pTransitionBlenderGenerator ref !
+ align v0 !
+ pTransitionEffect ref !
+ currentMode i1 !
+class BSDecomposeVectorModifier 31F6B8B6 hkbModifier
+ vector v16
+ x f4
+ y f4
+ z f4
+ w f4
+class BSDirectAtModifier 19A005C0 hkbModifier
+ directAtTarget b1
+ sourceBoneIndex i2
+ startBoneIndex i2
+ endBoneIndex i2
+ limitHeadingDegrees f4
+ limitPitchDegrees f4
+ offsetHeadingDegrees f4
+ offsetPitchDegrees f4
+ onGain f4
+ offGain f4
+ targetLocation v16
+ userInfo u4
+ directAtCamera b1
+ directAtCameraX f4
+ directAtCameraY f4
+ directAtCameraZ f4
+ active b1
+ currentHeadingOffset f4
+ currentPitchOffset f4
+ timeStep f4 !
+ pSkeletonMemory ref !
+ hasTarget b1 !
+ directAtTargetLocation v16 !
+ boneChainIndices u1* !
+class BSDistTriggerModifier B34D2BBD hkbModifier
+ targetPosition v16
+ distance f4
+ distanceTrigger f4
+ triggerEvent struct hkbEventProperty
+class BSEventEveryNEventsModifier 6030970C hkbModifier
+ eventToCheckFor struct hkbEventProperty
+ eventToSend struct hkbEventProperty
+ numberOfEventsBeforeSend i1
+ minimumNumberOfEventsBeforeSend i1
+ randomizeNumberOfEvents b1
+ numberOfEventsSeen i4 !
+ calculatedNumberOfEventsBeforeSend i1 !
+class BSEventOnDeactivateModifier 1062D993 hkbModifier
+ event struct hkbEventProperty
+class BSEventOnFalseToTrueModifier 81D0777A hkbModifier
+ bEnableEvent1 b1
+ bVariableToTest1 b1
+ EventToSend1 struct hkbEventProperty
+ bEnableEvent2 b1
+ bVariableToTest2 b1
+ EventToSend2 struct hkbEventProperty
+ bEnableEvent3 b1
+ bVariableToTest3 b1
+ EventToSend3 struct hkbEventProperty
+ bSlot1ActivatedLastFrame b1 !
+ bSlot2ActivatedLastFrame b1 !
+ bSlot3ActivatedLastFrame b1 !
+class BSGetTimeStepModifier BDA33BFE hkbModifier
+ timeStep f4
+class BSInterpValueModifier 29ADC802 hkbModifier
+ source f4
+ target f4
+ result f4
+ gain f4
+ timeStep f4 !
+class BSIsActiveModifier B0FDE45A hkbModifier
+ bIsActive0 b1
+ bInvertActive0 b1
+ bIsActive1 b1
+ bInvertActive1 b1
+ bIsActive2 b1
+ bInvertActive2 b1
+ bIsActive3 b1
+ bInvertActive3 b1
+ bIsActive4 b1
+ bInvertActive4 b1
+class BSIStateManagerModifierBSiStateData 6B8A15FC
+ pStateMachine ref
+ StateID i4
+ iStateToSetAs i4
+class hkbStateListener DA8C7D7D hkReferencedObject
+class BSIStateManagerModifierBSIStateManagerStateListener 99463586 hkbStateListener
+ pStateManager ref !
+class BSIStateManagerModifier 6CB24F2E hkbModifier
+ iStateVar i4
+ stateData struct* BSIStateManagerModifierBSiStateData
+ myStateListener struct BSIStateManagerModifierBSIStateManagerStateListener !
+class BSiStateTaggingGenerator F0826FC1 hkbGenerator
+ align v0 !
+ pDefaultGenerator ref
+ iStateToSetAs i4
+ iPriority i4
+class BSLimbIKModifier 8EA971E5 hkbModifier
+ limitAngleDegrees f4
+ currentAngle f4 !
+ startBoneIndex i2
+ endBoneIndex i2
+ gain f4
+ boneRadius f4
+ castOffset f4
+ timeStep f4 !
+ pSkeletonMemory ref !
+class BSLookAtModifierBoneData 29EFEE59
+ index i2
+ fwdAxisLS v16
+ limitAngleDegrees f4
+ onGain f4
+ offGain f4
+ enabled b1
+ currentFwdAxisLS v16 !
+class BSLookAtModifier D756FC25 hkbModifier
+ lookAtTarget b1
+ bones struct* BSLookAtModifierBoneData
+ eyeBones struct* BSLookAtModifierBoneData
+ limitAngleDegrees f4
+ limitAngleThresholdDegrees f4
+ continueLookOutsideOfLimit b1
+ onGain f4
+ offGain f4
+ useBoneGains b1
+ targetLocation v16
+ targetOutsideLimits b1
+ targetOutOfLimitEvent struct hkbEventProperty
+ lookAtCamera b1
+ lookAtCameraX f4
+ lookAtCameraY f4
+ lookAtCameraZ f4
+ timeStep f4 !
+ ballBonesValid b1 !
+ pSkeletonMemory ref !
+class BSModifyOnceModifier 1E20A97A hkbModifier
+ pOnActivateModifier ref
+ align v0 !
+ pOnDeactivateModifier ref
+class BSOffsetAnimationGenerator B8571122 hkbGenerator
+ align v0 !
+ pDefaultGenerator ref
+ align v0 !
+ pOffsetClipGenerator ref
+ fOffsetVariable f4
+ fOffsetRangeStart f4
+ fOffsetRangeEnd f4
+ BoneOffsetA u1* !
+ BoneIndexA u1* !
+ fCurrentPercentage f4 !
+ iCurrentFrame u4 !
+ bZeroOffset b1 !
+ bOffsetValid b1 !
+class BSPassByTargetTriggerModifier 703D7B66 hkbModifier
+ targetPosition v16
+ radius f4
+ movementDirection v16
+ triggerEvent struct hkbEventProperty
+ targetPassed b1 !
+class BSRagdollContactListenerModifier 8003D8CE hkbModifier
+ contactListener ptr !
+ contactEvent struct hkbEventProperty
+ bones ref
+ throwEvent b1 !
+ ragdollRigidBodies ref* !
+class BSSpeedSamplerModifier D297FDA9 hkbModifier
+ state i4
+ direction f4
+ goalSpeed f4
+ speedOut f4
+class BSSynchronizedClipGenerator D83BEA64 hkbGenerator
+ align v0 !
+ pClipGenerator ref
+ SyncAnimPrefix text
+ bSyncClipIgnoreMarkPlacement b1
+ fGetToMarkTime f4
+ fMarkErrorThreshold f4
+ bLeadCharacter b1
+ bReorientSupportChar b1
+ bApplyMotionFromRoot b1
+ pSyncScene ref !
+ StartMarkWS v48 !
+ EndMarkWS v48 !
+ StartMarkMS v48 !
+ fCurrentLerp f4 !
+ pLocalSyncBinding ref !
+ pEventMap ref !
+ sAnimationBindingIndex i2
+ bAtMark b1 !
+ bAllCharactersInScene b1 !
+ bAllCharactersAtMarks b1 !
+class BSTimerModifier 531F3292 hkbModifier
+ alarmTimeSeconds f4
+ alarmEvent struct hkbEventProperty
+ resetAlarm b1
+ secondsElapsed f4 !
+class BSTweenerModifier 0D2D9A04 hkbModifier
+ tweenPosition b1
+ tweenRotation b1
+ useTweenDuration b1
+ tweenDuration f4
+ targetPosition v16
+ targetRotation v16
+ duration f4 !
+ startTransform v48 !
+ time f4 !
+class hkbAttachmentModifier CC0AAB32 hkbModifier
+ sendToAttacherOnAttach struct hkbEventProperty
+ sendToAttacheeOnAttach struct hkbEventProperty
+ sendToAttacherOnDetach struct hkbEventProperty
+ sendToAttacheeOnDetach struct hkbEventProperty
+ attachmentSetup ref
+ attacherHandle ref
+ attacheeHandle ref
+ attacheeLayer i4
+ attacheeRB ref !
+ oldMotionType u1 !
+ oldFilterInfo i4 !
+ attachment ref !
+class hkbAttachmentSetup 0774632B hkReferencedObject
+ blendInTime f4
+ moveAttacherFraction f4
+ gain f4
+ extrapolationTimeStep f4
+ fixUpGain f4
+ maxLinearDistance f4
+ maxAngularDistance f4
+ attachmentType i1 =hkbAttachmentSetupAttachmentType
+class hkbAttributeModifierAssignment 48B8AD52
+ attributeIndex i4
+ attributeValue f4
+class hkbAttributeModifier 1245D97D hkbModifier
+ assignments struct* hkbAttributeModifierAssignment
+class hkbBehaviorGraph B1218F86 hkbGenerator
+ variableMode i1 =hkbBehaviorGraphVariableMode
+ uniqueIdPool u1* !
+ idToStateMachineTemplateMap ref !
+ mirroredExternalIdMap u1* !
+ pseudoRandomGenerator ref !
+ rootGenerator ref
+ data ref
+ rootGeneratorClone ref !
+ activeNodes ref !
+ activeNodeTemplateToIndexMap ref !
+ activeNodesChildrenIndices ref !
+ globalTransitionData ref !
+ eventIdMap ref !
+ attributeIdMap ref !
+ variableIdMap ref !
+ characterPropertyIdMap ref !
+ variableValueSet ref !
+ nodeTemplateToCloneMap ref !
+ nodeCloneToTemplateMap ref !
+ stateListenerTemplateToCloneMap ref !
+ nodePartitionInfo ref !
+ numIntermediateOutputs i4 !
+ jobs ref* !
+ allPartitionMemory ref* !
+ numStaticNodes i2 !
+ nextUniqueId i2 !
+ isActive b1 !
+ isLinked b1 !
+ updateActiveNodes b1 !
+ stateOrTransitionChanged b1 !
+class hkbRoleAttribute 3EB2E082
+ role i2 =hkbRoleAttributeRole
+ flags i2 =hkbRoleAttributeRoleFlags|
+class hkbVariableInfo 9E746BA2
+ role struct hkbRoleAttribute
+ type i1 =hkbVariableInfoVariableType
+class hkbEventInfo 5874EED4
+ flags u4 =hkbEventInfoFlags|
+class hkbVariableValue 0B99BD6A
+ value i4
+class hkbBehaviorGraphData 095ACA5D hkReferencedObject
+ attributeDefaults f4*
+ variableInfos struct* hkbVariableInfo
+ characterPropertyInfos struct* hkbVariableInfo
+ eventInfos struct* hkbEventInfo
+ wordMinVariableValues struct* hkbVariableValue
+ wordMaxVariableValues struct* hkbVariableValue
+ variableInitialValues ref
+ stringData ref
+class hkbBehaviorGraphStringData C713064E hkReferencedObject
+ eventNames text*
+ attributeNames text*
+ variableNames text*
+ characterPropertyNames text*
+class hkbBehaviorInfoIdToNamePair 35A0439A
+ behaviorName text
+ nodeName text
+ toolType u1
+ id i2
+class hkbBehaviorReferenceGenerator 0FCB5423 hkbGenerator
+ behaviorName text
+ behavior ref !
+class hkbBlenderGenerator 22DF7147 hkbGenerator
+ referencePoseWeightThreshold f4
+ blendParameter f4
+ minCyclicBlendParameter f4
+ maxCyclicBlendParameter f4
+ indexOfSyncMasterChild i2
+ flags i2
+ subtractLastChild b1
+ children ref*
+ childrenInternalStates u1* !
+ sortedChildren u1* !
+ endIntervalWeight f4 !
+ numActiveChildren i4 !
+ beginIntervalIndex i2 !
+ endIntervalIndex i2 !
+ initSync b1 !
+ doSubtractiveBlend b1 !
+class hkbBlenderGeneratorChild E2B384B0 hkbBindable
+ generator ref
+ boneWeights ref
+ weight f4
+ worldFromModelWeight f4
+class hkbTransitionEffect 945DA157 hkbGenerator
+ selfTransitionMode i1 =hkbTransitionEffectSelfTransitionMode
+ eventMode i1 =hkbTransitionEffectEventMode
+ defaultEventMode i1 !
+class hkbBlendingTransitionEffect FD8584FE hkbTransitionEffect
+ duration f4
+ toGeneratorStartTimeFraction f4
+ flags u2 =hkbBlendingTransitionEffectFlagBits|
+ endMode i1 =hkbBlendingTransitionEffectEndMode
+ blendCurve i1 =BlendCurve
+ fromGenerator ref !
+ toGenerator ref !
+ characterPoseAtBeginningOfTransition u1* !
+ timeRemaining f4 !
+ timeInTransition f4 !
+ applySelfTransition b1 !
+ initializeCharacterPose b1 !
+class hkbBoneIndexArray 00AA8619 hkbBindable
+ boneIndices i2*
+class hkbBoneWeightArray CD902B77 hkbBindable
+ boneWeights f4*
+class hkbSequencedData DA8C7D7D hkReferencedObject
+class hkbBoolVariableSequencedDataSample 514763DC
+ time f4
+ value b1
+class hkbBoolVariableSequencedData 37416FCE hkbSequencedData
+ samples struct* hkbBoolVariableSequencedDataSample
+ variableIndex i4
+class hkbEventPayload DA8C7D7D hkReferencedObject
+class hkbCameraShakeEventPayload 64136982 hkbEventPayload
+ amplitude f4
+ halfLife f4
+class hkbCharacterControllerControlData 5B6C03D9
+ desiredVelocity v16
+ verticalGain f4
+ horizontalCatchUpGain f4
+ maxVerticalSeparation f4
+ maxHorizontalSeparation f4
+class hkbCharacterControllerModifier F675D6FB hkbModifier
+ controlData struct hkbCharacterControllerControlData
+ initialVelocity v16
+ initialVelocityCoordinates i1 =hkbCharacterControllerModifierInitialVelocityCoordinates
+ motionMode i1 =hkbCharacterControllerModifierMotionMode
+ forceDownwardMomentum b1
+ applyGravity b1
+ setInitialVelocity b1
+ isTouchingGround b1
+ gravity v16 !
+ timestep f4 !
+ isInitialVelocityAdded b1 !
+class hkbCharacterDataCharacterControllerInfo A0F415BF
+ capsuleHeight f4
+ capsuleRadius f4
+ collisionFilterInfo u4
+ characterControllerCinfo ref
+class hkbCharacterData 300D6808 hkReferencedObject
+ characterControllerInfo struct hkbCharacterDataCharacterControllerInfo
+ modelUpMS v16
+ modelForwardMS v16
+ modelRightMS v16
+ characterPropertyInfos struct* hkbVariableInfo
+ numBonesPerLod i4*
+ characterPropertyValues ref
+ footIkDriverInfo ref
+ handIkDriverInfo ref
+ stringData ref
+ mirroredSkeletonInfo ref
+ scale f4
+ numHands i2 !
+ numFloatSlots i2 !
+class hkbCharacterSetup E5A2A413 hkReferencedObject
+ retargetingSkeletonMappers ref*
+ animationSkeleton ref
+ ragdollToAnimationSkeletonMapper ref
+ animationToRagdollSkeletonMapper ref
+ animationBindingSet ref !
+ data ref
+ mirroredSkeleton ref !
+ characterPropertyIdMap ref !
+class hkbCharacterStringData 655B42BC hkReferencedObject
+ deformableSkinNames text*
+ rigidSkinNames text*
+ animationNames text*
+ animationFilenames text*
+ characterPropertyNames text*
+ retargetingSkeletonMapperFilenames text*
+ lodNames text*
+ mirroredSyncPointSubstringsA text*
+ mirroredSyncPointSubstringsB text*
+ name text
+ rigName text
+ ragdollName text
+ behaviorFilename text
+class hkbClientCharacterState A2624C97 hkReferencedObject
+ deformableSkinIds u8*
+ rigidSkinIds u8*
+ externalEventIds i2*
+ auxiliaryInfo ref*
+ activeEventIds i2*
+ activeVariableIds i2*
+ characterId u8
+ instanceName text
+ templateName text
+ fullPathToProject text
+ behaviorData ref
+ behaviorInternalState ref
+ nodeIdToInternalStateMap ref !
+ visible b1
+ elapsedSimulationTime f4
+ skeleton ref
+ worldFromModel v48
+ poseModelSpace v48*
+ rigidAttachmentTransforms v48*
+class hkbClipGenerator 333B85B9 hkbGenerator
+ animationName text
+ triggers ref
+ cropStartAmountLocalTime f4
+ cropEndAmountLocalTime f4
+ startTime f4
+ playbackSpeed f4
+ enforcedDuration f4
+ userControlledTimeFraction f4
+ animationBindingIndex i2
+ mode i1 =hkbClipGeneratorPlaybackMode
+ flags i1
+ animDatas u1* !
+ animationControl ref !
+ originalTriggers ref !
+ mapperData ref !
+ binding ref !
+ mirroredAnimation ref !
+ extractedMotion v48 !
+ echos u1* !
+ localTime f4 !
+ time f4 !
+ previousUserControlledTimeFraction f4 !
+ bufferSize i4 !
+ echoBufferSize i4 !
+ atEnd b1 !
+ ignoreStartTime b1 !
+ pingPongBackward b1 !
+class hkbClipGeneratorEcho 750EDF40
+ offsetLocalTime f4
+ weight f4
+ dwdt f4
+class hkbClipTrigger 7EB45CEA
+ localTime f4
+ event struct hkbEventProperty
+ relativeToEndOfClip b1
+ acyclic b1
+ isAnnotation b1
+class hkbClipTriggerArray 59C23A0F hkReferencedObject
+ triggers struct* hkbClipTrigger
+class hkbCombineTransformsModifier FD1F0B79 hkbModifier
+ translationOut v16
+ rotationOut v16
+ leftTranslation v16
+ leftRotation v16
+ rightTranslation v16
+ rightRotation v16
+ invertLeftTransform b1
+ invertRightTransform b1
+ invertResult b1
+class hkbCompiledExpressionSetToken C6AACCC8
+ data f4
+ type i1 =hkbCompiledExpressionSetTokenTokenType
+ operator i1 =hkbCompiledExpressionSetTokenOperator
+class hkbCompiledExpressionSet 3A7D76CC hkReferencedObject
+ rpn struct* hkbCompiledExpressionSetToken
+ expressionToRpnIndex i4*
+ numExpressions i1
+class hkbComputeDirectionModifier DF358BD3 hkbModifier
+ pointIn v16
+ pointOut v16
+ groundAngleOut f4
+ upAngleOut f4
+ verticalOffset f4
+ reverseGroundAngle b1
+ reverseUpAngle b1
+ projectPoint b1
+ normalizePoint b1
+ computeOnlyOnce b1
+ computedOutput b1
+class hkbComputeRotationFromAxisAngleModifier 9B3F6936 hkbModifier
+ rotationOut v16
+ axis v16
+ angleDegrees f4
+class hkbComputeRotationToTargetModifier 47665F1C hkbModifier
+ rotationOut v16
+ targetPosition v16
+ currentPosition v16
+ currentRotation v16
+ localAxisOfRotation v16
+ localFacingDirection v16
+ resultIsDelta b1
+class hkbCondition DA8C7D7D hkReferencedObject
+class hkbContext E0C4D4A7
+ character ref !
+ behavior ref !
+ nodeToIndexMap ref !
+ eventQueue ref !
+ sharedEventQueue ref !
+ generatorOutputListener ref
+ eventTriggeredTransition b1 !
+ world ref !
+ attachmentManager ref !
+ animationCache ref !
+class hkbDampingModifier 9A040F03 hkbModifier
+ kP f4
+ kI f4
+ kD f4
+ enableScalarDamping b1
+ enableVectorDamping b1
+ rawValue f4
+ dampedValue f4
+ rawVector v16
+ dampedVector v16
+ vecErrorSum v16
+ vecPreviousError v16
+ errorSum f4
+ previousError f4
+class hkbDefaultMessageLog 7BD5C66F
+class hkbModifierWrapper 3697E044 hkbModifier
+ modifier ref
+class hkbDelayedModifier 8E101A7A hkbModifierWrapper
+ delaySeconds f4
+ durationSeconds f4
+ secondsElapsed f4 !
+ isActive b1 !
+class hkbDetectCloseToGroundModifier 981687B2 hkbModifier
+ closeToGroundEvent struct hkbEventProperty
+ closeToGroundHeight f4
+ raycastDistanceDown f4
+ collisionFilterInfo u4
+ boneIndex i2
+ animBoneIndex i2
+ isCloseToGround b1 !
+class hkbEvaluateExpressionModifier F900F6BE hkbModifier
+ expressions ref
+ compiledExpressionSet ref !
+ internalExpressionsData u1* !
+class hkbEvaluateExpressionModifierInternalExpressionData B8686F6B
+ raisedEvent b1
+ wasTrueInPreviousFrame b1
+class hkbHandle D8B6401C hkReferencedObject
+ frame ref
+ rigidBody ref
+ character ref
+ animationBoneIndex i2
+class hkbEvaluateHandleModifier 79757102 hkbModifier
+ handle ref
+ handlePositionOut v16
+ handleRotationOut v16
+ isValidOut b1
+ extrapolationTimeStep f4
+ handleChangeSpeed f4
+ handleChangeMode i1 =hkbEvaluateHandleModifierHandleChangeMode
+ oldHandle struct hkbHandle !
+ oldHandlePosition v16 !
+ oldHandleRotation v16 !
+ timeSinceLastModify f4 !
+ smoothlyChangingHandles b1 !
+class hkbEvent 3E0FD810 hkbEventBase
+ sender ref !
+class hkbEventDrivenModifier 7ED3F44E hkbModifierWrapper
+ activateEventId i4
+ deactivateEventId i4
+ activeByDefault b1
+ isActive b1 !
+class hkbEventPayloadList 3D2DBD34 hkbEventPayload
+ payloads ref*
+class hkbEventRangeData 6CB92C76
+ upperBound f4
+ event struct hkbEventProperty
+ eventMode i1 =hkbEventRangeDataEventRangeMode
+class hkbEventRangeDataArray 330A56EE hkReferencedObject
+ eventData struct* hkbEventRangeData
+class hkbEventSequencedDataSequencedEvent 9139B821
+ event struct hkbEvent
+ time f4
+class hkbEventSequencedData 76798EB8 hkbSequencedData
+ events struct* hkbEventSequencedDataSequencedEvent
+class hkbEventsFromRangeModifier BC561B6E hkbModifier
+ inputValue f4
+ lowerBound f4
+ eventRanges ref
+ wasActiveInPreviousFrame u1* !
+class hkbExpressionCondition 1C3C1045 hkbCondition
+ expression text
+ compiledExpressionSet ref !
+class hkbExpressionData 6740042A
+ expression text
+ assignmentVariableIndex i4
+ assignmentEventIndex i4
+ eventMode i1 =hkbExpressionDataExpressionEventMode
+ raisedEvent b1 !
+ wasTrueInPreviousFrame b1 !
+class hkbExpressionDataArray 4B9EE1A2 hkReferencedObject
+ expressionsData struct* hkbExpressionData
+class hkbExtractRagdollPoseModifier 804DCBAB hkbModifier
+ poseMatchingBone0 i2
+ poseMatchingBone1 i2
+ poseMatchingBone2 i2
+ enableComputeWorldFromModel b1
+class hkbFootIkGains A681B7F0
+ onOffGain f4
+ groundAscendingGain f4
+ groundDescendingGain f4
+ footPlantedGain f4
+ footRaisedGain f4
+ footUnlockGain f4
+ worldFromModelFeedbackGain f4
+ errorUpDownBias f4
+ alignWorldFromModelGain f4
+ hipOrientationGain f4
+ maxKneeAngleDifference f4
+ ankleOrientationGain f4
+class hkbFootIkControlData A111B704
+ gains struct hkbFootIkGains
+class hkbFootIkControlsModifierLeg 9E17091A
+ groundPosition v16
+ ungroundedEvent struct hkbEventProperty
+ verticalError f4
+ hitSomething b1
+ isPlantedMS b1
+class hkbFootIkControlsModifier E5B6F544 hkbModifier
+ controlData struct hkbFootIkControlData
+ legs struct* hkbFootIkControlsModifierLeg
+ errorOutTranslation v16
+ alignWithGroundRotation v16
+class hkbFootIkDriverInfoLeg 224B18D1
+ prevAnkleRotLS v16 !
+ kneeAxisLS v16
+ footEndLS v16
+ footPlantedAnkleHeightMS f4
+ footRaisedAnkleHeightMS f4
+ maxAnkleHeightMS f4
+ minAnkleHeightMS f4
+ maxKneeAngleDegrees f4
+ minKneeAngleDegrees f4
+ maxAnkleAngleDegrees f4
+ hipIndex i2
+ kneeIndex i2
+ ankleIndex i2
+class hkbFootIkDriverInfo C6A09DBF hkReferencedObject
+ legs struct* hkbFootIkDriverInfoLeg
+ raycastDistanceUp f4
+ raycastDistanceDown f4
+ originalGroundHeightMS f4
+ verticalOffset f4
+ collisionFilterInfo u4
+ forwardAlignFraction f4
+ sidewaysAlignFraction f4
+ sidewaysSampleWidth f4
+ lockFeetWhenPlanted b1
+ useCharacterUpVector b1
+ isQuadrupedNarrow b1
+class hkbFootIkModifierLeg 9F3E3A04
+ originalAnkleTransformMS v48
+ prevAnkleRotLS v16 !
+ kneeAxisLS v16
+ footEndLS v16
+ ungroundedEvent struct hkbEventProperty
+ footPlantedAnkleHeightMS f4
+ footRaisedAnkleHeightMS f4
+ maxAnkleHeightMS f4
+ minAnkleHeightMS f4
+ maxKneeAngleDegrees f4
+ minKneeAngleDegrees f4
+ verticalError f4
+ maxAnkleAngleDegrees f4
+ hipIndex i2
+ kneeIndex i2
+ ankleIndex i2
+ hitSomething b1
+ isPlantedMS b1
+ isOriginalAnkleTransformMSSet b1
+class hkbFootIkModifier ED8966C0 hkbModifier
+ gains struct hkbFootIkGains
+ legs struct* hkbFootIkModifierLeg
+ raycastDistanceUp f4
+ raycastDistanceDown f4
+ originalGroundHeightMS f4
+ errorOut f4
+ errorOutTranslation v16
+ alignWithGroundRotation v16
+ verticalOffset f4
+ collisionFilterInfo u4
+ forwardAlignFraction f4
+ sidewaysAlignFraction f4
+ sidewaysSampleWidth f4
+ useTrackData b1
+ lockFeetWhenPlanted b1
+ useCharacterUpVector b1
+ alignMode i1 =hkbFootIkModifierAlignMode
+ internalLegData ref* !
+ prevIsFootIkEnabled f4 !
+ isSetUp b1 !
+ isGroundPositionValid b1 !
+ timeStep f4 !
+class hkbFootIkModifierInternalLegData E5CA3677
+ groundPosition v16
+ footIkSolver ref !
+class hkbGeneratorOutputListener DA8C7D7D hkReferencedObject
+class hkbGeneratorSyncInfoSyncPoint B597CF92
+ id i4
+ time f4
+class hkbGeneratorTransitionEffect 5F771B12 hkbTransitionEffect
+ transitionGenerator ref
+ blendInDuration f4
+ blendOutDuration f4
+ syncToGeneratorStartTime b1
+ fromGenerator ref !
+ toGenerator ref !
+ timeInTransition f4 !
+ duration f4 !
+ effectiveBlendInDuration f4 !
+ effectiveBlendOutDuration f4 !
+ toGeneratorState i1 !
+ echoTransitionGenerator b1 !
+ echoToGenerator b1 !
+ justActivated b1 !
+ updateActiveNodes b1 !
+ stage i1 !
+class hkbGetHandleOnBoneModifier 50C34A17 hkbModifier
+ handleOut ref
+ localFrameName text
+ ragdollBoneIndex i2
+ animationBoneIndex i2
+class hkbGetUpModifier 61CB7AC0 hkbModifier
+ groundNormal v16
+ duration f4
+ alignWithGroundDuration f4
+ rootBoneIndex i2
+ otherBoneIndex i2
+ anotherBoneIndex i2
+ timeSinceBegin f4 !
+ timeStep f4 !
+ initNextModify b1 !
+class hkbHandIkControlData D72B8D17
+ targetPosition v16
+ targetRotation v16
+ targetNormal v16
+ targetHandle ref
+ transformOnFraction f4
+ normalOnFraction f4
+ fadeInDuration f4
+ fadeOutDuration f4
+ extrapolationTimeStep f4
+ handleChangeSpeed f4
+ handleChangeMode i1 =hkbHandIkControlDataHandleChangeMode
+ fixUp b1
+class hkbHandIkControlsModifierHand 9C72E9E3
+ controlData struct hkbHandIkControlData
+ handIndex i4
+ enable b1
+class hkbHandIkControlsModifier 9F0488BB hkbModifier
+ hands struct* hkbHandIkControlsModifierHand
+class hkbHandIkDriverInfoHand 14DFE1DD
+ elbowAxisLS v16
+ backHandNormalLS v16
+ handOffsetLS v16
+ handOrienationOffsetLS v16
+ maxElbowAngleDegrees f4
+ minElbowAngleDegrees f4
+ shoulderIndex i2
+ shoulderSiblingIndex i2
+ elbowIndex i2
+ elbowSiblingIndex i2
+ wristIndex i2
+ enforceEndPosition b1
+ enforceEndRotation b1
+ localFrameName text
+class hkbHandIkDriverInfo C299090A hkReferencedObject
+ hands struct* hkbHandIkDriverInfoHand
+ fadeInOutCurve i1 =BlendCurve
+class hkbHandIkModifierHand 14DFE1DD
+ elbowAxisLS v16
+ backHandNormalLS v16
+ handOffsetLS v16
+ handOrienationOffsetLS v16
+ maxElbowAngleDegrees f4
+ minElbowAngleDegrees f4
+ shoulderIndex i2
+ shoulderSiblingIndex i2
+ elbowIndex i2
+ elbowSiblingIndex i2
+ wristIndex i2
+ enforceEndPosition b1
+ enforceEndRotation b1
+ localFrameName text
+class hkbHandIkModifier EF8BC2F7 hkbModifier
+ hands struct* hkbHandIkModifierHand
+ fadeInOutCurve i1 =BlendCurve
+ internalHandData u1* !
+class hkbIntEventPayload EBBC1BD3 hkbEventPayload
+ data i4
+class hkbIntVariableSequencedData 7BFC518A hkbSequencedData
+ samples struct* hkbBoolVariableSequencedDataSample
+ variableIndex i4
+class hkbIntVariableSequencedDataSample BE7AC63C
+ time f4
+ value i4
+class hkbKeyframeBonesModifier 95F66629 hkbModifier
+ keyframeInfo struct* hkbKeyframeBonesModifierKeyframeInfo
+ keyframedBonesList ref
+class hkbLookAtModifier 3D28E066 hkbModifier
+ targetWS v16
+ headForwardLS v16
+ neckForwardLS v16
+ neckRightLS v16
+ eyePositionHS v16
+ newTargetGain f4
+ onGain f4
+ offGain f4
+ limitAngleDegrees f4
+ limitAngleLeft f4
+ limitAngleRight f4
+ limitAngleUp f4
+ limitAngleDown f4
+ headIndex i2
+ neckIndex i2
+ isOn b1
+ individualLimitsOn b1
+ isTargetInsideLimitCone b1
+ lookAtLastTargetWS v16 !
+ lookAtWeight f4 !
+class hkbManualSelectorGenerator D932FAB8 hkbGenerator
+ generators ref*
+ selectedGeneratorIndex i1
+ currentGeneratorIndex i1
+class hkbMessageLog 26A196C5
+ messages ref !
+ maxMessages i4 !
+class hkbMirroredSkeletonInfo C6C2DA4F hkReferencedObject
+ mirrorAxis v16
+ bonePairMap i2*
+class hkbMirrorModifier A9A271EA hkbModifier
+ isAdditive b1
+class hkbModifierGenerator 1F81FAE6 hkbGenerator
+ modifier ref
+ generator ref
+class hkbModifierList A4180CA1 hkbModifier
+ modifiers ref*
+class hkbMoveCharacterModifier 8F7492A0 hkbModifier
+ offsetPerSecondMS v16
+ timeSinceLastModify f4 !
+class hkbNamedEventPayload 65BDD3A0 hkbEventPayload
+ name text
+class hkbNamedIntEventPayload 3C99BDA4 hkbNamedEventPayload
+ data i4
+class hkbNamedRealEventPayload 9C99FD70 hkbNamedEventPayload
+ data f4
+class hkbNamedStringEventPayload 6CAA9113 hkbNamedEventPayload
+ data text
+class hkbPoseMatchingGenerator 29E271B4 hkbBlenderGenerator
+ worldFromModelRotation v16
+ blendSpeed f4
+ minSpeedToSwitch f4
+ minSwitchTimeNoError f4
+ minSwitchTimeFullError f4
+ startPlayingEventId i4
+ startMatchingEventId i4
+ rootBoneIndex i2
+ otherBoneIndex i2
+ anotherBoneIndex i2
+ pelvisIndex i2
+ mode i1 =hkbPoseMatchingGeneratorMode
+ currentMatch i4 !
+ bestMatch i4 !
+ timeSinceBetterMatch f4 !
+ error f4 !
+ resetCurrentMatchLocalTime b1 !
+ poseMatchingUtility ref !
+class hkbPoweredRagdollControlData 0F5BA21B
+ maxForce f4
+ tau f4
+ damping f4
+ proportionalRecoveryVelocity f4
+ constantRecoveryVelocity f4
+class hkbWorldFromModelModeData A3AF8783
+ poseMatchingBone0 i2
+ poseMatchingBone1 i2
+ poseMatchingBone2 i2
+ mode i1 =hkbWorldFromModelModeDataWorldFromModelMode
+class hkbPoweredRagdollControlsModifier 7CB54065 hkbModifier
+ controlData struct hkbPoweredRagdollControlData
+ align v0 !
+ bones ref
+ worldFromModelModeData struct hkbWorldFromModelModeData
+ boneWeights ref
+class hkbProjectData 13A39BA7 hkReferencedObject
+ worldUpWS v16
+ stringData ref
+ defaultEventMode i1 =EventMode
+class hkbProjectStringData 076AD60A hkReferencedObject
+ animationFilenames text*
+ behaviorFilenames text*
+ characterFilenames text*
+ eventNames text*
+ animationPath text
+ behaviorPath text
+ characterPath text
+ fullPathToSource text
+ rootPath text !
+class hkbProxyModifierProxyInfo 39DE637E
+ dynamicFriction f4
+ staticFriction f4
+ keepContactTolerance f4
+ up v16
+ keepDistance f4
+ contactAngleSensitivity f4
+ userPlanes u4
+ maxCharacterSpeedForSolver f4
+ characterStrength f4
+ characterMass f4
+ maxSlope f4
+ penetrationRecoverySpeed f4
+ maxCastIterations i4
+ refreshManifoldInCheckSupport b1
+class hkbProxyModifier 8A41554F hkbModifier
+ proxyInfo struct hkbProxyModifierProxyInfo
+ linearVelocity v16
+ horizontalGain f4
+ verticalGain f4
+ maxHorizontalSeparation f4
+ maxVerticalSeparation f4
+ verticalDisplacementError f4
+ verticalDisplacementErrorGain f4
+ maxVerticalDisplacement f4
+ minVerticalDisplacement f4
+ capsuleHeight f4
+ capsuleRadius f4
+ maxSlopeForRotation f4
+ collisionFilterInfo u4
+ phantomType i1 =hkbProxyModifierPhantomType
+ linearVelocityMode i1 =hkbProxyModifierLinearVelocityMode
+ ignoreIncomingRotation b1
+ ignoreCollisionDuringRotation b1
+ ignoreIncomingTranslation b1
+ includeDownwardMomentum b1
+ followWorldFromModel b1
+ isTouchingGround b1
+ characterProxy ref !
+ phantom ref !
+ phantomShape ref !
+ horizontalDisplacement v16 !
+ verticalDisplacement f4 !
+ timestep f4 !
+ previousFrameFollowWorldFromModel b1 !
+class hkbRealEventPayload 9416AFFD hkbEventPayload
+ data f4
+class hkbRealVariableSequencedData E2862D02 hkbSequencedData
+ samples struct* hkbBoolVariableSequencedDataSample
+ variableIndex i4
+class hkbRealVariableSequencedDataSample BB708BBD
+ time f4
+ value f4
+class hkbReferencePoseGenerator 26A5675A hkbGenerator
+ skeleton ref !
+class hkbRegisteredGenerator 58B1D082 hkbBindable
+ generator ref
+ relativePosition v16
+ relativeDirection v16
+class hkbRotateCharacterModifier 877EBC0B hkbModifier
+ degreesPerSecond f4
+ speedMultiplier f4
+ axisOfRotation v16
+ angle f4 !
+class hkbSenseHandleModifierRange FB56B692
+ event struct hkbEventProperty
+ minDistance f4
+ maxDistance f4
+ ignoreHandle b1
+class hkbSenseHandleModifier 2A064D99 hkbModifier
+ handle struct hkbHandle !
+ sensorLocalOffset v16
+ ranges struct* hkbSenseHandleModifierRange
+ handleOut ref
+ handleIn ref
+ localFrameName text
+ sensorLocalFrameName text
+ minDistance f4
+ maxDistance f4
+ distanceOut f4
+ collisionFilterInfo u4
+ sensorRagdollBoneIndex i2
+ sensorAnimationBoneIndex i2
+ sensingMode i1 =hkbSenseHandleModifierSensingMode
+ extrapolateSensorPosition b1
+ keepFirstSensedHandle b1
+ foundHandleOut b1
+ timeSinceLastModify f4 !
+ rangeIndexForEventToSendNextUpdate i4 !
+class hkbSequence 43182CA3 hkbModifier
+ eventSequencedData ref*
+ realVariableSequencedData ref*
+ boolVariableSequencedData ref*
+ intVariableSequencedData ref*
+ enableEventId i4
+ disableEventId i4
+ stringData ref
+ variableIdMap ref !
+ eventIdMap ref !
+ nextSampleEvents u1* !
+ nextSampleReals u1* !
+ nextSampleBools u1* !
+ nextSampleInts u1* !
+ time f4 !
+ isEnabled b1 !
+class hkbSequenceStringData 6A5094E3 hkReferencedObject
+ eventNames text*
+ variableNames text*
+class hkbSetWorldFromModelModifier AFCFA211 hkbModifier
+ translation v16
+ rotation v16
+ setTranslation b1
+ setRotation b1
+class hkbSimulationStateInfo A40822B4 hkReferencedObject
+ simulationState u1
+class hkbStateChooser DA8C7D7D hkReferencedObject
+class hkbStateMachine 816C1DCB hkbGenerator
+ eventToSendWhenStateOrTransitionChanges struct hkbEvent
+ startStateChooser ref
+ startStateId i4
+ returnToPreviousStateEventId i4
+ randomTransitionEventId i4
+ transitionToNextHigherStateEventId i4
+ transitionToNextLowerStateEventId i4
+ syncVariableIndex i4
+ currentStateId i4 !
+ wrapAroundStateId b1
+ maxSimultaneousTransitions i1
+ startStateMode i1 =hkbStateMachineStartStateMode
+ selfTransitionMode i1 =hkbStateMachineStateMachineSelfTransitionMode
+ isActive b1 !
+ states ref*
+ wildcardTransitions ref
+ stateIdToIndexMap ref !
+ activeTransitions u1* !
+ transitionFlags u1* !
+ wildcardTransitionFlags u1* !
+ delayedTransitions u1* !
+ timeInState f4 !
+ lastLocalTime f4 !
+ previousStateId i4 !
+ nextStartStateIndexOverride i4 !
+ stateOrTransitionChanged b1 !
+ echoNextUpdate b1 !
+ sCurrentStateIndexAndEntered u2 !
+class hkbStateMachineTransitionInfoReference 9810C2D0
+ fromStateIndex i2
+ transitionIndex i2
+ stateMachineId i2
+class hkbStateMachineActiveTransitionInfo BB90D54F
+ transitionEffect ref !
+ transitionEffectInternalStateInfo ref
+ transitionInfoReference struct hkbStateMachineTransitionInfoReference
+ transitionInfoReferenceForTE struct hkbStateMachineTransitionInfoReference
+ fromStateId i4
+ toStateId i4
+ isReturnToPreviousState b1
+class hkbStateMachineProspectiveTransitionInfo 3AB09A2E
+ transitionInfoReference struct hkbStateMachineTransitionInfoReference
+ transitionInfoReferenceForTE struct hkbStateMachineTransitionInfoReference
+ toStateId i4
+class hkbStateMachineDelayedTransitionInfo 026D5499
+ delayedTransition struct hkbStateMachineProspectiveTransitionInfo
+ timeDelayed f4
+ isDelayedTransitionReturnToPreviousState b1
+ wasInAbutRangeLastFrame b1
+class hkbStateMachineEventPropertyArray B07B4388 hkReferencedObject
+ events struct* hkbEventProperty
+class hkbStateMachineStateInfo 0ED7F9D0 hkbBindable
+ listeners ref*
+ enterNotifyEvents ref
+ exitNotifyEvents ref
+ transitions ref
+ generator ref
+ name text
+ stateId i4
+ probability f4
+ enable b1
+class hkbStateMachineTimeInterval 60A881E5
+ enterEventId i4
+ exitEventId i4
+ enterTime f4
+ exitTime f4
+class hkbStateMachineTransitionInfo CDEC8025
+ triggerInterval struct hkbStateMachineTimeInterval
+ initiateInterval struct hkbStateMachineTimeInterval
+ transition ref
+ condition ref
+ eventId i4
+ toStateId i4
+ fromNestedStateId i4
+ toNestedStateId i4
+ priority i2
+ flags i2 =hkbStateMachineTransitionInfoTransitionFlags|
+class hkbStateMachineTransitionInfoArray E397B11E hkReferencedObject
+ transitions struct* hkbStateMachineTransitionInfo
+class hkbStringCondition 5AB50487 hkbCondition
+ conditionString text
+class hkbStringEventPayload ED04256A hkbEventPayload
+ data text
+class hkbTestStateChooser C0FCC436 hkbStateChooser
+ int i4
+ real f4
+ string text
+class hkbTimerModifier 338B4879 hkbModifier
+ alarmTimeSeconds f4
+ alarmEvent struct hkbEventProperty
+ secondsElapsed f4 !
+class hkbTransformVectorModifier F93E0E24 hkbModifier
+ rotation v16
+ translation v16
+ vectorIn v16
+ vectorOut v16
+ rotateOnly b1
+ inverse b1
+ computeOnActivate b1
+ computeOnModify b1
+class hkbTwistModifier B6B76B32 hkbModifier
+ axisOfRotation v16
+ twistAngle f4
+ startBoneIndex i2
+ endBoneIndex i2
+ setAngleMethod i1 =hkbTwistModifierSetAngleMethod
+ rotationAxisCoordinates i1 =hkbTwistModifierRotationAxisCoordinates
+ isAdditive b1
+ boneChainIndices u1* !
+ parentBoneIndices u1* !
+class hkbVariableBindingSetBinding 4D592F72
+ memberPath text
+ memberClass ref !
+ offsetInObjectPlusOne i4 !
+ offsetInArrayPlusOne i4 !
+ rootVariableIndex i4 !
+ variableIndex i4
+ bitIndex i1
+ bindingType i1 =hkbVariableBindingSetBindingBindingType
+ memberType u1 !
+ variableType i1 !
+ flags i1 !
+class hkbVariableBindingSet 338AD4FF hkReferencedObject
+ bindings struct* hkbVariableBindingSetBinding
+ indexOfBindingToEnable i4
+ hasOutputBinding b1 !
+class hkbVariableValueSet 27812D8D hkReferencedObject
+ wordVariableValues struct* hkbVariableValue
+ quadVariableValues v16*
+ variantVariableValues ref*
+class hkbWorldEnums 25640B46

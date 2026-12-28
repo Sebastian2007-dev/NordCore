@@ -48,7 +48,7 @@ internal sealed class GeneratedFiles(string root, string name)
         {
             var path = SafePath.Normalize(Path.GetRelativePath(output, file));
             // Protokolle und Merkzettel der Werkzeuge gehören nicht ins Spiel.
-            if (path.Contains('/') && !path.StartsWith("Pandora_Engine/", StringComparison.OrdinalIgnoreCase) && ModAnalysis.IsAllowed(path))
+            if (path.Contains('/') && ModAnalysis.IsAllowed(path))
             {
                 result.Files.Add(path);
             }

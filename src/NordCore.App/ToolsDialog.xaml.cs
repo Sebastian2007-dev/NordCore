@@ -33,7 +33,7 @@ public partial class ToolsDialog : ManagerDialog
     protected override void ShowState(string? selectedId)
     {
         var selected = Math.Max(0, ToolList.SelectedIndex);
-        _tools = [SkseTool(), AddressTool(), OrderTool(), BodyTool(), AnimationTool(), EnbTool(), SavesTool(), ReportTool()];
+        _tools = [SkseTool(), AddressTool(), OrderTool(), BodyTool(), EnbTool(), SavesTool(), ReportTool()];
         ToolList.Items.Clear();
         foreach (var tool in _tools)
         {
@@ -158,28 +158,6 @@ public partial class ToolsDialog : ManagerDialog
 
         return new Tool(
             name, source, purpose, Manager.Body?.Preset ?? "Keine Körperform gewählt", hints.Count > 0, hints, ("Körperform wählen", ChooseBody));
-    }
-
-    private Tool AnimationTool()
-    {
-        var tool = Manager.AnimationTool as PandoraTool;
-        var installed = tool is { IsInstalled: true };
-        var missing = Manager.MissingAnimationTool is not null;
-        var hints = new List<string>();
-        if (missing)
-        {
-            hints.Add("Mindestens eine deiner aktiven Mods ändert Skyrims Bewegungsabläufe und braucht Pandora.");
-        }
-
-        return new Tool(
-            "Pandora", installed ? $"Version {tool!.Version}" : "Animationen",
-            "Baut Mods für Nemesis und Pandora ein, die Skyrims Bewegungsabläufe ändern. Es läuft vor dem Start von selbst, wenn sich etwas geändert hat. Mods für FNIS brauchen es nicht.",
-            installed ? "Bereit" : missing ? "Nicht eingerichtet" : "Nicht nötig", hints.Count > 0, hints,
-            installed || tool is null ? null : ("Einrichten", () =>
-            {
-                new PandoraDialog(tool) { Owner = this }.ShowDialog();
-                Try(() => ShowState(null));
-            }));
     }
 
     private Tool OrderTool()

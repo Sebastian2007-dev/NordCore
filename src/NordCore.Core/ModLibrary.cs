@@ -23,10 +23,7 @@ public sealed record Mod(
     public bool HasBodyTemplates => BodyCatalog.HasTemplates(Files);
 
     [JsonIgnore]
-    public bool HasAnimations => Files.Any(BehaviorBuilder.IsList);
-
-    [JsonIgnore]
-    public bool NeedsPandora => AnimationBuilder.IsNeededBy(Files);
+    public bool HasAnimations => Files.Any(BehaviorBuilder.IsPart);
 
     /// <summary>Bringt Körperformen und Vorlagen mit und ist damit die Grundlage für andere Körper-Mods.</summary>
     [JsonIgnore]

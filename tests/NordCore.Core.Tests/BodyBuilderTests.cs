@@ -54,7 +54,7 @@ public sealed class BodyBuilderTests : IDisposable
     private ModManager Open() => new(
         _profiles, new ModLibrary(Path.Combine(_temp, "mods")),
         new ModDeployer(Path.Combine(_temp, "game"), Path.Combine(_temp, "deployed.json"), Path.Combine(_temp, "replaced")),
-        null, null, new BodyBuilder(Path.Combine(_temp, "generated"), _tool));
+        null, new BodyBuilder(Path.Combine(_temp, "generated"), _tool));
 
     private Mod AddBody(ModManager manager)
     {

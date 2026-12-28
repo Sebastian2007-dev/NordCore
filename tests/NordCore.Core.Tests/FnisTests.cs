@@ -163,7 +163,7 @@ public sealed class FnisTests : IDisposable
 
         var builder = new BehaviorBuilder(Path.Combine(_temp, "generated"), _data);
         var built = builder.Build("p", input, []);
-        return (built.ToDictionary(file => file.Target, file => new HavokImage(File.ReadAllBytes(file.Source)), StringComparer.OrdinalIgnoreCase), builder.Missing!);
+        return (built.Where(file => file.Target.EndsWith(".hkx", StringComparison.OrdinalIgnoreCase)).ToDictionary(file => file.Target, file => new HavokImage(File.ReadAllBytes(file.Source)), StringComparer.OrdinalIgnoreCase), builder.Missing!);
     }
 
     private static int Machine(HavokImage image, string name) => image.Objects("hkbStateMachine").Single(item => image.Text(item + 56) == name);
@@ -207,7 +207,8 @@ public sealed class FnisTests : IDisposable
         Assert.Equal(["Cup"], enter.Objects);
         Assert.Equal(("Animations\\Other\\s.hkx", 0.6f), (sit.File, sit.Blend));
         Assert.Equal("Arm", Assert.Single(list.Arms).Event);
-        Assert.True(list.HasPairs && list.HasAlternatives);
+        Assert.Equal("Pair", Assert.Single(list.Pairs).Move.Event);
+        Assert.Equal(3, list.Alternatives.Sets["idle"]);
         Assert.Equal([("MyBool", 0, 1), ("MyInt", 3, 7), ("MyReal", 4, BitConverter.SingleToInt32Bits(0.5f))], list.Variables.Select(item => (item.Name, (int)item.Type, item.Value)));
     }
 

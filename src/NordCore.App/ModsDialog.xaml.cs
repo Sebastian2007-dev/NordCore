@@ -242,18 +242,6 @@ public partial class ModsDialog : ManagerDialog
             }
         }
 
-        if (enabled && mod.NeedsPandora)
-        {
-            if (Manager.MissingAnimationTool is not null)
-            {
-                yield return "Diese Mod ändert Skyrims Bewegungsabläufe. Dafür braucht NordCore Pandora, siehe „Werkzeuge“.";
-            }
-            else if (Manager.AnimationsOutdated)
-            {
-                yield return "Die neuen Bewegungsabläufe baut NordCore beim nächsten Start.";
-            }
-        }
-
         // Hinter dem Namen kann in Klammern stehen, welcher Teil fehlt.
         if (enabled && mod.HasAnimations
             && Manager.FailedAnimations.Where(name => mod.Files.Any(file => file.Contains($"/{name.Split(" (")[0]}/", StringComparison.OrdinalIgnoreCase))).ToList() is { Count: > 0 } failed)

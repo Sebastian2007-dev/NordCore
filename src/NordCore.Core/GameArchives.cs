@@ -35,6 +35,8 @@ internal sealed class GameArchives(IEnumerable<string> archives)
     /// <summary>Alle Dateien in diesem Ordner und darunter.</summary>
     public IEnumerable<string> Under(string folder) => _files.Value.Keys.Select(path => path.Replace('\\', '/')).Where(path => path.StartsWith(folder, StringComparison.OrdinalIgnoreCase));
 
+    public bool Has(string path) => _files.Value.ContainsKey(path.Replace('/', '\\'));
+
     /// <param name="path">Unter Data, etwa „meshes/weapons/iron/longsword.nif“.</param>
     public byte[]? Read(string path)
     {

@@ -12,6 +12,14 @@ internal sealed class HavokObject(HavokClass type)
     public HavokClass Type { get; } = type;
 
     public object?[] Values { get; } = new object?[type.Members.Length];
+
+    public object? this[string member]
+    {
+        get => Values[IndexOf(member)];
+        set => Values[IndexOf(member)] = value;
+    }
+
+    private int IndexOf(string member) => Array.FindIndex(Type.Members, item => item.Name == member);
 }
 
 /// <summary>Liest und schreibt Havoks Speicherabbilder mit 4 Byte großen Zeigern (altes Skyrim) und mit 8 Byte (Special Edition).</summary>
@@ -28,6 +36,14 @@ internal static class HavokPackfile
 
     /// <exception cref="InvalidDataException">Die Datei ist beschädigt oder enthält unbekannte Klassen.</exception>
     public static HavokObject Read(byte[] file) => new Reader(file).Root();
+
+    /// <summary>Alle Objekte der Datei in der Reihenfolge, in der sie dort stehen.</summary>
+    /// <exception cref="InvalidDataException">Die Datei ist beschädigt oder enthält unbekannte Klassen.</exception>
+    public static (HavokObject Root, IReadOnlyList<HavokObject> Objects) ReadAll(byte[] file)
+    {
+        var reader = new Reader(file);
+        return (reader.Root(), reader.All());
+    }
 
     private sealed class Reader
     {
@@ -79,6 +95,8 @@ internal static class HavokPackfile
 
         public HavokObject Root() => ObjectAt(_root);
 
+        public List<HavokObject> All() => _types.Keys.Order().Select(ObjectAt).ToList();
+
         private (int Start, int Local, int Global, int Virtual, int End) Section(int index)
         {
             var at = HeaderSize + (index * SectionSize) + 20;
@@ -124,10 +142,12 @@ internal static class HavokPackfile
         {
             switch (member.Kind)
             {
-                case HavokKind.Header:
+                case HavokKind.Header or HavokKind.End:
                     return null;
                 case HavokKind.Value:
                     return Bytes(at, member.Size).ToArray();
+                case HavokKind.Word:
+                    return Bytes(at, _pointer).ToArray();
                 case HavokKind.Text:
                     Bytes(at, _pointer);
                     return _local.TryGetValue(at, out var text) ? TextAt(_start + text).ToArray() : null;
@@ -195,6 +215,7 @@ internal static class HavokPackfile
         private readonly List<(int From, HavokObject To)> _global = [];
         private readonly Dictionary<HavokObject, int> _placed = [];
         private readonly List<(int At, string Name)> _types = [];
+        private bool _isTight, _isBehavior;
 
         public byte[] Write(HavokObject root)
         {
@@ -275,6 +296,7 @@ internal static class HavokPackfile
             _data.Position = _data.Length;
             Pad(_data, 0);
             var references = new List<HavokObject>();
+            _isBehavior = item.Type.Name.StartsWith("hkb");
             Fill(item, at, references);
             references.ForEach(Place);
         }
@@ -310,7 +332,8 @@ internal static class HavokPackfile
                     _local.Add((at, (int)_data.Length));
                     _data.Write(text);
                     _data.WriteByte(0);
-                    Pad(_data, 0);
+                    // In Verhaltensdateien rücken die Texte einer Liste zusammen, erst hinter dem letzten wird aufgefüllt.
+                    Pad(_data, 0, _isTight ? 2 : 16);
                     break;
                 case byte[] bytes:
                     PutAt(at, bytes);
@@ -354,11 +377,13 @@ internal static class HavokPackfile
                 Pad(_data, 0);
             }
 
+            _isTight = _isBehavior;
             for (var index = 0; index < count; index++)
             {
                 FillValue(member with { IsArray = false }, ((object?[])value!)[index], start + (index * size), references);
             }
 
+            _isTight = false;
             Pad(_data, 0);
         }
 
@@ -379,9 +404,9 @@ internal static class HavokPackfile
             }
         }
 
-        private static void Pad(Stream target, byte value)
+        private static void Pad(Stream target, byte value, int size = 16)
         {
-            while (target.Length % 16 != 0)
+            while (target.Length % size != 0)
             {
                 target.WriteByte(value);
             }

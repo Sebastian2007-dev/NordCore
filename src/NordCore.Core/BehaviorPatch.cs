@@ -6,13 +6,13 @@ internal sealed record Clip(string Event, string File, bool Loop, float Speed);
 
 /// <summary>
 /// Trägt eigene Bewegungen in die Verhaltensdateien der Figuren ein. Vorbild ist das Winken aus Skyrim: Jede neue Bewegung bekommt dieselben
-/// Einträge wie „IdleWave“ und beginnt und endet deshalb genauso. Es ist egal, ob die Dateien aus Skyrim, einer Mod oder von Pandora stammen.
+/// Einträge wie „IdleWave“ und beginnt und endet deshalb genauso. Es ist egal, ob die Dateien aus Skyrim oder einer Mod stammen.
 /// </summary>
 internal static class BehaviorPatch
 {
     internal const string Folder = "meshes/actors/character/";
     internal const string Moves = Folder + "behaviors/mt_behavior.hkx";
-    private const string Master = Folder + "behaviors/0_master.hkx";
+    internal const string Master = Folder + "behaviors/0_master.hkx";
 
     private const string Model = "IdleWave";
     internal const int OwnStates = 0x4000_0000;

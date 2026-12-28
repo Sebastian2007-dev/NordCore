@@ -30,8 +30,8 @@ public sealed record ModAnalysis(
     private static readonly (string File, string Message)[] Tools =
     [
         ("GenerateFNISforUsers.exe", "Das ist FNIS. Seine Aufgabe übernimmt NordCore selbst, du brauchst es also nicht."),
-        ("Nemesis Unlimited Behavior Engine.exe", "Das ist Nemesis. Diese Aufgabe übernimmt in NordCore Pandora, du brauchst Nemesis also nicht."),
-        ("Pandora Behaviour Engine+.exe", "Das ist Pandora. NordCore richtet es selbst ein, sobald eine Mod es braucht."),
+        ("Nemesis Unlimited Behavior Engine.exe", "Das ist Nemesis. Mods dafür baut NordCore selbst ein, du brauchst Nemesis also nicht."),
+        ("Pandora Behaviour Engine+.exe", "Das ist Pandora. Mods dafür baut NordCore selbst ein, du brauchst Pandora also nicht."),
         ("BodySlide.exe", "Das ist BodySlide, ein Werkzeug und keine Mod. Aktiviere eine Körper-Mod wie CBBE, dann richtest du es unter „Werkzeuge“ ein."),
         ("BodySlide x64.exe", "Das ist BodySlide, ein Werkzeug und keine Mod. Aktiviere eine Körper-Mod wie CBBE, dann richtest du es unter „Werkzeuge“ ein."),
     ];
@@ -46,11 +46,6 @@ public sealed record ModAnalysis(
 
     public bool NeedsSkse => Files.Select(file => file.Target).ToList() is var targets
         && (Skse.IsNeededBy(targets) || SkMod.HasScripts(targets) || Package?.NeedsSkse == true);
-
-    /// <summary>Bringt Bewegungen für FNIS mit, die NordCore selbst einbaut.</summary>
-    public bool HasAnimations => Files.Any(file => BehaviorBuilder.IsList(file.Target));
-
-    public bool NeedsPandora => AnimationBuilder.IsNeededBy(Files.Select(file => file.Target));
 
     public IEnumerable<string> Plugins => Files.Select(file => file.Target).Where(IsPlugin);
 

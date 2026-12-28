@@ -9,6 +9,11 @@
     <FrameworkReference Include="Microsoft.WindowsDesktop.App.WPF" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="AnimationGroups.txt" />
+    <EmbeddedResource Include="HavokClasses.txt" />
+    <EmbeddedResource Include="HavokNumbers.txt" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="NordCore.Core.Tests" />
   </ItemGroup>
   <ItemGroup>

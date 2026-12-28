@@ -1,6 +1,6 @@
 # Mod-Werkzeuge: wie sie funktionieren und wie NordCore sie einbindet
 
-**Stand:** 27. Dezember 2026. Grundlage sind die Archive in `Beispielmods`, die Anleitungen darin und die unten verlinkten Quellen. Noch kein Werkzeug wurde mit NordCore zusammen ausgeführt.
+**Stand:** 28. Dezember 2026. Grundlage sind die Archive in `Beispielmods`, die Anleitungen darin und die unten verlinkten Quellen. Noch kein Werkzeug wurde mit NordCore zusammen ausgeführt.
 
 **Ziel:** Wer NordCore benutzt, soll keines dieser Werkzeuge selbst öffnen müssen.
 
@@ -9,7 +9,7 @@
 | Werkzeug | Wozu | Plan für NordCore |
 |---|---|---|
 | **SKSE** | Erweitert Skyrim. Viele Mods laufen nur damit. | Passende Version prüfen, einrichten und darüber starten |
-| **FNIS, Nemesis** | Melden neue Animationen beim Spiel an | FNIS-Mods baut NordCore selbst ein, für Nemesis-Mods läuft **Pandora** |
+| **FNIS, Nemesis, Pandora** | Melden neue Animationen beim Spiel an | Nicht nötig: Mods für alle drei baut NordCore selbst ein |
 | **CBBE** | Ersetzt das Körpermodell | Normale Mod mit Auswahlfragen (FOMOD) |
 | **BodySlide** | Passt Körper und Kleidung an dieselbe Figur an | Im Hintergrund ausführen; der Nutzer wählt nur die Figur |
 
@@ -48,13 +48,19 @@ Skyrim kennt nur Animationen, die in seinen Verhaltensdateien (`.hkx`) stehen. D
 | Lizenz | Weitergabe verboten | GPL-3.0 | GPL-3.0 |
 | Entwicklung | letzte Version von 2020 | wird neu geschrieben | aktiv, Version vom 1. Oktober 2026 (Beta) |
 
-**Empfehlung: Pandora.** Es ist in C# geschrieben, lässt sich vollständig per Befehl steuern und steht mit Prüfsumme direkt auf GitHub. Importiert jemand FNIS oder Nemesis, soll NordCore das Werkzeug erkennen und erklären, dass es die Aufgabe selbst oder mit Pandora übernimmt. Es darf immer nur ein solches Werkzeug aktiv sein.
+**NordCore baut die Mods für alle drei selbst ein.** Importiert jemand eines der Programme, erklärt NordCore, dass es nicht gebraucht wird. Übernommen ist nur Wissen über die Dateiformate, kein Code.
 
-**Eingebunden und geprüft (2026-12-27):** Pandora 5.0.0-beta baut Pamas Möbel in etwa 6 Sekunden ein, ohne sichtbares Fenster und ohne Ton. Es ist ein Fensterprogramm ohne eigenen stillen Modus, deshalb startet NordCore es auf einem unsichtbaren Windows-Desktop. Es endet auch nach einem Fehlschlag normal; ob es geklappt hat, zeigt nur `Engine.log`. In `%LOCALAPPDATA%` legt es selbst zwei kleine Einstellungsordner an.
+| Was die Mod mitbringt | Stand |
+|---|---|
+| FNIS: Bewegungen, Folgen, Möbel, Armhaltungen, Tiere, Variablen | eingebaut |
+| FNIS: Bewegungen zu zweit und Todesstöße (`pa`, `km`) | eingebaut, nur mit einer selbst geschriebenen Liste geprüft |
+| FNIS: wechselnder Ersatz für Skyrims Bewegungen (`AAset`), samt den Skripten `FNIS` und `FNIS_aa` | eingebaut |
+| FNIS: Strecken (`MD`, `RD`) | fehlt, wird im Fenster „Mods“ gemeldet |
+| Nemesis: Patches, Bewegungsdaten und Bewegungssätze | eingebaut, mit 16 echten Mods geprüft |
+| Pandora: Patches, Bewegungsdaten und Bewegungssätze | eingebaut, nur mit eigenen Probe-Mods geprüft |
+| Pandora: Mods mit eigenem Programmcode (`native`) | nicht möglich, wird gemeldet |
 
-Zu beachten: `--auto_run` verwendet die Mod-Auswahl des letzten erfolgreichen Laufs aus `Pandora_Engine/ActiveMods.json`. NordCore muss diese Auswahl vor dem Start selbst festlegen, sonst fehlen neue Mods oder der erste Lauf bleibt leer. Den Spielordner gibt NordCore mit `--tesv` an, weil Pandora sonst laut Anleitung FNIS-Mods übersehen kann.
-
-**Seit dem 28.12.2026 nur noch für Nemesis- und Pandora-Mods:** FNIS-Listen wie die von *Pamas Deadly Furniture* baut NordCore selbst ein. Pandora meldete dort zwar Erfolg, seinem Ergebnis fehlten aber alle 17 Möbelfolgen.
+**So funktionieren Patches:** Sie nennen Objekte einer Verhaltensdatei nach Nummern wie `#0085`. Das Programm hkxcmd vergibt sie beim Umwandeln in Text, in den Dateien selbst stehen sie nicht. NordCore zählt deshalb genauso wie hkxcmd. Ändern mehrere Mods dieselbe Liste, bleiben alle Einträge erhalten. Eine Mod, die nicht passt, bleibt ganz weg.
 
 ### CBBE
 
@@ -86,7 +92,7 @@ Zu beachten: `--auto_run` verwendet die Mod-Auswahl des letzten erfolgreichen La
 2. **Fragen:** nur, wenn der Installer eine Auswahl verlangt.
 3. **Mods bereitstellen:** Dateien der aktiven Mods in fester Reihenfolge, Konflikte sichtbar.
 4. **BodySlide ausführen**, falls Vorlagen vorhanden sind.
-5. **Animationen einbauen:** Pandora nur für Nemesis- und Pandora-Mods, danach FNIS-Mods und eigene Bewegungen durch NordCore.
+5. **Animationen einbauen:** zuerst Patches für Nemesis und Pandora, dann FNIS-Mods, zuletzt eigene Bewegungen.
 6. **Starten** über SKSE, wenn es eingerichtet ist.
 
 Regeln dafür:
@@ -101,15 +107,14 @@ Regeln dafür:
 1. Einfache Archive importieren und wieder sauber entfernen
 2. FOMOD-Installer, Prüfstein CBBE
 3. SKSE erkennen, Version prüfen, darüber starten
-4. Pandora einbinden, Prüfstein Pamas Deadly Furniture
+4. Animationen einbauen, Prüfstein Pamas Deadly Furniture
 5. BodySlide einbinden, Prüfstein CBBE
 6. Downloads über Nexus vereinfachen
 
 ## Noch zu klären
 
-- **Pandora mit Nemesis-Mods:** Die Auswahl über `ActiveMods.json` ist eingebaut, aber noch nicht mit einer echten Nemesis-Mod geprüft.
 - **Archive:** Windows' eigenes `tar` meldete bei FNIS und Nemesis unlesbare Dateinamen. NordCore braucht eine Bibliothek, die 7z und RAR mit Sonderzeichen sicher liest.
-- **GPL:** Welche Pflichten entstehen, wenn NordCore BodySlide mitliefert, statt es nur zu starten? (Pandora lädt der Nutzer direkt von GitHub.)
+- **GPL:** Welche Pflichten entstehen, wenn NordCore BodySlide mitliefert, statt es nur zu starten?
 - **Nexus:** Genaue Bedingungen für die Anmeldung einer eigenen Anwendung. Bisher liegen dazu nur Quellen aus zweiter Hand vor.
 
 ## Quellen

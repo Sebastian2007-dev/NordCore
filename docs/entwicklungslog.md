@@ -184,3 +184,11 @@ Nach jeder Sitzung kurz notieren: Was funktioniert, was ist offen, womit geht es
 - **Geprüft:** Alle 361 Tests, auch mit den echten Spieldateien. Vier echte Mods in einem Probeordner: zusammen unter 2 Sekunden, ohne Änderung unter 0,1. Ein unabhängiges Programm liest alle 39 erzeugten Dateien. Es fand dabei ein fehlendes Kennzeichen an leeren Listen, das ist behoben.
 - **Offen:** Noch nicht im echten Spiel gelaufen. Bewegungen zu zweit und wechselnder Ersatz für Skyrims Bewegungen fehlen, Nemesis- und Pandora-Mods brauchen weiterhin Pandora.
 - **Nächste Quest:** Pamas Möbel im Spiel ausprobieren.
+
+## 2026-12-28: Animationen ganz ohne Pandora
+
+- **Neu:** NordCore baut Mods für Nemesis und Pandora selbst ein. Bei FNIS-Mods kommen wechselnder Ersatz, Bewegungen zu zweit und Todesstöße dazu. Pandora ist entfernt.
+- **Geprüft:** Alle 358 Tests, auch mit den echten Spieldateien. 16 echte Nemesis-Mods einzeln und zusammen, vier davon im Vergleich mit dem echten Pandora. Vier echte FNIS-Mods, auch gemeinsam mit den Nemesis-Mods. Ein zweites, unabhängiges Programm liest die Ergebnisse und findet außer den gewollten Änderungen keine.
+- **Dauer:** Mit allen 20 Mods zusammen 15 bis 25 Sekunden, ohne Änderung unter einer. Nur mit FNIS-Mods etwa 2 Sekunden.
+- **Offen:** Nichts davon ist bisher im echten Spiel gelaufen. Paare sind nur mit einer selbst geschriebenen Liste geprüft, Pandoras eigenes Format nur mit Probe-Mods. Strecken in FNIS-Listen (`MD`, `RD`) fehlen und werden gemeldet.
+- **Nächste Quest:** Pamas Möbel und eine Nemesis-Mod im Spiel ausprobieren.

@@ -1,16 +1,17 @@
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace NordCore.Core;
 
 /// <summary>
-/// Sorgt dafür, dass Skyrim die Bewegungen aller aktiven Mods kennt: die eigenen aus .skmod und die aus Mods für FNIS. Dafür braucht es kein weiteres Programm.
+/// Sorgt dafür, dass Skyrim die Bewegungen aller aktiven Mods kennt: die eigenen aus .skmod und die aus Mods für FNIS, Nemesis und Pandora. Dafür braucht es kein weiteres Programm.
 /// </summary>
 /// <param name="data">Skyrims Data-Ordner.</param>
 internal sealed partial class BehaviorBuilder(string root, string data)
 {
     // Steigt, wenn dieselben Mods andere Dateien ergeben sollen.
-    private const int Edition = 2;
+    private const int Edition = 3;
     private const int CharacterFiles = 48, CharacterBehavior = 184;
 
     private readonly GeneratedFiles _store = new(root, "behaviors");
@@ -26,15 +27,20 @@ internal sealed partial class BehaviorBuilder(string root, string data)
     private static partial Regex Attached();
 
     /// <summary>Eine Liste mit Bewegungen im Format von FNIS.</summary>
-    public static bool IsList(string target) => List().IsMatch(target);
+    private static bool IsList(string target) => List().IsMatch(target);
 
-    /// <param name="files">Was im Spiel liegen soll, einschließlich dessen, was Pandora gebaut hat.</param>
+    /// <summary>Die Datei bringt Bewegungen für FNIS, Nemesis oder Pandora mit.</summary>
+    public static bool IsPart(string target) => IsList(target) || BehaviorMods.IsPart(target);
+
+    /// <param name="files">Was im Spiel liegen soll, die wichtigste Mod zuletzt.</param>
     /// <param name="plugins">Die eingeschalteten Plugins. Nur zu ihnen lädt Skyrim auch die Archive.</param>
     /// <exception cref="InvalidDataException">Eine Datei passt nicht. Die Meldung nennt sie.</exception>
     public IReadOnlyList<DeployFile> Build(string profile, IReadOnlyDictionary<string, DeployFile> files, IEnumerable<string> plugins)
     {
         var lists = files.Values.Where(file => PackageOf(file.Target) is not null || IsList(file.Target)).OrderBy(file => file.Target, StringComparer.OrdinalIgnoreCase).ToList();
-        if (lists.Count == 0)
+        // Hier zählt die Reihenfolge der Mods, deshalb bleibt sie, wie sie ist.
+        var patches = files.Values.Where(file => BehaviorMods.IsPart(file.Target)).ToList();
+        if (lists.Count + patches.Count == 0)
         {
             Missing = [];
             return [];
@@ -47,7 +53,7 @@ internal sealed partial class BehaviorBuilder(string root, string data)
         var fingerprint = GeneratedFiles.Fingerprint([
             $"{Edition}",
             .. lists.Select(file => $"{file.Target}|{Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file.Source)))}"),
-            .. loose.Select(file => $"{file.Target}|{file.ModId}"),
+            .. loose.Concat(patches).Select(file => $"{file.Target}|{file.ModId}"),
             .. archives.Select(archive => $"{archive}|{new FileInfo(archive).Length}|{File.GetLastWriteTimeUtc(archive).Ticks}"),
         ]);
         if (_store.Find(profile, fingerprint) is not { } known)
@@ -61,7 +67,7 @@ internal sealed partial class BehaviorBuilder(string root, string data)
                 }
 
                 var clips = lists.Where(file => !IsList(file.Target)).SelectMany(file => CustomAnimations.ClipsOf(File.ReadAllBytes(file.Source), PackageOf(file.Target)!)).ToList();
-                foreach (var (file, content) in plan.Finish(clips))
+                foreach (var (file, content) in plan.Finish(patches, clips))
                 {
                     var target = Path.Combine(output, file);
                     Directory.CreateDirectory(Path.GetDirectoryName(target)!);
@@ -95,6 +101,8 @@ internal sealed partial class BehaviorBuilder(string root, string data)
     /// <summary>Sammelt, was in welche Datei gehört, damit jede nur einmal gelesen und geschrieben wird.</summary>
     private sealed class Plan(IReadOnlyDictionary<string, DeployFile> files, List<string> archives)
     {
+        private const string Together = "Bewegungen zu zweit";
+
         private readonly ILookup<string, Match> _attached = files.Keys.Select(file => Attached().Match(file)).Where(match => match.Success)
             .ToLookup(match => $"{match.Groups["actor"]}/{match.Groups["name"]}", StringComparer.OrdinalIgnoreCase);
 
@@ -105,6 +113,9 @@ internal sealed partial class BehaviorBuilder(string root, string data)
         private readonly SortedDictionary<string, List<string>> _names = new(StringComparer.OrdinalIgnoreCase);
         private readonly SortedDictionary<string, List<FnisVariable>> _variables = new(StringComparer.OrdinalIgnoreCase);
         private readonly List<(string Mod, FnisList List)> _moves = [];
+        private readonly List<FnisAlternatives> _alternatives = [];
+        private readonly List<(string Mod, List<FnisPair> Pairs)> _pairs = [];
+        private bool _hasLists;
 
         public List<string> Missing { get; } = [];
 
@@ -126,16 +137,36 @@ internal sealed partial class BehaviorBuilder(string root, string data)
         {
             var (actor, mod) = (file.Groups["actor"].Value, file.Groups["mod"].Value);
             var list = FnisList.Read(content, mod);
+            _hasLists = true;
             var characters = CharactersOf(actor);
             var isHuman = $"{actor}/".Equals(BehaviorPatch.Folder, StringComparison.OrdinalIgnoreCase);
-            if (list.HasPairs)
+            if (list.HasPaths)
             {
-                Miss(mod, "Bewegungen zu zweit");
+                Miss(mod, "Strecken");
             }
 
-            if (list.HasAlternatives)
+            if (list.Pairs.Count > 0)
             {
-                Miss(mod, "Ersatz für Skyrims Bewegungen");
+                if (isHuman)
+                {
+                    _pairs.Add((mod, list.Pairs));
+                }
+                else
+                {
+                    Miss(mod, Together);
+                }
+            }
+
+            if (list.Alternatives.Sets.Count > 0)
+            {
+                if (isHuman)
+                {
+                    _alternatives.Add(list.Alternatives);
+                }
+                else
+                {
+                    Miss(mod, "Ersatz für Skyrims Bewegungen");
+                }
             }
 
             if (list.Furniture.Count + list.Arms.Count > 0)
@@ -198,23 +229,32 @@ internal sealed partial class BehaviorBuilder(string root, string data)
             return list;
         }
 
-        public IEnumerable<(string File, byte[] Content)> Finish(List<Clip> clips)
+        public IEnumerable<(string File, byte[] Content)> Finish(List<DeployFile> patches, List<Clip> clips)
         {
-            var changed = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+            // Zuerst die Patches, denn sie nennen Objekte nach ihrer Nummer in Skyrims unveränderten Dateien.
+            var changed = patches.Count == 0 ? new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase)
+                : new BehaviorMods(_readers[^1]).Build(patches, Read, (mod, reason) => Miss(mod, null, reason));
             // Klappt eine Änderung nicht, bleibt die Datei, wie sie davor war. Eine unpassende Mod hält so nicht alle anderen auf.
-            void Change(string file, string mod, string? part, Action<HavokImage> change)
+            bool ChangeAll(string file, string mod, string? part, Func<byte[], byte[]> change)
             {
                 try
                 {
-                    var image = new HavokImage(changed.GetValueOrDefault(file) ?? Read(file) ?? throw Lost(file));
-                    change(image);
-                    changed[file] = image.Write();
+                    changed[file] = change(changed.GetValueOrDefault(file) ?? Read(file) ?? throw Lost(file));
+                    return true;
                 }
                 catch (InvalidDataException e)
                 {
                     Miss(mod, part, $"{file}: {e.Message}");
+                    return false;
                 }
             }
+
+            void Change(string file, string mod, string? part, Action<HavokImage> change) => ChangeAll(file, mod, part, content =>
+            {
+                var image = new HavokImage(content);
+                change(image);
+                return image.Write();
+            });
 
             foreach (var (mod, list) in _moves)
             {
@@ -234,6 +274,44 @@ internal sealed partial class BehaviorBuilder(string root, string data)
                 }
             }
 
+            var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var added = new List<FnisPair>();
+            foreach (var (mod, pairs) in _pairs)
+            {
+                var own = pairs.Where(pair => known.Add(pair.Move.Event)).ToList();
+                if (own.Count < pairs.Count)
+                {
+                    Miss(mod, Together, "Ein Ereignis gibt es schon in einer anderen Mod oder doppelt.");
+                }
+
+                if (own.Count > 0 && ChangeAll(BehaviorPatch.Master, mod, Together, content => PairedMoves.Apply(content, own)))
+                {
+                    added.AddRange(own);
+                }
+            }
+
+            if (added.Count > 0)
+            {
+                // Paare lädt Skyrim erst, wenn eines der beiden Ereignisse kommt. Dafür braucht jedes einen eigenen Satz.
+                var isKnown = ChangeAll(BehaviorMods.Sets, _pairs[0].Mod, Together, content =>
+                {
+                    var sets = new MotionSets(Encoding.UTF8.GetString(content));
+                    foreach (var pair in added)
+                    {
+                        foreach (var project in new[] { "DefaultMale", "DefaultFemale" })
+                        {
+                            sets.AddSet(project, pair.Move.Event + ".txt", PairedMoves.EventsOf(pair), [BehaviorPatch.Folder.Replace('/', '\\') + pair.Move.File]);
+                        }
+                    }
+
+                    return Encoding.UTF8.GetBytes(sets.Write());
+                });
+                foreach (var character in isKnown ? CharactersOf(BehaviorPatch.Folder.TrimEnd('/')) : [])
+                {
+                    To(_names, character.File).AddRange(added.Select(pair => pair.Move.File));
+                }
+            }
+
             foreach (var (file, links) in _links)
             {
                 Change(file, Path.GetFileNameWithoutExtension(file), null, image => FnisPatch.Link(image, links));
@@ -242,6 +320,39 @@ internal sealed partial class BehaviorBuilder(string root, string data)
             foreach (var (file, variables) in _variables.Where(entry => entry.Value.Count > 0))
             {
                 Change(file, Path.GetFileNameWithoutExtension(file), "Variablen", image => FnisPatch.AddVariables(image, variables));
+            }
+
+            var alternatives = AlternateMoves.Of(_alternatives, (mod, reason) => Miss(mod, "Ersatz für Skyrims Bewegungen", reason));
+            foreach (var file in alternatives.Sets.Count == 0 ? [] : BehaviorMods.Files.Where(file => file.StartsWith(BehaviorPatch.Folder + "behaviors/")))
+            {
+                if ((changed.GetValueOrDefault(file) ?? Read(file)) is not { } content)
+                {
+                    continue;
+                }
+
+                try
+                {
+                    if (alternatives.Apply(content, move => Has(BehaviorPatch.Folder + move.Replace('\\', '/')), file == BehaviorPatch.Master) is { } result)
+                    {
+                        changed[file] = result.Content;
+                        foreach (var character in CharactersOf(BehaviorPatch.Folder.TrimEnd('/')))
+                        {
+                            To(_names, character.File).AddRange(result.Files);
+                        }
+                    }
+                }
+                catch (InvalidDataException e)
+                {
+                    Miss(Path.GetFileNameWithoutExtension(file), "Ersatz für Skyrims Bewegungen", $"{file}: {e.Message}");
+                }
+            }
+
+            if (_hasLists)
+            {
+                foreach (var (file, content) in FnisScripts.All(alternatives))
+                {
+                    changed[file] = content;
+                }
             }
 
             foreach (var (file, names) in _names)
@@ -296,6 +407,8 @@ internal sealed partial class BehaviorBuilder(string root, string data)
 
             return _characters[actor] = result.DistinctBy(character => character.File, StringComparer.OrdinalIgnoreCase).ToList();
         }
+
+        private bool Has(string file) => files.ContainsKey(file) || _readers.Any(reader => reader.Has(file));
 
         private byte[]? Read(string file) => files.TryGetValue(file, out var own) ? File.ReadAllBytes(own.Source)
             : _readers.Select(reader => Read(reader, file)).FirstOrDefault(found => found is not null);

@@ -50,7 +50,7 @@ Rückfragen laufen über `ConfirmDialog` statt `MessageBox`, weil diese einen Wi
 - **Reihenfolge:** Bei gleichen Dateien gewinnt die weiter unten stehende Mod. Fehlende Master-Plugins verhindern das Aktivieren.
 - **Abgleich:** nach jeder Änderung, nach einem Profilwechsel und vor jedem Start. Schlägt er fehl, startet Skyrim nicht.
 - **Nicht geraten wird:** Version (nur aus `info.xml` oder dem Nexus-Dateinamen) und die Wahl zwischen mehreren Varianten.
-- **Abgelehnt**, mit Erklärung: FNIS, Nemesis und Pandora (Pandora richtet NordCore selbst ein). BodySlide nimmt NordCore als Werkzeug an, siehe unten.
+- **Abgelehnt**, mit Erklärung: FNIS, Nemesis und Pandora (ihre Aufgabe übernimmt NordCore). BodySlide nimmt NordCore als Werkzeug an, siehe unten.
 
 ## 2026-12-27: ENB nur über die offizielle Seite
 
@@ -100,7 +100,7 @@ Die offenen Fragen stehen im [Entwicklungsplan](../NordCore_Entwicklungsplan.md)
 - **Nie im Spielordner:** Es sieht nur einen nachgebauten Ordner mit den Animationsdateien der aktiven Mods. Das Ergebnis liegt je Profil unter `%LOCALAPPDATA%\NordCore\generated` und wird wie eine Mod eingesetzt, mit Vorrang vor allen anderen.
 - **Zeitpunkt:** beim Klick auf Spielen und nur, wenn sich Animationen geändert haben. So bleibt das Umschalten von Mods schnell.
 - **Fehler:** Ohne Pandora oder nach einem Fehlschlag startet Skyrim nicht. Einzelne ausgelassene Animationen nennt das Fenster „Mods“.
-- **Eingeschränkt am 2026-12-28:** Pandora läuft nur noch für Nemesis- und Pandora-Mods, siehe „FNIS-Mods ohne Pandora“.
+- **Abgelöst am 2026-12-28:** Pandora wird gar nicht mehr gebraucht, siehe „Nemesis- und Pandora-Mods ohne Pandora“.
 
 ## 2026-12-27: Mods neu installieren
 
@@ -110,7 +110,7 @@ NordCore merkt sich den Ort des Archivs, sucht es sonst im Download-Ordner und f
 
 - **Herkunft:** Fertige Programme gibt es nur auf Nexus. NordCore öffnet die Seite und übernimmt das Archiv aus dem Download-Ordner, wie bei SKSE. Nötig ist mindestens Version 6.2, ältere fragen in Fenstern nach.
 - **Auswahl:** Unter „Werkzeuge“ wählt man je Profil eine Körperform. Ohne Wahl gelten die Dateien der Mods.
-- **Ablauf:** wie bei Pandora: unsichtbar, vor dem Start, nur bei Änderungen, in einem eigenen Ordner. Danach folgt Pandora.
+- **Ablauf:** unsichtbar, vor dem Start, nur bei Änderungen, in einem eigenen Ordner. Danach folgen die Animationen.
 - **Umfang:** alle Vorlagen aus den Gruppen der gewählten Form. Vorlagen ohne Gruppe kommen dazu, wenn das Modell sonst ganz fehlen würde. Vorlagen, deren Quelldatei fehlt, werden übersprungen.
 - **Mehrere Vorlagen für dieselbe Datei:** vorgegeben ist die der Mod, die weiter unten steht. Grundkörper wie CBBE ordnet der Import deshalb vor Aufsätzen wie 3BA ein.
 - **Physik:** ein Schalter statt vieler Einzelfragen, anfangs aus, weil Physik weitere Mods braucht. Nur was danach noch mehrdeutig ist, wird gefragt.
@@ -131,7 +131,7 @@ Zur öffentlichen Version soll die Oberfläche auch auf Englisch verfügbar sein
 
 ## 2026-12-27: Werkzeuge getrennt von Mods
 
-SKSE, Ladereihenfolge, BodySlide, Pandora und ENB stehen im eigenen Fenster „Werkzeuge“, erreichbar aus dem Hauptmenü und aus „Mods“. Die Mod-Liste zeigt nur Inhalte für Skyrim, dazu zählen auch ENB-Presets und CBBE. Intern bleiben SKSE und ENB Mods, damit Profile, Einsetzen und Entfernen gleich funktionieren.
+SKSE, Ladereihenfolge, BodySlide und ENB stehen im eigenen Fenster „Werkzeuge“, erreichbar aus dem Hauptmenü und aus „Mods“. Die Mod-Liste zeigt nur Inhalte für Skyrim, dazu zählen auch ENB-Presets und CBBE. Intern bleiben SKSE und ENB Mods, damit Profile, Einsetzen und Entfernen gleich funktionieren.
 
 ## 2026-12-27: Address Library und passende SKSE-Erweiterungen
 
@@ -285,15 +285,31 @@ Braucht eine Mod andere, die schon importiert, aber aus sind, schaltet NordCore 
 
 - **Was:** `animations.json` beschreibt Bewegungen, NordCore trägt sie selbst in Skyrims Verhaltensdateien ein. Eine `.skmod` braucht dafür weder Pandora noch FNIS.
 - **Eigener Code:** Von Pandora stammt nur Wissen über das Dateiformat, kein Code. Pandora steht unter der GPL.
-- **Zusätzlich statt dazwischen:** Für fremde Mods mit Nemesis- oder Pandora-Dateien läuft weiterhin Pandora, für FNIS seit demselben Tag nicht mehr (siehe unten). NordCore setzt seine Einträge danach auf das Ergebnis. Pandora soll später schrittweise ganz entfallen.
+- **Zuletzt:** NordCore setzt diese Einträge auf das Ergebnis der fremden Animationsmods.
 - **Winken als Muster:** Jede Bewegung ist eine Kopie der Einträge von „IdleWave“ mit eigenem Namen und eigener Datei. Bestehende Einträge bleiben unverändert.
 - **Nummern hängen am Namen,** wie bei Gegenständen, damit eine Mod die Bewegungen einer anderen nicht verschiebt.
 - **Haltungen in Grad gegenüber dem ruhigen Stehen:** So lässt sich eine Geste ohne 3D-Programm schreiben.
 
 ## 2026-12-28: FNIS-Mods ohne Pandora
 
-- **Was:** Mods mit `FNIS_*_List.txt` baut NordCore selbst ein, bei Menschen und Tieren. Pandora läuft nur noch für Nemesis- und Pandora-Mods.
+- **Was:** Mods mit `FNIS_*_List.txt` baut NordCore selbst ein, bei Menschen und Tieren.
 - **Verknüpfen statt nachbauen:** Einfache Bewegungen und Folgen liegen den Mods fertig als `FNIS_*_Behavior.hkx` bei. NordCore trägt nur den Verweis darauf, die Dateinamen und die Variablen ein.
 - **Skyrim als Vorbild:** Möbel und Armhaltungen fehlen in diesen Dateien. Sie entstehen als Kopie von Skyrims Anlehnen an die Wand und Korbtragen. Pandora hatte Pamas Möbel ohne Meldung ausgelassen.
 - **Eine kaputte Mod hält die anderen nicht auf:** Was nicht passt, bleibt draußen und steht im Fenster „Mods“.
-- **Noch nicht eingebaut,** aber gemeldet: Bewegungen zu zweit, Todesstöße und wechselnder Ersatz für Skyrims eigene Bewegungen (`AAset`).
+- **Noch nicht eingebaut,** aber gemeldet: Strecken (`MD`, `RD`). Paare, Todesstöße und wechselnder Ersatz kamen am selben Tag dazu, siehe unten.
+
+## 2026-12-28: Nemesis- und Pandora-Mods ohne Pandora
+
+- **Was:** NordCore liest beide Formate selbst. Pandora, sein Download und sein Fenster sind entfernt. Einen schon heruntergeladenen Ordner `tools\pandora` lässt NordCore liegen.
+- **Eigener Code:** Übernommen ist nur Wissen über die Formate, kein Code aus Nemesis oder Pandora (beide GPL-3.0).
+- **Ganz oder gar nicht:** Passt ein Teil einer Mod nicht, bleibt die ganze Mod weg und steht im Fenster „Mods“. Halb eingebaut könnte sie das Spiel abstürzen lassen.
+- **Listen vereinen statt überschreiben:** Jede Mod bezieht sich auf Skyrims eigene Einträge. Ergänzungen anderer Mods bleiben erhalten, doppelte Namen fallen weg.
+- **Bewusst anders als Pandora:** Es übergeht im Vergleich einige Variablen, Knochengewichte und Änderungen an den Bewegungssätzen. NordCore baut sie ein.
+- **Mods mit Programmcode für Pandora** gehen nicht. NordCore führt keinen fremden Code aus.
+
+## 2026-12-28: Wechselnder Ersatz und Bewegungen zu zweit
+
+- **Eigene Skripte statt FNIS:** Mods fragen im Spiel die Skripte `FNIS` und `FNIS_aa`. FNIS darf nicht weitergegeben werden, deshalb erzeugt NordCore eigene mit denselben Funktionen. Sie gewinnen gegen mitgebrachte Fassungen.
+- **Fehlt eine Ersatzdatei,** läuft an ihrer Stelle Skyrims eigene Bewegung.
+- **Kürzel und Ereignisse gibt es nur einmal:** Verwenden zwei Mods dasselbe, zählt die erste, die andere wird gemeldet.
+- **Paare nach Skyrims Vorbild:** „HugA“ für Bewegungen zu zweit, „KillMoveH2HSneakNeckBreak“ für Todesstöße. Jedes Paar bekommt einen eigenen Bewegungssatz, damit Skyrim die Datei rechtzeitig lädt.

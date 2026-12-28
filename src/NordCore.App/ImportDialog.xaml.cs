@@ -156,11 +156,6 @@ public partial class ImportDialog : Window
         {
             yield return $"Diese Mod bringt eigene Programme mit, die sie im Spiel selbst startet: {string.Join(", ", helpers)}. Importiere sie nur, wenn du der Quelle vertraust.";
         }
-
-        if (analysis.NeedsPandora)
-        {
-            yield return "Diese Mod ändert Skyrims Bewegungsabläufe. NordCore baut das vor dem Start mit Pandora ein.";
-        }
     }
 
     private void Other_Click(object sender, RoutedEventArgs e)
