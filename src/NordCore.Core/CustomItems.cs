@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 namespace NordCore.Core;
 
 /// <summary>
-/// Eigene Gegenstände aus der items.json einer .skmod. Jeder entsteht aus einer Vorlage in Skyrim: NordCore kopiert ihren Eintrag aus der
+/// Eigene Gegenstände und Weltobjekte aus der items.json einer .skmod. Jeder entsteht aus einer Vorlage in Skyrim: NordCore kopiert ihren Eintrag aus der
 /// Skyrim.esm des Spielers und ändert nur, was in der Datei steht. Beschrieben in docs/skmod.md.
 /// </summary>
 internal static partial class CustomItems
@@ -17,6 +17,7 @@ internal static partial class CustomItems
     private const uint IdCount = 0x800;
     private const uint OwnPlugin = 0x0100_0000;
     private const uint PriceIsSet = 1;
+    private const uint IsCompressed = 0x40000;
     private const ushort RecordVersion = 44;
     private const ushort DefaultCharge = 1000;
 
@@ -26,23 +27,39 @@ internal static partial class CustomItems
         ["tanning"] = "CraftingTanningRack", ["cooking"] = "CraftingCookpot",
     };
 
-    private static readonly string[] Common = ["id", "name", "like", "value", "weight", "recipe"];
+    private static readonly string[] Common = ["id", "name", "like"];
+    private static readonly string[] Carried = ["value", "weight", "recipe"];
+    private static readonly string[] Looks = ["look", "model", "scale", "texture", "normal"];
 
     /// <summary>Was sich je Art zusätzlich ändern lässt.</summary>
     private static readonly Dictionary<string, string[]> Extra = new()
     {
-        ["WEAP"] = ["description", "damage", "speed", "reach", "enchantment", "charge", "improve"],
-        ["ARMO"] = ["description", "armor", "enchantment", "improve"],
-        ["AMMO"] = ["description", "damage"],
-        ["ALCH"] = ["strength", "duration"],
-        ["BOOK"] = ["description", "text"],
-        ["MISC"] = [],
+        ["WEAP"] = [.. Carried, .. Looks, "description", "damage", "speed", "reach", "enchantment", "charge", "improve"],
+        ["ARMO"] = [.. Carried, "look", "texture", "normal", "description", "armor", "enchantment", "improve"],
+        ["AMMO"] = [.. Carried, .. Looks, "description", "damage"],
+        ["ALCH"] = [.. Carried, .. Looks, "strength", "duration"],
+        ["BOOK"] = [.. Carried, .. Looks, "description", "text"],
+        ["MISC"] = [.. Carried, .. Looks],
+        ["STAT"] = Looks,
+        ["MSTT"] = Looks,
+        ["ACTI"] = [.. Looks, "action"],
+        ["CONT"] = [.. Looks, "contents"],
+        ["FURN"] = Looks,
+        ["DOOR"] = Looks,
+        ["FLOR"] = [.. Looks, "action"],
+        ["LIGH"] = [.. Looks, "radius", "color"],
     };
 
-    private static readonly HashSet<string> Texts = ["id", "name", "like", "description", "text", "enchantment"];
-    private static readonly HashSet<string> Numbers = ["value", "weight", "damage", "speed", "reach", "charge", "armor", "strength", "duration"];
+    /// <summary>Was in eine Tasche passt, also Zutat oder Inhalt einer Truhe sein kann.</summary>
+    private static readonly HashSet<string> Holdable = ["WEAP", "ARMO", "AMMO", "ALCH", "INGR", "BOOK", "MISC", "SLGM"];
 
-    private sealed record Item(string Id, string Name, string Like, JsonElement Json)
+    /// <summary>Diese Arten haben im Spiel keinen sichtbaren Namen.</summary>
+    private static readonly HashSet<string> Nameless = ["STAT", "MSTT", "LIGH"];
+
+    private static readonly HashSet<string> Texts = ["id", "name", "like", "description", "text", "enchantment", "look", "model", "normal", "action", "color"];
+    private static readonly HashSet<string> Numbers = ["value", "weight", "damage", "speed", "reach", "charge", "armor", "strength", "duration", "scale", "radius"];
+
+    internal sealed record Item(string Id, string? Name, string Like, JsonElement Json)
     {
         public string? Text(string key) => Json.TryGetProperty(key, out var value) ? value.GetString() : null;
 
@@ -61,12 +78,9 @@ internal static partial class CustomItems
             : number == Math.Floor(number) ? (uint)number : throw Problem(Id, $"„{key}“ muss eine ganze Zahl sein.");
     }
 
-    [GeneratedRegex("^[A-Za-z][A-Za-z0-9_]{1,79}$")]
-    private static partial Regex ValidId();
-
     public static string PluginOf(string package) => package + ".esp";
 
-    private static InvalidDataException Problem(string id, string text) => new($"{FileName}, „{id}“: {text}");
+    internal static InvalidDataException Problem(string id, string text) => new($"{FileName}, „{id}“: {text}");
 
     /// <summary>Prüft alles, was sich ohne das Spiel prüfen lässt.</summary>
     /// <exception cref="InvalidDataException">Die Meldung nennt die Stelle und was dort hilft.</exception>
@@ -74,52 +88,17 @@ internal static partial class CustomItems
 
     private static List<Item> Read(byte[] json)
     {
-        JsonElement root;
-        try
-        {
-            using var document = JsonDocument.Parse(Encoding.UTF8.GetString(json).TrimStart('\uFEFF'));
-            root = document.RootElement.Clone();
-        }
-        catch (JsonException e)
-        {
-            throw new InvalidDataException($"Die {FileName} ist fehlerhaft, Zeile {e.LineNumber + 1}. Oft fehlt dort oder davor ein Komma oder ein Anführungszeichen.");
-        }
-
-        if (root.ValueKind != JsonValueKind.Array || root.GetArrayLength() == 0)
-        {
-            throw new InvalidDataException($"Die {FileName} muss eine Liste sein: [ {{ … }}, {{ … }} ].");
-        }
-
         var items = new List<Item>();
-        var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (index, json1) in root.EnumerateArray().Index())
+        foreach (var (id, json1) in ModJson.List(json, FileName))
         {
-            var place = $"Nummer {index + 1}";
-            if (json1.ValueKind != JsonValueKind.Object)
-            {
-                throw Problem(place, "Hier fehlen die geschweiften Klammern.");
-            }
-
-            string Required(string key) => json1.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String && value.GetString()!.Trim() is { Length: > 0 } text
-                ? text : throw Problem(place, $"Die Angabe „{key}“ fehlt.");
-            var id = Required("id");
-            place = id;
-            if (!ValidId().IsMatch(id))
-            {
-                throw Problem(id, "Die „id“ darf nur aus Buchstaben ohne Umlaute, Ziffern und _ bestehen und beginnt mit einem Buchstaben.");
-            }
-
-            if (!known.Add(id))
-            {
-                throw Problem(id, "Diese „id“ gibt es zweimal.");
-            }
-
+            string Required(string key) => ModJson.Required(json1, key) ?? throw Problem(id, $"Die Angabe „{key}“ fehlt.");
             foreach (var property in json1.EnumerateObject())
             {
                 var kind = property.Value.ValueKind;
                 var problem = Texts.Contains(property.Name) ? kind == JsonValueKind.String ? null : "muss ein Text sein"
                     : Numbers.Contains(property.Name) ? kind == JsonValueKind.Number ? null : "muss eine Zahl sein, ohne Anführungszeichen"
-                    : property.Name is "recipe" or "improve" ? kind == JsonValueKind.Object ? null : "gehört in geschweifte Klammern"
+                    : property.Name == "texture" ? kind is JsonValueKind.String or JsonValueKind.Object ? null : "muss ein Dateiname sein"
+                    : property.Name is "recipe" or "improve" or "contents" ? kind == JsonValueKind.Object ? null : "gehört in geschweifte Klammern"
                     : "gibt es nicht";
                 if (problem is not null)
                 {
@@ -127,14 +106,15 @@ internal static partial class CustomItems
                 }
             }
 
-            items.Add(new Item(id, Required("name"), Required("like"), json1));
+            items.Add(new Item(id, json1.TryGetProperty("name", out _) ? Required("name") : null, Required("like"), json1));
         }
 
         return items;
     }
 
     /// <summary>Baut das Plugin. Dieselbe Datei ergibt mit derselben Skyrim.esm immer dasselbe.</summary>
-    public static byte[] Build(byte[] json, GameRecords game)
+    /// <param name="looks">Baut Modelle und Texturen. Hinterher stehen sie in looks.Files.</param>
+    public static byte[] Build(byte[] json, GameRecords game, ItemLooks looks)
     {
         var items = Read(json);
         var ids = new Dictionary<string, uint>(StringComparer.OrdinalIgnoreCase);
@@ -184,7 +164,7 @@ internal static partial class CustomItems
             var template = game.Find(item.Like) ?? throw Problem(item.Id, $"Die Vorlage „{item.Like}“ gibt es in Skyrim nicht.{game.Suggest(item.Like)}");
             if (!Extra.TryGetValue(template.Kind, out var extra))
             {
-                throw Problem(item.Id, $"„{item.Like}“ taugt nicht als Vorlage. Möglich sind Waffen, Rüstungen, Pfeile, Tränke, Essen, Bücher und Verschiedenes.");
+                throw Problem(item.Id, $"„{item.Like}“ taugt nicht als Vorlage. Möglich sind Waffen, Rüstungen, Pfeile, Tränke, Essen, Bücher, Verschiedenes, Truhen, Möbel, Türen, Pflanzen, Lichter und andere Objekte aus der Welt.");
             }
 
             if (item.Json.EnumerateObject().Select(property => property.Name).FirstOrDefault(name => !Common.Contains(name) && !extra.Contains(name)) is { } wrong)
@@ -192,7 +172,19 @@ internal static partial class CustomItems
                 throw Problem(item.Id, $"„{wrong}“ passt nicht zu „{item.Like}“. Möglich sind dort: {string.Join(", ", Common.Concat(extra))}.");
             }
 
-            Add(template.Kind, Record(template.Kind, ids[item.Id], template.Version, Change(item, template, game)));
+            if (item.Name is null && !Nameless.Contains(template.Kind))
+            {
+                throw Problem(item.Id, "Die Angabe „name“ fehlt.");
+            }
+
+            var fields = Change(item, template, ids, game);
+            looks.Apply(item, template.Kind, fields, (kind, name, version, extraFields) =>
+            {
+                var id = NewId(name);
+                Add(kind, Record(kind, id, version, [("EDID", Ascii(name)), .. extraFields]));
+                return id;
+            });
+            Add(template.Kind, Record(template.Kind, ids[item.Id], template.Version, fields, template.Flags & ~IsCompressed));
             foreach (var recipe in Recipes(item, template.Kind, ids, game))
             {
                 Add("COBJ", Record("COBJ", NewId(recipe.Name), RecordVersion, [("EDID", Ascii(recipe.Name)), .. recipe.Fields]));
@@ -202,11 +194,12 @@ internal static partial class CustomItems
         return Plugin(groups);
     }
 
-    private static List<(string Type, byte[] Data)> Change(Item item, GameRecord template, GameRecords game)
+    private static List<(string Type, byte[] Data)> Change(Item item, GameRecord template, Dictionary<string, uint> ids, GameRecords game)
     {
         // Die Skripte der Vorlage gehören meist zu einer Quest. TNAM bei Rüstungen und CNAM bei Waffen würden Werte von anderswo übernehmen.
+        // RNAM ist bei Objekten ein Text und stünde hier nur als Nummer.
         var kind = template.Kind;
-        var fields = template.Fields().Where(field => field.Type is not ("VMAD" or "ONAM" or "EDID") && (kind, field.Type) is not (("ARMO", "TNAM") or ("WEAP", "CNAM"))).ToList();
+        var fields = template.Fields().Where(field => field.Type is not ("VMAD" or "ONAM" or "EDID") && (kind, field.Type) is not (("ARMO", "TNAM") or ("WEAP", "CNAM") or ("ACTI", "RNAM") or ("FLOR", "RNAM"))).ToList();
 
         void Set(string type, byte[] data, params string[] before)
         {
@@ -241,7 +234,12 @@ internal static partial class CustomItems
         }
 
         // Texte stehen in Skyrim.esm nur als Nummer. Ohne eigenen Text bleibt das Feld deshalb leer.
-        Set("FULL", Utf8(item.Name), "EITM", "MODL", "MOD2", "ICON", "DESC", "KSIZ", "DATA");
+        fields.RemoveAll(field => field.Type == "FULL" && Nameless.Contains(kind));
+        if (!Nameless.Contains(kind))
+        {
+            Set("FULL", Utf8(item.Name!), "EITM", "MODL", "MOD2", "ICON", "DESC", "KSIZ", "PNAM", "FNAM", "DATA");
+        }
+
         var value = item.Whole("value");
         var weight = item.Number("weight", 10_000);
         switch (kind)
@@ -288,6 +286,35 @@ internal static partial class CustomItems
             case "MISC":
                 Whole("DATA", 0, value);
                 Real("DATA", 4, weight);
+                break;
+            case "ACTI" or "FLOR" when item.Text("action") is { } action:
+                Set("RNAM", Utf8(action), "FNAM", "PFIG", "SNAM", "KNAM");
+                break;
+            case "CONT":
+                // Sonst leert Skyrim die Truhe nach einigen Tagen, und mit ihr alles, was jemand hineingelegt hat.
+                Bytes("DATA", 1)[0] &= 0xFD;
+                if (item.Json.TryGetProperty("contents", out var contents))
+                {
+                    fields.RemoveAll(field => field.Type is "COCT" or "CNTO" or "COED");
+                    var parts = contents.EnumerateObject().Any() ? Parts(item, contents, ids, game) : [];
+                    var place = fields.FindIndex(field => field.Type is "DEST" or "DATA");
+                    fields.InsertRange(place, parts);
+                }
+
+                break;
+            case "LIGH":
+                Whole("DATA", 4, item.Whole("radius", 10_000));
+                if (item.Text("color") is { } color)
+                {
+                    if (color.Length != 7 || color[0] != '#' || !uint.TryParse(color[1..], System.Globalization.NumberStyles.AllowHexSpecifier, null, out var rgb))
+                    {
+                        throw Problem(item.Id, "„color“ ist eine Farbe wie \"#FFAA33\".");
+                    }
+
+                    var data = Bytes("DATA", 12);
+                    (data[8], data[9], data[10]) = ((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+                }
+
                 break;
         }
 
@@ -375,23 +402,29 @@ internal static partial class CustomItems
             throw Problem(item.Id, "Die Zutaten stehen in geschweiften Klammern, zum Beispiel { \"IngotIron\": 2 }.");
         }
 
+        var station = game.Find(bench) ?? throw new InvalidDataException($"In {GameRecords.FileName} fehlt die Werkbank {bench}.");
+        return [.. Parts(item, needs, ids, game), .. conditions, ("CNAM", Number(ids[item.Id])), ("BNAM", Number(station.Id)), ("NAM1", BitConverter.GetBytes((ushort)count))];
+    }
+
+    /// <summary>Eine Liste von Gegenständen mit Anzahl, als Zutaten oder als Inhalt.</summary>
+    private static List<(string, byte[])> Parts(Item item, JsonElement needs, Dictionary<string, uint> ids, GameRecords game)
+    {
+
         var parts = new List<(uint Id, int Count)>();
         foreach (var part in needs.EnumerateObject())
         {
             if (part.Value.ValueKind != JsonValueKind.Number || !part.Value.TryGetInt32(out var amount) || amount is < 1 or > 1000)
             {
-                throw Problem(item.Id, $"Bei der Zutat „{part.Name}“ fehlt eine Anzahl zwischen 1 und 1000.");
+                throw Problem(item.Id, $"Bei „{part.Name}“ fehlt eine Anzahl zwischen 1 und 1000.");
             }
 
             parts.Add((ids.TryGetValue(part.Name, out var own) ? own
-                : game.Find(part.Name) is { Kind: not ("ENCH" or "KYWD" or "COBJ") } found ? found.Id
-                : throw Problem(item.Id, $"Die Zutat „{part.Name}“ gibt es weder in Skyrim noch in dieser Datei.{game.Suggest(part.Name)}"), amount));
+                : game.Find(part.Name) is { } found && Holdable.Contains(found.Kind) ? found.Id
+                : throw Problem(item.Id, $"Den Gegenstand „{part.Name}“ gibt es weder in Skyrim noch in dieser Datei.{game.Suggest(part.Name)}"), amount));
         }
 
-        var station = game.Find(bench) ?? throw new InvalidDataException($"In {GameRecords.FileName} fehlt die Werkbank {bench}.");
-        // Skyrim erwartet die Zutaten nach ihrer Nummer geordnet.
-        return [("COCT", Number((uint)parts.Count)), .. parts.OrderBy(part => part.Id).Select(part => ("CNTO", (byte[])[.. Number(part.Id), .. Number((uint)part.Count)])),
-            .. conditions, ("CNAM", Number(ids[item.Id])), ("BNAM", Number(station.Id)), ("NAM1", BitConverter.GetBytes((ushort)count))];
+        // Skyrim erwartet sie nach ihrer Nummer geordnet.
+        return [("COCT", Number((uint)parts.Count)), .. parts.OrderBy(part => part.Id).Select(part => ("CNTO", (byte[])[.. Number(part.Id), .. Number((uint)part.Count)]))];
     }
 
     private static byte[] Plugin(SortedDictionary<string, List<byte[]>> groups)

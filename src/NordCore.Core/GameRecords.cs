@@ -4,7 +4,7 @@ using System.Text;
 namespace NordCore.Core;
 
 /// <summary>Ein Eintrag aus einem Plugin. Version ist die Fassung seines Aufbaus und gehört immer zu den Feldern.</summary>
-internal sealed record GameRecord(string Kind, uint Id, ushort Version, string Name, byte[] Data)
+internal sealed record GameRecord(string Kind, uint Id, ushort Version, string Name, byte[] Data, uint Flags = 0)
 {
     /// <summary>Zerlegt den Eintrag in seine Felder.</summary>
     public List<(string Type, byte[] Data)> Fields()
@@ -39,14 +39,16 @@ internal sealed record GameRecord(string Kind, uint Id, ushort Version, string N
     }
 }
 
-/// <summary>Die Gegenstände, Verzauberungen und Werkbänke aus Skyrim.esm nach ihrem Namen im Creation Kit. Die Datei wird nur gelesen.</summary>
+/// <summary>Die Gegenstände, Weltobjekte, Verzauberungen und Werkbänke aus Skyrim.esm nach ihrem Namen im Creation Kit. Die Datei wird nur gelesen.</summary>
 internal sealed class GameRecords
 {
     public const string FileName = "Skyrim.esm";
 
-    private static readonly HashSet<string> Kinds = ["WEAP", "ARMO", "AMMO", "ALCH", "INGR", "BOOK", "MISC", "SLGM", "ENCH", "KYWD", "COBJ"];
+    private static readonly HashSet<string> Kinds = ["WEAP", "ARMO", "AMMO", "ALCH", "INGR", "BOOK", "MISC", "SLGM", "ENCH", "KYWD", "COBJ",
+        "STAT", "MSTT", "ACTI", "CONT", "FURN", "DOOR", "FLOR", "LIGH", "ARMA"];
 
     private readonly Dictionary<string, GameRecord> _byName = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<uint, GameRecord> _byId = [];
 
     public GameRecords(string file)
     {
@@ -98,8 +100,10 @@ internal sealed class GameRecords
                 && BinaryPrimitives.ReadUInt16LittleEndian(data[4..]) is var length and > 1 && length <= data.Length - 6)
             {
                 var name = Encoding.ASCII.GetString(data.Slice(6, length - 1));
-                _byName[name] = new GameRecord(Encoding.ASCII.GetString(head[..4]), BinaryPrimitives.ReadUInt32LittleEndian(head[12..]),
-                    BinaryPrimitives.ReadUInt16LittleEndian(head[20..]), name, data.ToArray());
+                var record = new GameRecord(Encoding.ASCII.GetString(head[..4]), BinaryPrimitives.ReadUInt32LittleEndian(head[12..]),
+                    BinaryPrimitives.ReadUInt16LittleEndian(head[20..]), name, data.ToArray(), flags);
+                _byName[name] = record;
+                _byId[record.Id] = record;
             }
 
             offset += 24 + (int)size;
@@ -107,6 +111,8 @@ internal sealed class GameRecords
     }
 
     public GameRecord? Find(string name) => _byName.GetValueOrDefault(name);
+
+    public GameRecord? Find(uint id) => _byId.GetValueOrDefault(id);
 
     /// <summary>Der ähnlichste Name als fertiger Satz, sonst leer.</summary>
     public string Suggest(string name)

@@ -26,7 +26,7 @@ public sealed class LegacyTests : IDisposable
     private static void Shorts(BinaryWriter writer, params ushort[] values) => Array.ForEach(values, writer.Write);
 
     /// <summary>Ein Quadrat aus zwei Dreiecken im Format von LE.</summary>
-    private static byte[] Mesh(bool skinned = false, bool strips = false, uint shaderType = 0, uint flags1 = 0, uint flags2 = 0, bool colors = false, params (string, byte[])[] more)
+    internal static byte[] Mesh(bool skinned = false, bool strips = false, uint shaderType = 0, uint flags1 = 0, uint flags2 = 0, bool colors = false, params (string, byte[])[] more)
     {
         var blocks = new List<(string Type, byte[] Data)>
         {

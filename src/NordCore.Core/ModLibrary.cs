@@ -229,13 +229,20 @@ public sealed class ModLibrary
             var files = Path.Combine(staging, "files");
             Directory.CreateDirectory(files);
             var hash = fill(files);
-            string[] built = analysis.Package is { } package ? [.. BuildItems(files, package.Id)] : [];
-            var legacy = LegacyContent.Convert(files, analysis.Files.Select(file => file.Target).ToList(), progress, cancel);
+            var targets = analysis.Files.Select(file => file.Target).ToList();
+            if (analysis.Package is { } package)
+            {
+                targets = targets.Select(target => ConvertImage(files, target, targets)).ToList();
+                targets.AddRange(BuildItems(files, package.Id));
+                targets.AddRange(BuildAnimations(files, package.Id));
+            }
+
+            var legacy = LegacyContent.Convert(files, targets, progress, cancel);
             progress?.Report(new ImportProgress(ImportStep.Finish, 1, 1, analysis.Files.Count, analysis.Files.Count, ""));
             var mod = new Mod(
                 id, analysis.Name, analysis.Version, analysis.Author, Path.GetFileName(archive), hash, replaced?.Imported ?? DateTime.UtcNow,
-                [.. analysis.Files.Select(file => file.Target), .. built],
-                analysis.Plugins.Concat(built).Select(plugin => ModPlugin.Read(Path.Combine(files, plugin))).ToList(),
+                targets,
+                targets.Where(ModAnalysis.IsPlugin).Select(plugin => ModPlugin.Read(Path.Combine(files, plugin))).ToList(),
                 analysis.Skipped.ToList(), analysis.Hints.ToList(), analysis.Choices?.ToList(),
                 Path.GetFullPath(archive), replaced is null ? 0 : replaced.Revision + 1, analysis.Package, legacy);
             JsonFile.Write(Path.Combine(staging, "mod.json"), mod);
@@ -259,14 +266,61 @@ public sealed class ModLibrary
         }
     }
 
+    // Skyrim liest nur DDS. In einer .skmod dürfen die Texturen auch als PNG oder JPG liegen.
+    private static string ConvertImage(string files, string target, List<string> all)
+    {
+        var texture = Path.ChangeExtension(target, ".dds");
+        if (!target.StartsWith("textures/", StringComparison.OrdinalIgnoreCase) || !ImageTexture.IsImage(target) || all.Contains(texture, StringComparer.OrdinalIgnoreCase))
+        {
+            return target;
+        }
+
+        var file = Path.Combine(files, target);
+        try
+        {
+            File.WriteAllBytes(Path.Combine(files, texture), ImageTexture.ToDds(File.ReadAllBytes(file)));
+        }
+        catch (InvalidDataException e)
+        {
+            throw new InvalidDataException($"data/{target}: {e.Message}", e);
+        }
+
+        File.Delete(file);
+        return texture;
+    }
+
     private IEnumerable<string> BuildItems(string files, string package)
     {
         var source = Path.Combine(files, SafePath.Normalize(SkMod.ItemsOf(package)));
         if (File.Exists(source))
         {
             var game = new GameRecords(Path.Combine(GameData ?? "", GameRecords.FileName));
-            File.WriteAllBytes(Path.Combine(files, CustomItems.PluginOf(package)), CustomItems.Build(File.ReadAllBytes(source), game));
+            var looks = new ItemLooks(package, files, game, new GameArchives(GameData ?? ""));
+            File.WriteAllBytes(Path.Combine(files, CustomItems.PluginOf(package)), CustomItems.Build(File.ReadAllBytes(source), game, looks));
             yield return CustomItems.PluginOf(package);
+            foreach (var (file, content) in looks.Files)
+            {
+                var target = Path.Combine(files, SafePath.Normalize(file));
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.WriteAllBytes(target, content);
+                yield return file;
+            }
+        }
+    }
+
+    private IEnumerable<string> BuildAnimations(string files, string package)
+    {
+        var source = Path.Combine(files, SafePath.Normalize(SkMod.AnimationsOf(package)));
+        if (File.Exists(source))
+        {
+            byte[]? Asset(string name) => SafePath.Normalize($"{SkMod.AssetsOf(package)}/{name}") is var path && File.Exists(Path.Combine(files, path)) ? File.ReadAllBytes(Path.Combine(files, path)) : null;
+            foreach (var (file, content) in CustomAnimations.Build(File.ReadAllBytes(source), package, Asset, new GameArchives(GameData ?? "")))
+            {
+                var target = Path.Combine(files, SafePath.Normalize(file));
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.WriteAllBytes(target, content);
+                yield return file;
+            }
         }
     }
 

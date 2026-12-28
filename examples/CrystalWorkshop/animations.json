@@ -1,0 +1,21 @@
+[
+  {
+    "id": "Bow",
+    "poses": [
+      { "at": 0 },
+      { "at": 0.8, "Belly": [-35, 0, 0], "Chest": [-15, 0, 0], "Head": [-10, 0, 0], "RightUpperArm": [10, 10, 0], "RightForearm": [0, 80, 0], "LeftUpperArm": [-25, 15, 0] },
+      { "at": 1.8, "Belly": [-35, 0, 0], "Chest": [-15, 0, 0], "Head": [-10, 0, 0], "RightUpperArm": [10, 10, 0], "RightForearm": [0, 80, 0], "LeftUpperArm": [-25, 15, 0] },
+      { "at": 2.8 }
+    ]
+  },
+  {
+    "id": "Cheer",
+    "poses": [
+      { "at": 0 },
+      { "at": 0.4, "RightUpperArm": [160, -15, 0], "LeftUpperArm": [160, 15, 0], "Head": [15, 0, 0] },
+      { "at": 0.7, "RightUpperArm": [120, -15, 0], "LeftUpperArm": [120, 15, 0], "RightForearm": [40, 0, 0], "LeftForearm": [40, 0, 0], "Head": [15, 0, 0] },
+      { "at": 1.0, "RightUpperArm": [160, -15, 0], "LeftUpperArm": [160, 15, 0], "Head": [15, 0, 0] },
+      { "at": 1.8 }
+    ]
+  }
+]

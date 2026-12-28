@@ -1,0 +1,14 @@
+{
+  "skmod": 1,
+  "id": "crystal-workshop",
+  "name": "Kristallwerkstatt",
+  "version": "1.0",
+  "author": "NordCore",
+  "description": "Zeigt eigene Modelle, Texturen, Objekte und Bewegungen: eine Klinge und einen Helm aus Kristall, ein Fass als Lager und eine Säule, die du mit einer Taste vor dich stellst. Berührst du sie, heilt sie dich, und deine Figur jubelt. Mit einer zweiten Taste verbeugt sie sich.",
+  "needs": ["skse"],
+  "settings": {
+    "key": { "value": "H", "name": "Säule aufstellen", "hint": "Diese Taste stellt die Säule mit Licht und Fass vor dich.", "key": true },
+    "bow": { "value": "J", "name": "Verbeugen", "hint": "Diese Taste zeigt eine eigene Bewegung.", "key": true },
+    "heal": { "value": 50, "name": "Heilung", "hint": "So viel Leben gibt eine Berührung.", "min": 0, "max": 500, "step": 10 }
+  }
+}

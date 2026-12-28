@@ -15,7 +15,7 @@ public sealed record SkModInfo(string Id, string? Description, List<string> Need
 }
 
 /// <summary>
-/// NordCores eigenes Mod-Format: ein ZIP-Archiv mit mod.json, icon.png, data/ für Skyrim und scripts/ für NordCore.
+/// NordCores eigenes Mod-Format: ein ZIP-Archiv mit mod.json, icon.png, data/ für Skyrim, scripts/ und assets/ für NordCore.
 /// Aufbau und Beispiele stehen in docs/skmod.md.
 /// </summary>
 public static class SkMod
@@ -28,6 +28,7 @@ public static class SkMod
     private const string Icon = "icon.png";
     private const string DataFolder = "data/";
     private const string ScriptFolder = "scripts/";
+    private const string AssetFolder = "assets/";
     private const string Installed = "NordCore/Mods/";
     private const int MaxManifest = 1024 * 1024;
 
@@ -140,7 +141,7 @@ public static class SkMod
 
         if (files.All(file => file.Source.Equals(Manifest, StringComparison.OrdinalIgnoreCase) || file.Source.Equals(Icon, StringComparison.OrdinalIgnoreCase)))
         {
-            return Refuse("Die Mod ist leer. Dateien für Skyrim gehören in den Ordner „data“, Skripte in „scripts“, eigene Gegenstände in die items.json.");
+            return Refuse("Die Mod ist leer. Dateien für Skyrim gehören in den Ordner „data“, Skripte in „scripts“, eigene Gegenstände in die items.json, eigene Bewegungen in die animations.json.");
         }
 
         if (files.Find(file => file.Source.Equals(CustomItems.FileName, StringComparison.OrdinalIgnoreCase)) is { } items)
@@ -165,6 +166,23 @@ public static class SkMod
             }
         }
 
+        if (files.Find(file => file.Source.Equals(CustomAnimations.FileName, StringComparison.OrdinalIgnoreCase)) is { } animations)
+        {
+            if (animations.Size > MaxManifest)
+            {
+                return Refuse($"Die {CustomAnimations.FileName} ist zu groß.");
+            }
+
+            try
+            {
+                CustomAnimations.Check(archive.Read(animations.Source));
+            }
+            catch (InvalidDataException e)
+            {
+                return Refuse(e.Message);
+            }
+        }
+
         var hints = files.Any(file => file.Source.StartsWith(ScriptFolder, StringComparison.OrdinalIgnoreCase))
             && !files.Any(file => file.Source.Equals(ScriptFolder + "main.lua", StringComparison.OrdinalIgnoreCase))
             ? new List<string> { "Die Mod hat Skripte, aber keine scripts/main.lua. Damit beginnt NordCore, die Skripte laufen also nicht." } : [];
@@ -181,10 +199,19 @@ public static class SkMod
     internal static string? ManifestOf(Mod mod) => mod.Package is { } package
         ? mod.Files.Find(file => file.Equals($"{Installed}{package.Id}/{Manifest}", StringComparison.OrdinalIgnoreCase)) : null;
 
+    /// <summary>Wo die eigenen Bilder und Modelle dieser Mod unter Data liegen.</summary>
+    internal static string AssetsOf(string id) => $"{Installed}{id}/{AssetFolder}".TrimEnd('/');
+
     /// <summary>Wo die Gegenstände dieser Mod unter Data liegen.</summary>
     internal static string ItemsOf(string id) => $"{Installed}{id}/{CustomItems.FileName}";
 
+    /// <summary>Wo die Bewegungen dieser Mod unter Data liegen.</summary>
+    internal static string AnimationsOf(string id) => $"{Installed}{id}/{CustomAnimations.FileName}";
+
     private static bool IsId(string id) => Regex.IsMatch(id, "^[a-z0-9]+(-[a-z0-9]+)*$") && id.Length <= 64;
+
+    // Aus Skyrims eigenen Dateien gebaut. Weitergegeben wird nur die Beschreibung, daraus entsteht es überall neu.
+    private static bool IsBuilt(string target) => ItemLooks.IsBuilt(target) || CustomAnimations.IsBuilt(target);
 
     private static string? TargetOf(string path, string id)
     {
@@ -193,7 +220,12 @@ public static class SkMod
             // Der Ordner NordCore gehört den Skripten. Sonst könnte eine Mod die einer anderen austauschen.
             var target = path[DataFolder.Length..];
             return ModAnalysis.IsAllowed(target) && !target.StartsWith("NordCore/", StringComparison.OrdinalIgnoreCase)
-                && !target.Equals("SKSE/Plugins/NordCore.dll", StringComparison.OrdinalIgnoreCase) ? target : null;
+                && !target.Equals("SKSE/Plugins/NordCore.dll", StringComparison.OrdinalIgnoreCase) && !IsBuilt(target) ? target : null;
+        }
+
+        if (path.StartsWith(AssetFolder, StringComparison.OrdinalIgnoreCase))
+        {
+            return ImageTexture.IsImage(path) || Path.GetExtension(path).ToLowerInvariant() is ".obj" or ".hkx" ? $"{Installed}{id}/{AssetFolder}{path[AssetFolder.Length..]}" : null;
         }
 
         if (path.StartsWith(ScriptFolder, StringComparison.OrdinalIgnoreCase))
@@ -203,7 +235,8 @@ public static class SkMod
 
         return path.Equals(Manifest, StringComparison.OrdinalIgnoreCase) ? $"{Installed}{id}/{Manifest}"
             : path.Equals(Icon, StringComparison.OrdinalIgnoreCase) ? $"{Installed}{id}/{Icon}"
-            : path.Equals(CustomItems.FileName, StringComparison.OrdinalIgnoreCase) ? ItemsOf(id) : null;
+            : path.Equals(CustomItems.FileName, StringComparison.OrdinalIgnoreCase) ? ItemsOf(id)
+            : path.Equals(CustomAnimations.FileName, StringComparison.OrdinalIgnoreCase) ? AnimationsOf(id) : null;
     }
 
     /// <summary>Warum sich diese Mod nicht als .skmod speichern lässt, sonst null.</summary>
@@ -250,11 +283,12 @@ public static class SkMod
 
                 // Das gebaute Plugin enthält Teile von Skyrim. Weitergegeben wird nur die Beschreibung, daraus entsteht es überall neu.
                 var built = mod.Package is { } info && mod.Files.Contains(ItemsOf(info.Id), StringComparer.OrdinalIgnoreCase) ? CustomItems.PluginOf(info.Id) : null;
-                foreach (var file in mod.Files.Where(file => !file.Equals(built, StringComparison.OrdinalIgnoreCase)))
+                foreach (var file in mod.Files.Where(file => !file.Equals(built, StringComparison.OrdinalIgnoreCase) && !IsBuilt(file)))
                 {
                     var path = own is null || !file.StartsWith(own, StringComparison.OrdinalIgnoreCase) ? DataFolder + file
                         : file[own.Length..] is var name && (name.Equals(Manifest, StringComparison.OrdinalIgnoreCase) || name.Equals(Icon, StringComparison.OrdinalIgnoreCase)
-                            || name.Equals(CustomItems.FileName, StringComparison.OrdinalIgnoreCase))
+                            || name.Equals(CustomItems.FileName, StringComparison.OrdinalIgnoreCase)
+                            || name.Equals(CustomAnimations.FileName, StringComparison.OrdinalIgnoreCase) || name.StartsWith(AssetFolder, StringComparison.OrdinalIgnoreCase))
                             ? name : ScriptFolder + name;
                     archive.CreateEntryFromFile(fileOf(file), path);
                 }

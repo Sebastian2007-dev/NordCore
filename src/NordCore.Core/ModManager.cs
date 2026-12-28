@@ -23,6 +23,7 @@ public sealed class ModManager
     private readonly ModDeployer _deployer;
     private readonly AnimationBuilder? _animations;
     private readonly BodyBuilder? _bodies;
+    private readonly BehaviorBuilder? _behaviors;
     private readonly string? _prefsFile;
     private readonly string? _savesRoot;
     private readonly ScriptRuntime? _runtime;
@@ -40,7 +41,7 @@ public sealed class ModManager
     public ModManager(
         ProfileStore profiles, ModLibrary library,
         ModDeployer deployer, Version? gameVersion = null, AnimationBuilder? animations = null, BodyBuilder? bodies = null,
-        string? prefsFile = null, LoadOrderRuleStore? rules = null, string? savesRoot = null, ScriptRuntime? runtime = null)
+        string? prefsFile = null, LoadOrderRuleStore? rules = null, string? savesRoot = null, ScriptRuntime? runtime = null, string? generated = null)
     {
         _runtime = runtime;
         _savesRoot = savesRoot;
@@ -53,6 +54,7 @@ public sealed class ModManager
         _library = library;
         _library.GameData = deployer.DataFolder;
         _deployer = deployer;
+        _behaviors = generated is null ? null : new BehaviorBuilder(generated, deployer.DataFolder);
     }
 
     public static ModManager Open(GameInstallation game, ProfileStore profiles)
@@ -70,7 +72,8 @@ public sealed class ModManager
             Path.Combine(settings, "SkyrimPrefs.ini"),
             new LoadOrderRuleStore(Path.Combine(root, "rules")),
             Path.Combine(root, "saves"),
-            ScriptRuntime.Shipped);
+            ScriptRuntime.Shipped,
+            Path.Combine(root, "generated", key + "-behaviors"));
     }
 
     public IAnimationTool? AnimationTool => _animations?.Tool;
@@ -606,6 +609,12 @@ public sealed class ModManager
             files[file.Target] = file;
         }
 
+        var plugins = LoadedForeign(Read(_profiles.Active).Plugins).Concat(PluginsIn(entries, files).Select(plugin => plugin.Name));
+        foreach (var file in _behaviors?.Build(_profiles.Active.Id, files, plugins) ?? [])
+        {
+            files[file.Target] = file;
+        }
+
         if (CanRunScripts && SkMod.HasScripts(files.Keys))
         {
             var runtime = _runtime!.ToDeploy();
@@ -621,14 +630,19 @@ public sealed class ModManager
         return files;
     }
 
-    private LoadOrder CreateOrder(List<ModPlugin> plugins, List<string> previous, Func<string, string> fileOf)
+    // Skyrim und die Creations lädt das Spiel von sich aus, andere fremde Plugins nur, wenn sie eingeschaltet sind.
+    private IEnumerable<string> LoadedForeign(List<string> previous)
     {
-        // Skyrim und die Creations lädt das Spiel von sich aus, andere fremde Plugins nur, wenn sie eingeschaltet sind.
         var creations = Path.Combine(Path.GetDirectoryName(_deployer.DataFolder)!, "Skyrim.ccc");
         var loaded = PluginList.ReadEnabled(_profiles.PluginsFile).Except(previous, StringComparer.OrdinalIgnoreCase)
             .Concat(["Skyrim.esm", "Update.esm", "Dawnguard.esm", "HearthFires.esm", "Dragonborn.esm"])
             .Concat(File.Exists(creations) ? File.ReadAllLines(creations).Select(line => line.Trim()) : []);
-        var active = _deployer.ForeignPlugins().Intersect(loaded, StringComparer.OrdinalIgnoreCase).Concat(plugins.Select(plugin => plugin.Name));
+        return _deployer.ForeignPlugins().Intersect(loaded, StringComparer.OrdinalIgnoreCase);
+    }
+
+    private LoadOrder CreateOrder(List<ModPlugin> plugins, List<string> previous, Func<string, string> fileOf)
+    {
+        var active = LoadedForeign(previous).Concat(plugins.Select(plugin => plugin.Name));
         try
         {
             return LoadOrder.Create(plugins, Rules?.Load(), new RuleContext(_deployer.DataFolder, active), fileOf, OwnRules);

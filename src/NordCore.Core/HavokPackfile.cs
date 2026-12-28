@@ -14,7 +14,7 @@ internal sealed class HavokObject(HavokClass type)
     public object?[] Values { get; } = new object?[type.Members.Length];
 }
 
-/// <summary>Liest Havoks Speicherabbilder mit 4 Byte großen Zeigern (altes Skyrim) und schreibt sie mit 8 Byte (Special Edition).</summary>
+/// <summary>Liest und schreibt Havoks Speicherabbilder mit 4 Byte großen Zeigern (altes Skyrim) und mit 8 Byte (Special Edition).</summary>
 internal static class HavokPackfile
 {
     private const int HeaderSize = 64;
@@ -31,8 +31,6 @@ internal static class HavokPackfile
 
     private sealed class Reader
     {
-        private const int Pointer = 4;
-
         private readonly byte[] _file;
         private readonly int _start;
         private readonly int _length;
@@ -41,6 +39,7 @@ internal static class HavokPackfile
         private readonly Dictionary<int, string> _types = [];
         private readonly Dictionary<int, HavokObject> _objects = [];
         private readonly int _root;
+        private readonly int _pointer;
 
         // Normalerweise wird jedes Byte einmal gelesen. Wer mehrfach auf dasselbe zeigt, will den Speicher füllen.
         private long _open;
@@ -49,12 +48,13 @@ internal static class HavokPackfile
         public Reader(byte[] file)
         {
             _file = file;
-            if (file.Length < HeaderSize + (3 * SectionSize) || !IsPackfile(file) || !file.AsSpan(16, 4).SequenceEqual((byte[])[4, 1, 0, 1])
+            if (file.Length < HeaderSize + (3 * SectionSize) || !IsPackfile(file) || file[16] is not (4 or 8) || !file.AsSpan(17, 3).SequenceEqual((byte[])[1, 0, 1])
                 || !file.AsSpan(40, Version.Length).SequenceEqual(Version) || Int(20) != 3)
             {
                 throw new InvalidDataException("Diese Havok-Fassung ist unbekannt.");
             }
 
+            _pointer = file[16];
             var names = Section(0);
             var data = Section(2);
             (_start, _length) = (data.Start, data.Local);
@@ -113,7 +113,7 @@ internal static class HavokPackfile
             for (var index = 0; index < target.Type.Members.Length; index++)
             {
                 var member = target.Type.Members[index];
-                var (size, align) = HavokClass.SizeOf(member, Pointer);
+                var (size, align) = HavokClass.SizeOf(member, _pointer);
                 offset = HavokClass.Round(offset, align);
                 target.Values[index] = member.IsArray ? ArrayAt(member, at + offset) : ValueAt(member, at + offset);
                 offset += size;
@@ -129,10 +129,10 @@ internal static class HavokPackfile
                 case HavokKind.Value:
                     return Bytes(at, member.Size).ToArray();
                 case HavokKind.Text:
-                    Bytes(at, Pointer);
+                    Bytes(at, _pointer);
                     return _local.TryGetValue(at, out var text) ? TextAt(_start + text).ToArray() : null;
                 case HavokKind.Reference:
-                    Bytes(at, Pointer);
+                    Bytes(at, _pointer);
                     return _global.TryGetValue(at, out var other) ? ObjectAt(other) : null;
                 default:
                     var item = new HavokObject(member.Struct!);
@@ -143,13 +143,13 @@ internal static class HavokPackfile
 
         private object? ArrayAt(HavokMember member, int at)
         {
-            var count = BinaryPrimitives.ReadInt32LittleEndian(Bytes(at + Pointer, 4));
+            var count = BinaryPrimitives.ReadInt32LittleEndian(Bytes(at + _pointer, 4));
             if (count == 0)
             {
                 return null;
             }
 
-            var size = HavokClass.SizeOf(member with { IsArray = false }, Pointer).Size;
+            var size = HavokClass.SizeOf(member with { IsArray = false }, _pointer).Size;
             if (!_local.TryGetValue(at, out var start) || count < 0 || (_open -= (long)count * size) < 0)
             {
                 throw Damaged();

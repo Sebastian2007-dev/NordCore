@@ -492,6 +492,59 @@ fn answers_from_an_earlier_save_are_ignored() {
     assert_eq!(["2"], *setup.printed());
 }
 
+#[test]
+fn crystal_workshop_places_objects_and_plays_its_own_moves() {
+    let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples/CrystalWorkshop");
+    let read = |name: &str| std::fs::read_to_string(example.join(name)).unwrap();
+    let mut setup = Setup::new("crystal", &[("crystal-workshop/mod.json", &read("mod.json")), ("crystal-workshop/animations.json", &read("animations.json")),
+        ("crystal-workshop/main.lua", &read("scripts/main.lua"))]);
+    setup.host.start();
+    let spire = 0xFF00_0010;
+    let mut answered = 0;
+    let mut settle = |setup: &mut Setup| while answered < setup.game.calls.borrow().len() {
+        let (name, _, reply) = setup.game.calls.borrow()[answered].clone();
+        answered += 1;
+        let value = match name.split('.').next_back().unwrap() {
+            "GetFormFromFile" => Value::Form(0x800),
+            "IsInMenuMode" => Value::Bool(false),
+            "GetAngleZ" => Value::Float(90.0),
+            "PlaceAtMe" => Value::Form(spire),
+            _ => Value::None,
+        };
+        if let Some(id) = reply {
+            setup.host.reply(id, value);
+        }
+    };
+    settle(&mut setup);
+    setup.host.key(b'H', Instant::now());
+    settle(&mut setup);
+    assert_eq!(3, setup.names().iter().filter(|name| name.ends_with(".PlaceAtMe")).count());
+    assert!(!setup.names().iter().any(|name| name.ends_with(".Delete")));
+
+    setup.host.event("activate", &[("actor", Value::Form(PLAYER)), ("target", Value::Form(spire))]);
+    setup.host.key(b'J', Instant::now());
+    settle(&mut setup);
+    let played: Vec<_> = setup.game.calls.borrow().iter().filter(|call| call.0 == "Debug.SendAnimationEvent").map(|call| call.1.clone()).collect();
+    assert_eq!(vec![vec![Value::Form(PLAYER), Value::Text("crystal-workshop_Cheer".into())], vec![Value::Form(PLAYER), Value::Text("crystal-workshop_Bow".into())]], played);
+
+    // Beim zweiten Mal bleibt das Fass stehen.
+    setup.host.key(b'H', Instant::now());
+    settle(&mut setup);
+    assert_eq!(5, setup.names().iter().filter(|name| name.ends_with(".PlaceAtMe")).count());
+    setup.assert_running();
+}
+
+#[test]
+fn moves_have_own_and_original_names() {
+    let mut setup = Setup::new("moves", &[("a/mod.json", r#"{"skmod":1,"id":"a","name":"A"}"#), ("a/animations.json", r#"[{"id":"Nod","like":"IdleWave"}]"#),
+        ("a/main.lua", r#"play(player, "nod") play(player, "IdleWave") stop(player) print(pcall(play, "nod")) print(pcall(play, player))"#)]);
+    setup.host.start();
+    let sent: Vec<_> = setup.game.calls.borrow().iter().map(|call| call.1[1].clone()).collect();
+    assert_eq!(["a_Nod", "IdleWave", "IdleForceDefaultState"].map(|name| Value::Text(name.into())).to_vec(), sent);
+    assert!(setup.printed().iter().all(|line| line.contains("false") && line.contains("play")), "{:?}", setup.printed());
+    setup.assert_running();
+}
+
 /// Jedes Lua-Beispiel der Anleitung läuft an und reagiert auf alle Ereignisse, ohne einen Fehler zu melden.
 #[test]
 fn documented_examples_work() {

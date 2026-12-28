@@ -18,6 +18,7 @@ pub const FORMAT: u32 = 1;
 
 /// Liegt neben den Ordnern der Mods und enthält, was der Spieler in NordCore an ihren Einstellungen geändert hat.
 const SETTINGS_FILE: &str = "settings.json";
+const ANIMATIONS_FILE: &str = "animations.json";
 const MAX_FILE: u64 = 1024 * 1024;
 const MAX_MEMORY: usize = 64 * 1024 * 1024;
 const MAX_WAITING: usize = 1000;
@@ -601,7 +602,7 @@ fn create_script(item: &LoadedMod, game: &Rc<dyn Game>, next_reply: &Rc<Cell<u64
     let spent = steps.clone();
     let check_time = lua.create_function(move |_, ()| check_steps(&spent))?;
     let limit = lua.create_function(|_, seconds: f64| checked_time(seconds))?;
-    let (wrap, metatable): (Function, Table) = compile(&lua, include_str!("prelude.lua"), "prelude")?.call((request, read_script, yielding, limit, check_time, find))?;
+    let (wrap, metatable): (Function, Table) = compile(&lua, include_str!("prelude.lua"), "prelude")?.call((request, read_script, yielding, limit, check_time, find, animations(&lua, item)?))?;
     *form.borrow_mut() = Some(metatable.clone());
     globals.set("saved", match memory.get(&item.status.id) {
         Some(saved) => saved.to_lua(&lua, &|id| wrap.call(id))?,
@@ -610,6 +611,23 @@ fn create_script(item: &LoadedMod, game: &Rc<dyn Game>, next_reply: &Rc<Cell<u64
 
     let main = compile(&lua, &read(&item.folder.join("main.lua")).map_err(|text| problem(&text))?, "main.lua")?;
     Ok((Script { pending, steps, wrap, form: metatable, lua }, main))
+}
+
+/// Eigene Bewegungen: klein geschriebener Name und Ereignis. So trägt sie auch die App in Skyrims Verhaltensdateien ein.
+fn animations(lua: &Lua, item: &LoadedMod) -> mlua::Result<Table> {
+    #[derive(Deserialize)]
+    struct Animation {
+        id: String,
+    }
+    let events = lua.create_table()?;
+    let file = item.folder.join(ANIMATIONS_FILE);
+    if file.is_file() {
+        let list = read(&file).and_then(|text| serde_json::from_str::<Vec<Animation>>(&text).map_err(|error| format!("{ANIMATIONS_FILE} ist fehlerhaft: {error}")));
+        for animation in list.map_err(|error| problem(&error))? {
+            events.set(animation.id.to_lowercase(), format!("{}_{}", item.status.id, animation.id))?;
+        }
+    }
+    Ok(events)
 }
 
 /// So erwartet es `form` in prelude.lua.

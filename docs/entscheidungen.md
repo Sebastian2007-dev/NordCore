@@ -272,3 +272,19 @@ Braucht eine Mod andere, die schon importiert, aber aus sind, schaltet NordCore 
 - **Die mod.json bleibt unverändert,** die Werte kommen als eigene Datei nach `Data/NordCore/Mods/settings.json`.
 - **Doppelt geprüft:** Auch der Spielteil prüft die Werte und nimmt sonst den Standardwert, denn nach einem Update der Mod können alte Werte unpassend sein.
 - **Nach dem Entfernen einer Mod bleiben ihre Werte im Profil** und gelten wieder, wenn sie zurückkommt.
+
+## 2026-12-28: Eigenes Aussehen und Objekte für die Welt
+
+- **Was:** `items.json` kann jetzt auch Texturen, Modelle, Truhen, Möbel, Lichter und Dekoration. Bilder sind PNG oder JPG, Modelle OBJ, denn das kann jedes Programm speichern.
+- **Vorlage auch beim Modell:** NordCore tauscht im Modell der Vorlage nur Form und Textur. Material, Aufbau und Kollision bleiben die von Skyrim, die Kollision wird an die neue Größe angepasst.
+- **Gebaut beim Spieler:** Geänderte Modelle enthalten Daten von Bethesda. Sie entstehen deshalb beim Import aus dem Skyrim des Spielers und fehlen in exportierten Mods.
+- **Kein OBJ für Rüstungen und Bögen:** Sie bewegen sich mit Knochen, die eine OBJ nicht kennt. NordCore sagt das, statt etwas Kaputtes zu bauen.
+
+## 2026-12-28: Eigene Bewegungen ohne Pandora
+
+- **Was:** `animations.json` beschreibt Bewegungen, NordCore trägt sie selbst in Skyrims Verhaltensdateien ein. Eine `.skmod` braucht dafür weder Pandora noch FNIS.
+- **Eigener Code:** Von Pandora stammt nur Wissen über das Dateiformat, kein Code. Pandora steht unter der GPL.
+- **Zusätzlich statt dazwischen:** Für fremde Mods mit FNIS- oder Nemesis-Dateien läuft weiterhin Pandora. NordCore setzt seine Einträge danach auf das Ergebnis. Pandora soll später schrittweise ganz entfallen.
+- **Winken als Muster:** Jede Bewegung ist eine Kopie der Einträge von „IdleWave“ mit eigenem Namen und eigener Datei. Bestehende Einträge bleiben unverändert.
+- **Nummern hängen am Namen,** wie bei Gegenständen, damit eine Mod die Bewegungen einer anderen nicht verschiebt.
+- **Haltungen in Grad gegenüber dem ruhigen Stehen:** So lässt sich eine Geste ohne 3D-Programm schreiben.

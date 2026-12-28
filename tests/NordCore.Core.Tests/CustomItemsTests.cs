@@ -47,10 +47,10 @@ public sealed class CustomItemsTests : IDisposable
         return new GameRecords(file);
     }
 
-    private static byte[] Build(GameRecords game, string json) => CustomItems.Build(Text(json), game);
+    private static byte[] Build(GameRecords game, string json) => CustomItems.Build(Text(json), game, new ItemLooks("frost", "", game, new GameArchives("")));
 
     /// <summary>Liest ein gebautes Plugin unabhängig vom Schreiber und prüft dabei alle Längen und Zählungen.</summary>
-    private static Dictionary<string, GameRecord> ReadBuilt(byte[] plugin)
+    internal static Dictionary<string, GameRecord> ReadBuilt(byte[] plugin)
     {
         int Int(int offset) => BinaryPrimitives.ReadInt32LittleEndian(plugin.AsSpan(offset));
         string Kind(int offset) => Encoding.ASCII.GetString(plugin, offset, 4);
@@ -243,7 +243,7 @@ public sealed class CustomItemsTests : IDisposable
 
         var game = new GameRecords(Path.Combine(folder, "Data", GameRecords.FileName));
         var example = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../examples/FrostForge/items.json"));
-        var plugin = CustomItems.Build(File.ReadAllBytes(example), game);
+        var plugin = CustomItems.Build(File.ReadAllBytes(example), game, new ItemLooks("frost-forge", "", game, new GameArchives(Path.Combine(folder, "Data"))));
         var built = ReadBuilt(plugin);
         Assert.Equal(9, built.Count);
         Assert.Contains(built["FrostForgeBlade_Improve"].Fields(), field => field.Type == "CTDA");
@@ -251,6 +251,83 @@ public sealed class CustomItemsTests : IDisposable
         if (Environment.GetEnvironmentVariable("NORDCORE_OUT") is { Length: > 0 } output)
         {
             File.WriteAllBytes(output, plugin);
+        }
+    }
+
+    /// <summary>Baut die Kristallwerkstatt über den ganzen Import mit dem installierten Skyrim.</summary>
+    [Fact]
+    public void Eigenes_Aussehen_passt_zum_installierten_Spiel()
+    {
+        if (Environment.GetEnvironmentVariable("NORDCORE_GAME") is not { Length: > 0 } folder)
+        {
+            return;
+        }
+
+        using var archive = ModArchive.Open(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../examples/CrystalWorkshop.skmod")));
+        var library = new ModLibrary(Path.Combine(_temp, "mods")) { GameData = Path.Combine(folder, "Data") };
+        var mod = library.Import(archive, ModAnalysis.Of(archive));
+        var built = ReadBuilt(File.ReadAllBytes(library.FileOf(mod, "crystal-workshop.esp")));
+        Assert.All(built.Values.SelectMany(record => record.Fields()).Where(field => field.Type.StartsWith("MOD") && field.Data.Length > 5 && field.Data[^1] == 0), field =>
+        {
+            var model = "meshes/" + Encoding.UTF8.GetString(field.Data).TrimEnd('\0').Replace('\\', '/');
+            Assert.True(!ItemLooks.IsBuilt(model) || mod.Files.Contains(model, StringComparer.OrdinalIgnoreCase), model);
+        });
+        Assert.Equal(built["CrystalBlade_FirstPerson"].Id, BitConverter.ToUInt32(Data(built["CrystalBlade"], "WNAM")));
+        Assert.Contains(built["CrystalHelmet"].Fields(), field => field.Type == "MODL" && BitConverter.ToUInt32(field.Data) == built["CrystalHelmet_Worn1"].Id);
+        if (Environment.GetEnvironmentVariable("NORDCORE_OUT") is { Length: > 0 } output)
+        {
+            foreach (var file in mod.Files)
+            {
+                var target = Path.Combine(output + "-files", file);
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.Copy(library.FileOf(mod, file), target, true);
+            }
+        }
+    }
+
+    /// <summary>Baut alle Beispiele aus der Anleitung mit dem installierten Skyrim.</summary>
+    [Fact]
+    public void Beispiele_der_Anleitung_passen_zum_installierten_Spiel()
+    {
+        if (Environment.GetEnvironmentVariable("NORDCORE_GAME") is not { Length: > 0 } folder)
+        {
+            return;
+        }
+
+        var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../.."));
+        var data = Path.Combine(_temp, "data");
+        var assets = Directory.CreateDirectory(Path.Combine(data, SkMod.AssetsOf("demo"))).FullName;
+        foreach (var file in Directory.GetFiles(Path.Combine(root, "examples/CrystalWorkshop/assets")))
+        {
+            File.Copy(file, Path.Combine(assets, Path.GetFileName(file)));
+        }
+
+        File.Copy(Path.Combine(assets, "crystal.png"), Path.Combine(assets, "klinge.png"));
+        var archives = new GameArchives(Path.Combine(folder, "Data"));
+        var game = new GameRecords(Path.Combine(folder, "Data", GameRecords.FileName));
+        var examples = File.ReadAllText(Path.Combine(root, "docs/skmod.md")).ReplaceLineEndings("\n").Split("```json\n").Skip(1).Select(part => part.Split("```")[0].Trim())
+            .Where(part => part.Contains("\"like\"")).Select(part => part.StartsWith('[') ? part : $"[{part}]").ToList();
+        // Kurze Beispiele, die in der Anleitung nur im Fließtext stehen.
+        examples.Add("""
+            [
+              { "id": "A1", "name": "A", "like": "SteelSword", "look": "GlassSword" },
+              { "id": "A2", "name": "A", "like": "SteelSword", "texture": { "steelsword": "klinge.png" } },
+              { "id": "A3", "name": "A", "like": "IngotSteel", "model": "clutter/bucket01.nif" },
+              { "id": "A4", "name": "A", "like": "BarrelIngredientUncommon01_NoRespawn", "contents": { "Gold001": 50 } }
+            ]
+            """);
+        Assert.Equal(5, examples.Count);
+        foreach (var example in examples)
+        {
+            if (example.Contains("\"poses\""))
+            {
+                var built = CustomAnimations.Build(Text(example), "demo", _ => archives.Read("meshes/actors/character/animations/idlewave.hkx"), archives).ToList();
+                Assert.All(built, file => Assert.NotEmpty(new HavokImage(file.Content).Objects("hkaAnimationContainer")));
+            }
+            else
+            {
+                Assert.NotEmpty(ReadBuilt(CustomItems.Build(Text(example), game, new ItemLooks("demo", data, game, archives))));
+            }
         }
     }
 }

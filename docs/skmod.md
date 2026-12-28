@@ -6,7 +6,7 @@ Hinein darf alles, was Skyrim-Mods heute können: Plugins, Texturen, Modelle, Pa
 
 > **Stand:** Skripte brauchen SKSE und Skyrim **1.7.104** oder neuer. Geprüft ist nur 1.7.104 von Steam. Nach einem Update von Skyrim schaut NordCore beim Start nach, ob es sich noch zurechtfindet, und sagt es sonst im Spielbericht. Dafür braucht es die passende Address Library. Mods ohne Skripte laufen mit jeder Version. Der Spielteil ist neu und noch wenig im echten Spiel erprobt.
 
-**Inhalt:** [Deine erste Mod](#deine-erste-mod) · [Aufbau](#aufbau) · [mod.json](#modjson) · [Eigene Gegenstände](#eigene-gegenstände) · [Skripte](#skripte) · [Ereignisse](#auf-etwas-reagieren) · [Namen](#dinge-beim-namen-nennen) · [Papyrus](#alles-aus-papyrus-benutzen) · [Rezepte](#rezepte) · [Fehler finden](#fehler-finden) · [Mit anderen Mods vertragen](#mit-anderen-mods-vertragen) · [Grenzen](#grenzen)
+**Inhalt:** [Deine erste Mod](#deine-erste-mod) · [Aufbau](#aufbau) · [mod.json](#modjson) · [Eigene Gegenstände](#eigene-gegenstände) · [Eigene Bewegungen](#eigene-bewegungen) · [Skripte](#skripte) · [Ereignisse](#auf-etwas-reagieren) · [Namen](#dinge-beim-namen-nennen) · [Papyrus](#alles-aus-papyrus-benutzen) · [Rezepte](#rezepte) · [Fehler finden](#fehler-finden) · [Mit anderen Mods vertragen](#mit-anderen-mods-vertragen) · [Grenzen](#grenzen)
 
 ## Deine erste Mod
 
@@ -42,7 +42,9 @@ Mit der [API-Prüfung](../examples/ApiCheck) ([fertige Datei](../examples/ApiChe
 Meine Mod.skmod
 ├── mod.json        Angaben zur Mod (Pflicht)
 ├── icon.png        Bild für die Mod-Liste
-├── items.json      eigene Gegenstände
+├── items.json      eigene Gegenstände und Objekte
+├── animations.json eigene Bewegungen
+├── assets/         eigene Bilder, Modelle und Bewegungen dafür
 ├── data/           alles, was in Skyrims Data-Ordner gehört
 │   ├── MeineMod.esp
 │   └── textures/…
@@ -50,7 +52,9 @@ Meine Mod.skmod
     └── main.lua    hier geht es los
 ```
 
-Außer `mod.json` ist alles freiwillig, aber `items.json`, `data` oder `scripts` muss etwas enthalten.
+Außer `mod.json` ist alles freiwillig, aber `items.json`, `animations.json`, `data` oder `scripts` muss etwas enthalten.
+
+Bilder (`.png`, `.jpg`) in `data/textures` wandelt NordCore beim Importieren in Skyrims Format `.dds` um.
 
 Eine vorhandene Mod wandelst du im Fenster „Mods“ mit **Als .skmod speichern** um. Gib fremde Mods nur weiter, wenn ihre Autoren es erlauben.
 
@@ -125,12 +129,12 @@ Neue Waffen, Rüstungen, Tränke und Bücher schreibst du in eine Datei `items.j
 ]
 ```
 
-Beim Importieren baut NordCore daraus ein Plugin, das wie die Mod heißt: Aus der `id` `frost-forge` wird `frost-forge.esp`. Es zählt als leichtes Plugin und verbraucht keinen der 254 normalen Plätze. Aussehen und Klang kommen von der Vorlage.
+Beim Importieren baut NordCore daraus ein Plugin, das wie die Mod heißt: Aus der `id` `frost-forge` wird `frost-forge.esp`. Es zählt als leichtes Plugin und verbraucht keinen der 254 normalen Plätze. Klang und [Aussehen](#aussehen) kommen von der Vorlage, das Aussehen kannst du ändern.
 
 | Angabe | Gilt für | Bedeutung |
 |---|---|---|
 | `id` | alles | Eigener Name aus Buchstaben ohne Umlaute, Ziffern und `_`. Pflicht. |
-| `name` | alles | So heißt der Gegenstand im Spiel. Pflicht. |
+| `name` | alles | So heißt der Gegenstand im Spiel. Pflicht, außer bei Lichtern und Dekoration. |
 | `like` | alles | Name der Vorlage aus dem Creation Kit, siehe [Dinge beim Namen nennen](#dinge-beim-namen-nennen). Pflicht. Sie muss aus dem Grundspiel stammen, nicht aus einer Erweiterung oder Mod. |
 | `value`, `weight` | alles | Wert in Gold und Gewicht |
 | `description` | Waffen, Rüstungen, Pfeile, Bücher | Kurzer Text in der Gegenstandsansicht |
@@ -150,6 +154,128 @@ Beim Importieren baut NordCore daraus ein Plugin, das wie die Mod heißt: Aus de
 - Im Skript bekommst du einen eigenen Gegenstand mit `form("FrostForgeBlade", "frost-forge.esp")`.
 
 Ein vollständiges Beispiel mit Schwert, Helm, Trank und Buch ist die [Frostschmiede](../examples/FrostForge).
+
+### Aussehen
+
+Ohne weitere Angabe sieht ein Gegenstand aus wie seine Vorlage. So änderst du das:
+
+| Angabe | Bedeutung |
+|---|---|
+| `look` | Name eines anderen Gegenstands derselben Art, dessen Aussehen er bekommt, zum Beispiel `"look": "GlassSword"` |
+| `texture` | Eigenes Bild als `.png` oder `.jpg`, höchstens 4096 × 4096 Punkte. Es ersetzt die wichtigste Textur. |
+| `model` | Eigenes Modell als `.obj`, dann gehört immer eine `texture` dazu. Oder ein fertiges `.nif`, aus Skyrim oder aus deinem Ordner `data`, zum Beispiel `"clutter/bucket01.nif"`. |
+| `scale` | Größe eines `.obj`, `1` lässt sie, wie sie ist |
+| `normal` | Eigene Normal-Map zur `texture`, für feine Unebenheiten |
+
+Bilder und `.obj`-Modelle kommen in den Ordner `assets`. In der `items.json` steht nur ihr Name:
+
+```json
+{
+  "id": "CrystalBlade",
+  "name": "Kristallklinge",
+  "like": "SteelSword",
+  "model": "crystal_blade.obj",
+  "texture": "crystal_blade.png"
+}
+```
+
+- Ein `.obj` speichert jedes 3D-Programm, zum Beispiel Blender. Es darf höchstens 65.535 Punkte und ebenso viele Dreiecke haben.
+- Hat ein Modell mehrere Texturen, nennst du sie einzeln: `"texture": { "steelsword": "klinge.png" }`. Schreibst du einen falschen Namen, zählt NordCore die richtigen auf.
+- Rüstungen können nur `look`, `texture` und `normal`, denn ihre Modelle müssen sich mit dem Körper bewegen. Bögen und Armbrüste brauchen aus demselben Grund ein `.nif` statt eines `.obj`.
+- Die fertigen Modelle baut NordCore auf dem PC des Spielers aus dessen eigenem Skyrim. In deiner `.skmod` sind nur deine eigenen Dateien.
+
+### Objekte für die Welt
+
+In dieselbe Datei gehören auch Dinge, die man nicht einsteckt: Säulen, Truhen, Möbel, Lichter. Die Art bestimmt wieder die Vorlage:
+
+```json
+[
+  {
+    "id": "CrystalSpire",
+    "name": "Kristallsäule",
+    "like": "C06StatueOfYsgramor",
+    "model": "crystal_spire.obj",
+    "texture": "crystal.png",
+    "action": "Berühren"
+  },
+  { "id": "CrystalLight", "like": "DefaultTorch01NS", "color": "#B48CFF", "radius": 400 }
+]
+```
+
+| Vorlage | Eigene Angaben |
+|---|---|
+| Benutzbares Objekt, Pflanze | `action`: das Wort, das beim Anschauen erscheint, zum Beispiel „Berühren“ |
+| Truhe, Fass | `contents`: Inhalt mit Anzahl, etwa `{ "Gold001": 50 }`. Skyrim füllt sie nicht wieder auf und leert sie auch nicht. |
+| Licht | `color` wie `"#FFAA33"` und `radius`, die Reichweite. Ein `name` ist nicht nötig. |
+| Möbel, Tür, Dekoration | nur das [Aussehen](#aussehen). Dekoration braucht keinen `name`. |
+
+`value`, `weight`, `recipe` und alles andere aus der ersten Tabelle gelten hier nicht.
+
+In die Welt stellst du ein Objekt mit einem Skript, siehe [Rezepte](#rezepte). Es bleibt dort im Spielstand, bis du es mit `Delete()` entfernst.
+
+## Eigene Bewegungen
+
+Bewegungen beschreibst du in einer Datei `animations.json` neben der `mod.json`. Pandora oder FNIS braucht deine Mod dafür nicht.
+
+```json
+[
+  { "id": "Wave", "like": "IdleWave", "speed": 0.5 },
+  { "id": "Dance", "file": "dance.hkx", "loop": true },
+  {
+    "id": "Salute",
+    "poses": [
+      { "at": 0 },
+      { "at": 0.5, "RightUpperArm": [90, 0, 0], "Head": [-10, 0, 0] },
+      { "at": 1.5, "RightUpperArm": [90, 0, 0], "Head": [-10, 0, 0] },
+      { "at": 2 }
+    ]
+  }
+]
+```
+
+Im Skript spielst du sie mit ihrer `id` ab:
+
+```lua
+on_key("J", function()
+    papyrus.Game.ForceThirdPerson()
+    play(player, "Salute")
+end)
+```
+
+| Angabe | Bedeutung |
+|---|---|
+| `id` | Eigener Name aus Buchstaben ohne Umlaute, Ziffern und `_`. Pflicht. |
+| `like` | Eine Bewegung aus Skyrim. Bei einem Tippfehler nennt NordCore ähnliche Namen. |
+| `file` | Eine fertige `.hkx`-Datei aus dem Ordner `assets`. Dateien für das alte Skyrim wandelt NordCore um. |
+| `poses` | Selbst geschriebene Haltungen, siehe unten |
+| `loop` | Mit `true` wiederholt sich die Bewegung, bis `stop(player)` sie beendet. |
+| `speed` | Tempo von 0.1 bis 10, `1` ist normal |
+
+Von `like`, `file` und `poses` gibst du genau eins an.
+
+- Die eigene Figur sieht man nur von außen, daher `ForceThirdPerson`.
+- `play` geht mit allen menschenähnlichen Figuren, nicht mit Tieren und den meisten Ungeheuern.
+- `play(player, "IdleWave")` spielt auch ohne `animations.json` eine Bewegung aus Skyrim ab.
+
+### Haltungen schreiben
+
+Jede Haltung nennt mit `at` ihren Zeitpunkt in Sekunden und dahinter, was sich gegenüber dem ruhigen Stehen dreht. Was du weglässt, bleibt in Ruhe. Dazwischen bewegt sich die Figur von selbst weich weiter. Die erste Haltung beginnt bei `0`, die letzte endet spätestens nach 60 Sekunden.
+
+Die drei Zahlen sind Winkel in Grad:
+
+| Zahl | Dreht um | Beispiel mit dem hängenden Arm |
+|---|---|---|
+| 1. | die Achse von links nach rechts | `[90, 0, 0]` hebt ihn nach vorn |
+| 2. | die Achse von hinten nach vorn | `[0, 90, 0]` hebt den linken zur Seite, `[0, -90, 0]` den rechten |
+| 3. | die Achse von unten nach oben | bewegt einen schon gehobenen Arm waagerecht |
+
+Beim Oberkörper und Kopf beugt eine negative erste Zahl nach vorn.
+
+- Körperteile: `Body` (die ganze Figur), `Hips`, `Belly`, `Chest`, `Neck`, `Head`, und mit `Right` oder `Left` davor `Shoulder`, `UpperArm`, `Forearm`, `Hand`, `Fingers`, `Thigh`, `Calf`, `Foot`.
+- Alles, was an einem Körperteil hängt, geht mit: Drehst du den Oberarm, folgt die Hand.
+- `"move": [0, 0, -20]` verschiebt die ganze Figur, hier nach unten. Ein Mensch ist etwa 128 groß.
+
+Alles zusammen zeigt die [Kristallwerkstatt](../examples/CrystalWorkshop) ([fertige Datei](../examples/CrystalWorkshop.skmod)).
 
 ## Skripte
 
@@ -279,6 +405,8 @@ end)
 | `saved.name` | Ein Wert, der [im Spielstand bleibt](#sich-etwas-merken). |
 | `on_key("K", function() … end)` | Reagiert auf eine [Taste](#auf-tasten-reagieren). |
 | `send("name", { … })` | Schickt eine [Nachricht an andere Mods](#mit-anderen-mods-reden). |
+| `play(player, "IdleWave")` | Lässt eine Figur eine [Bewegung](#eigene-bewegungen) machen, eine eigene oder eine aus Skyrim. |
+| `stop(player)` | Beendet die Bewegung. |
 | `require("teile/beute")` | Lädt ein eigenes Skript, hier `scripts/teile/beute.lua`. |
 
 Zeiten sind Sekunden in Echtzeit, nicht in Spielzeit, und mindestens 0,1. Aus Lua gibt es außerdem `string`, `table`, `math` und `utf8`.
@@ -418,6 +546,27 @@ if spell and not player:HasSpell(spell) then
 end
 ```
 
+**Ein eigenes Objekt aufstellen**
+
+```lua
+local spire = form("CrystalSpire", "crystal-workshop.esp")
+
+on_key("H", function()
+    if spire then
+        saved.spire = player:PlaceAtMe(spire, 1, true, false)
+        notify("Die Säule steht.")
+    end
+end)
+
+on("activate", function(event)
+    if event.actor == player and event.target == saved.spire then
+        notify("Die Säule summt leise.")
+    end
+end)
+```
+
+Das Objekt steht genau dort, wo du stehst. Wie du es vor dich stellst, zeigt die [Kristallwerkstatt](../examples/CrystalWorkshop).
+
 **Ein Skript, das eine andere Mod nutzt, wenn sie da ist**
 
 ```lua
@@ -459,8 +608,9 @@ end
 - In `saved` passen je Mod höchstens 20.000 Werte und 1 MB Text.
 - Schaltest du **alle** Mods mit Skripten aus und speicherst dann, fehlt in diesem neuen Spielstand, was sie sich gemerkt hatten. Solange noch eine davon läuft, bleibt auch das der anderen erhalten.
 - Tasten gibt es nur für Tastatur und Maus, nicht für Gamepads.
-- Eigene Gegenstände gehen nur über [items.json](#eigene-gegenstände) und nur mit dem Aussehen einer Vorlage. Neue Zauber, Figuren, Orte und Quests brauchen weiterhin ein Plugin in `data`.
-- Gegenstände aus der `items.json` sind im echten Spiel noch nicht erprobt.
+- Eigene Gegenstände und Objekte gehen nur über [items.json](#eigene-gegenstände). Neue Zauber, Figuren, Orte und Quests brauchen weiterhin ein Plugin in `data`.
+- Eigene Bewegungen gibt es nur für Figuren mit menschlichem Körper. Kämpfen, Gehen und andere eingebaute Bewegungen ersetzen sie nicht.
+- Alles aus `items.json` und `animations.json` ist im echten Spiel noch nicht erprobt.
 - Es gibt noch keine eigenen Menüs. Dafür brauchst du weiterhin eine SKSE-Erweiterung oder Papyrus, beides darf in `data` liegen.
 - Listen (Arrays) von Papyrus kann ein Skript weder übergeben noch lesen.
 - Skripte haben keinen Zugriff auf Dateien, Internet oder andere Programme. Für SKSE-Erweiterungen in `data` gilt das nicht, sie dürfen alles.

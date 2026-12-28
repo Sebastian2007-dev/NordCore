@@ -1,5 +1,4 @@
 using System.Numerics;
-using System.Text;
 
 namespace NordCore.Core;
 
@@ -10,9 +9,7 @@ namespace NordCore.Core;
 /// </summary>
 internal static class LegacyMesh
 {
-    private const string HeaderLine = "Gamebryo File Format, Version 20.2.0.7\n";
     private const uint LegacyStream = 83;
-    private const uint SpecialStream = 100;
     private const int BonesPerVertex = 4;
 
     private const uint ShaderSkinned = 0x2;
@@ -27,14 +24,7 @@ internal static class LegacyMesh
     // Attribute im VertexDesc.
     private const ulong HasPosition = 1, HasUv = 2, HasNormal = 8, HasTangent = 0x10, HasColor = 0x20, HasSkin = 0x40;
 
-    private sealed class Block(string type, byte[] data)
-    {
-        public string Type { get; set; } = type;
-
-        public byte[] Data { get; set; } = data;
-    }
-
-    private sealed class Geometry
+    internal sealed class Geometry
     {
         public required Vector3[] Positions { get; init; }
         public Vector3[]? Normals { get; set; }
@@ -50,81 +40,26 @@ internal static class LegacyMesh
 
     private sealed record Partition(ushort[] Bones, ushort[] Map, float[] Weights, byte[] Indices, ushort[] Triangles, byte Lod, byte Shared);
 
-    public static bool IsLegacy(ReadOnlySpan<byte> file)
-    {
-        // Kopfzeile, Version, Byte-Folge, Nutzerversion, Anzahl der Blöcke, dann die Fassung von Bethesda.
-        var stream = HeaderLine.Length + 13;
-        return file.Length > stream + 4 && file.StartsWith(Encoding.ASCII.GetBytes(HeaderLine))
-            && BitConverter.ToUInt32(file[stream..]) == LegacyStream;
-    }
+    public static bool IsLegacy(ReadOnlySpan<byte> file) => NifFile.StreamOf(file) == LegacyStream;
 
     /// <exception cref="InvalidDataException">Das Modell enthält etwas, das sich so nicht umrechnen lässt, oder ist beschädigt.</exception>
     public static byte[] Convert(byte[] file)
     {
-        using var reader = new BinaryReader(new MemoryStream(file), Encoding.Latin1);
+        var nif = NifFile.Read(file);
         try
         {
-            return Convert(reader);
+            ConvertBlocks(nif.Blocks, nif.Strings);
         }
         catch (Exception e) when (e is EndOfStreamException or IndexOutOfRangeException or ArgumentException or OverflowException)
         {
             throw new InvalidDataException("Das Modell ist beschädigt.", e);
         }
+
+        nif.Stream = NifFile.SpecialStream;
+        return nif.Write();
     }
 
-    private static byte[] Convert(BinaryReader reader)
-    {
-        reader.ReadBytes(HeaderLine.Length);
-        var version = reader.ReadBytes(9);
-        var count = reader.ReadInt32();
-        reader.ReadUInt32();
-        var export = Enumerable.Range(0, 3).Select(_ => reader.ReadBytes(reader.ReadByte())).ToList();
-        var types = Enumerable.Range(0, reader.ReadUInt16()).Select(_ => ReadText(reader)).ToList();
-        var indices = ReadShorts(reader, count);
-        var sizes = Enumerable.Range(0, count).Select(_ => reader.ReadInt32()).ToList();
-        var stringCount = reader.ReadInt32();
-        reader.ReadInt32();
-        var strings = Enumerable.Range(0, stringCount).Select(_ => ReadText(reader)).ToList();
-        var groups = Enumerable.Range(0, reader.ReadInt32()).Select(_ => reader.ReadUInt32()).ToList();
-        // Das oberste Bit kennzeichnet nur Daten für PhysX.
-        var blocks = sizes.Select((size, i) => new Block(types[indices[i] & 0x7FFF], ReadExactly(reader, size))).ToList();
-        var footer = reader.ReadBytes((int)(reader.BaseStream.Length - reader.BaseStream.Position));
-        // Am Ende stehen die Wurzeln: Anzahl und je eine Nummer.
-        if (footer.Length < 4 || (footer.Length - 4) / 4 < BitConverter.ToInt32(footer))
-        {
-            throw new EndOfStreamException();
-        }
-
-        ConvertBlocks(blocks, strings);
-
-        using var output = new MemoryStream();
-        using var writer = new BinaryWriter(output, Encoding.Latin1);
-        writer.Write(Encoding.ASCII.GetBytes(HeaderLine));
-        writer.Write(version);
-        writer.Write(count);
-        writer.Write(SpecialStream);
-        foreach (var text in export)
-        {
-            writer.Write((byte)text.Length);
-            writer.Write(text);
-        }
-
-        var names = blocks.Select(block => block.Type).Distinct().ToList();
-        writer.Write((ushort)names.Count);
-        names.ForEach(name => WriteText(writer, name));
-        blocks.ForEach(block => writer.Write((ushort)names.IndexOf(block.Type)));
-        blocks.ForEach(block => writer.Write(block.Data.Length));
-        writer.Write(strings.Count);
-        writer.Write(strings.Select(text => text.Length).DefaultIfEmpty().Max());
-        strings.ForEach(text => WriteText(writer, text));
-        writer.Write(groups.Count);
-        groups.ForEach(writer.Write);
-        blocks.ForEach(block => writer.Write(block.Data));
-        writer.Write(footer);
-        return output.ToArray();
-    }
-
-    private static void ConvertBlocks(List<Block> blocks, List<string> strings)
+    private static void ConvertBlocks(List<NifBlock> blocks, List<string> strings)
     {
         if (blocks.FirstOrDefault(block => block.Type.Contains("Particle") || block.Type.Contains("PSysData") || block.Type.Contains("StripPSys")) is not null)
         {
@@ -161,11 +96,11 @@ internal static class LegacyMesh
             if (partitions is not null)
             {
                 var partition = BitConverter.ToInt32(blocks[shape.Skin].Data, 4);
-                blocks[partition] = new Block("NiSkinPartition", WritePartitions(partitions, geometry, layout));
+                blocks[partition] = new NifBlock("NiSkinPartition", WritePartitions(partitions, geometry, layout));
             }
 
             var extra = first && !kept.Contains(shape.Data) ? shape.Data : -1;
-            blocks[index] = new Block("BSTriShape", WriteShape(block.Data, shape, geometry, layout, partitions is not null, extra));
+            blocks[index] = new NifBlock("BSTriShape", WriteShape(block.Data, shape, geometry, layout, partitions is not null, extra));
         }
 
         ReplaceData(blocks, strings, used.Keys.Except(kept));
@@ -173,7 +108,7 @@ internal static class LegacyMesh
 
     // Die alten Punktdaten sind jetzt überflüssig. Fielen die Blöcke weg, verschöben sich alle Verweise in der Datei,
     // auch in Blöcken, die NordCore nicht kennt. Deshalb tritt eine kleine, gültige Zusatzangabe an ihre Stelle.
-    private static void ReplaceData(List<Block> blocks, List<string> strings, IEnumerable<int> unused)
+    private static void ReplaceData(List<NifBlock> blocks, List<string> strings, IEnumerable<int> unused)
     {
         const string Name = "NordCore";
         foreach (var index in unused.ToList())
@@ -183,7 +118,7 @@ internal static class LegacyMesh
                 strings.Add(Name);
             }
 
-            blocks[index] = new Block("NiIntegerExtraData", [.. BitConverter.GetBytes(strings.IndexOf(Name)), 0, 0, 0, 0]);
+            blocks[index] = new NifBlock("NiIntegerExtraData", [.. BitConverter.GetBytes(strings.IndexOf(Name)), 0, 0, 0, 0]);
         }
     }
 
@@ -204,7 +139,7 @@ internal static class LegacyMesh
         return new Shape(extra, end, data, skin, reader.ReadInt32(), reader.ReadInt32());
     }
 
-    private static Geometry ReadGeometry(Block block)
+    private static Geometry ReadGeometry(NifBlock block)
     {
         using var reader = new BinaryReader(new MemoryStream(block.Data));
         reader.ReadInt32();
@@ -283,7 +218,7 @@ internal static class LegacyMesh
         return [.. result];
     }
 
-    private static List<Partition> ReadSkin(List<Block> blocks, int skin, Geometry geometry)
+    private static List<Partition> ReadSkin(List<NifBlock> blocks, int skin, Geometry geometry)
     {
         using var instance = new BinaryReader(new MemoryStream(blocks[skin].Data));
         var (data, partition) = (instance.ReadInt32(), instance.ReadInt32());
@@ -362,7 +297,7 @@ internal static class LegacyMesh
     }
 
     // Die Special Edition nimmt die Angaben im Shader wörtlich. Passen sie nicht zum Modell, wird es schwarz oder unsichtbar.
-    private static void FixShader(List<Block> blocks, int shader, Geometry geometry)
+    private static void FixShader(List<NifBlock> blocks, int shader, Geometry geometry)
     {
         if (shader < 0 || blocks[shader].Type is not ("BSLightingShaderProperty" or "BSEffectShaderProperty"))
         {
@@ -418,7 +353,7 @@ internal static class LegacyMesh
         block.Data = data;
     }
 
-    private static void CompleteNormals(Geometry geometry)
+    internal static void CompleteNormals(Geometry geometry)
     {
         var (points, faces) = (geometry.Positions, geometry.Triangles);
         if (geometry.Normals is null)
@@ -471,7 +406,7 @@ internal static class LegacyMesh
     private static Vector3 Normalize(Vector3 value, Vector3 fallback) => value.LengthSquared() > 1e-20f ? Vector3.Normalize(value) : fallback;
 
     // Die unteren vier Bits nennen die Größe je Punkt in 4-Byte-Schritten, danach folgt, wo jeder Teil beginnt.
-    private static ulong LayoutOf(Geometry geometry)
+    internal static ulong LayoutOf(Geometry geometry)
     {
         var (size, attributes, offsets) = (4u, HasPosition, 0UL);
         void Add(bool present, int slot, uint length, ulong attribute)
@@ -492,9 +427,9 @@ internal static class LegacyMesh
         return size | offsets | (attributes << 44);
     }
 
-    private static int SizeOf(ulong layout) => (int)(layout & 0xF) * 4;
+    internal static int SizeOf(ulong layout) => (int)(layout & 0xF) * 4;
 
-    private static void WriteVertices(BinaryWriter writer, Geometry geometry)
+    internal static void WriteVertices(BinaryWriter writer, Geometry geometry)
     {
         for (var i = 0; i < geometry.Positions.Length; i++)
         {
@@ -628,14 +563,6 @@ internal static class LegacyMesh
     private static byte[] ReadExactly(BinaryReader reader, int count) =>
         reader.ReadBytes(count) is var bytes && bytes.Length == count ? bytes : throw new EndOfStreamException();
 
-    private static string ReadText(BinaryReader reader) => Encoding.Latin1.GetString(ReadExactly(reader, reader.ReadInt32()));
-
-    private static void WriteText(BinaryWriter writer, string text)
-    {
-        writer.Write(text.Length);
-        writer.Write(Encoding.Latin1.GetBytes(text));
-    }
-
     private static ushort[] ReadShorts(BinaryReader reader, int count)
     {
         var result = new ushort[count];
@@ -643,7 +570,7 @@ internal static class LegacyMesh
         return result;
     }
 
-    private static void WriteShorts(BinaryWriter writer, ushort[] values) => Array.ForEach(values, writer.Write);
+    internal static void WriteShorts(BinaryWriter writer, ushort[] values) => Array.ForEach(values, writer.Write);
 
     private static Vector3[] ReadVectors(BinaryReader reader, int count) =>
         Enumerable.Range(0, count).Select(_ => new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle())).ToArray();

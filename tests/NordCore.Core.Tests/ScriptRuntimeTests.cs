@@ -76,6 +76,7 @@ public sealed class ScriptRuntimeTests : IDisposable
     [InlineData("GodMode")]
     [InlineData("ApiCheck")]
     [InlineData("FrostForge")]
+    [InlineData("CrystalWorkshop")]
     public void Beispiel_im_Archiv_entspricht_dem_Ordner(string example)
     {
         using var archive = ModArchive.Open(Path.Combine(Root(), "examples", example + ".skmod"));
@@ -84,7 +85,7 @@ public sealed class ScriptRuntimeTests : IDisposable
             archive.Files.Select(file => file.Path).Order());
         foreach (var file in archive.Files)
         {
-            if (file.Path.EndsWith(".esp"))
+            if (Path.GetExtension(file.Path) is ".esp" or ".png")
             {
                 Assert.Equal(File.ReadAllBytes(Path.Combine(folder, file.Path)), archive.Read(file.Path));
                 continue;

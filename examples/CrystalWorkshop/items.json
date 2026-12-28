@@ -1,0 +1,42 @@
+[
+  {
+    "id": "CrystalBlade",
+    "name": "Kristallklinge",
+    "like": "SteelSword",
+    "model": "crystal_blade.obj",
+    "texture": "crystal_blade.png",
+    "damage": 16,
+    "value": 600,
+    "recipe": { "at": "forge", "needs": { "IngotSteel": 2, "GemAmethyst": 2 } }
+  },
+  {
+    "id": "CrystalHelmet",
+    "name": "Kristallhelm",
+    "like": "ArmorIronHelmet",
+    "texture": "crystal.png",
+    "armor": 22,
+    "recipe": { "at": "forge", "needs": { "IngotIron": 2, "GemAmethyst": 1 } }
+  },
+  {
+    "id": "CrystalSpire",
+    "name": "Kristallsäule",
+    "like": "C06StatueOfYsgramor",
+    "model": "crystal_spire.obj",
+    "texture": "crystal.png",
+    "scale": 0.8,
+    "action": "Berühren"
+  },
+  {
+    "id": "CrystalBarrel",
+    "name": "Kristallfass",
+    "like": "BarrelIngredientUncommon01_NoRespawn",
+    "texture": "crystal.png",
+    "contents": { "CrystalBlade": 1, "CrystalHelmet": 1, "GemAmethyst": 3 }
+  },
+  {
+    "id": "CrystalLight",
+    "like": "DefaultTorch01NS",
+    "color": "#B48CFF",
+    "radius": 400
+  }
+]

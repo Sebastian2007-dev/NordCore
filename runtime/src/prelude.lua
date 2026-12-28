@@ -1,8 +1,9 @@
 -- Was jedes Skript vorfindet. Beschrieben in docs/skmod.md.
 -- request: Aufruf an Papyrus, liefert eine Nummer. read: liest ein weiteres Skript derselben Mod.
 -- find: sucht eine Form über ihren Namen, siehe names.rs.
+-- animations: Ereignis zu jeder eigenen Bewegung, unter ihrem klein geschriebenen Namen.
 -- check_time: bricht ab, wenn das Skript seine Rechenzeit verbraucht hat.
-local request, read, yield, clock_wait, check_time, find = ...
+local request, read, yield, clock_wait, check_time, find, animations = ...
 
 -- Sonst könnte ein Skript mit pcall in einer Schleife auch das Anhalten abfangen und das Spiel einfrieren.
 for _, name in ipairs({ "pcall", "xpcall" }) do
@@ -88,6 +89,24 @@ player = wrap(0x14)
 
 function notify(text)
     request(false, "Debug", "Notification", tostring(text))
+end
+
+local function send_animation(actor, event)
+    if getmetatable(actor) ~= Form then
+        error("Zuerst kommt die Figur, zum Beispiel play(player, \"IdleWave\")", 3)
+    end
+    request(false, "Debug", "SendAnimationEvent", actor, event)
+end
+
+function play(actor, name)
+    if type(name) ~= "string" then
+        error("play braucht eine Figur und den Namen der Bewegung, zum Beispiel play(player, \"IdleWave\")", 2)
+    end
+    send_animation(actor, animations[name:lower()] or name)
+end
+
+function stop(actor)
+    send_animation(actor, "IdleForceDefaultState")
 end
 
 function wait(seconds)

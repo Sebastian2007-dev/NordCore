@@ -170,3 +170,10 @@ Nach jeder Sitzung kurz notieren: Was funktioniert, was ist offen, womit geht es
 - **Geprüft:** Speichern, Profilwechsel, Update der Mod und unpassende Werte in App und Spielteil, das Fenster unsichtbar gerendert.
 - **Offen:** Noch nicht im echten Spiel ausprobiert. Geteilte Mod-Listen enthalten die Einstellungen noch nicht.
 - **Nächste Quest:** API-Prüfung, Frostschmiede und geänderte Einstellungen im Spiel ausprobieren.
+
+## 2026-12-28: Eigenes Aussehen, Objekte und Bewegungen
+
+- **Neu:** Texturen und Modelle für eigene Gegenstände, Objekte für die Welt, eigene Bewegungen mit `play` und `stop`. Dazu die Beispiel-Mod [Kristallwerkstatt](../examples/CrystalWorkshop).
+- **Geprüft:** Alle Tests, auch mit den echten Spieldateien. Die geänderten Verhaltensdateien hat ein zweites, unabhängiges Programm gelesen: Nur die neuen Einträge kamen dazu. Haltungen und Modelle wurden als Bild gezeichnet.
+- **Offen:** Nichts davon ist bisher im echten Spiel gelaufen.
+- **Nächste Quest:** Kristallwerkstatt im Spiel ausprobieren. Danach fremde FNIS-Mods ohne Pandora einbauen.
