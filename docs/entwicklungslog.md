@@ -130,3 +130,9 @@ Nach jeder Sitzung kurz notieren: Was funktioniert, was ist offen, womit geht es
 - **Neu:** [Göttermodus](../examples/GodMode), die erste `.skmod` mit Skript und eigenem Plugin. Unendlich Leben, Ausdauer und Magicka sowie der Zauber „Todesblitz“. `tools/build-god-mode.py` baut Plugin und Archiv ohne Creation Kit.
 - **Offen:** Beides ist noch nicht im echten Spiel bestätigt. Unsterbliche Figuren gehen beim Todesblitz nur in die Knie, so schützt Skyrim wichtige Quests.
 - **Nächste Quest:** Göttermodus und Bounty Hunter im Spiel prüfen.
+
+## 2026-12-28: Kein SKSE-Fenster mehr bei zu alten Erweiterungen
+
+- **Anlass:** „Unlimited Fast Travel“ 1.4.1 von 2023 passt trotz „1.6.629 and newer“ nicht zu 1.7.104. SKSE hielt den Start mit einem Windows-Fenster an.
+- **Funktioniert:** NordCore warnt schon beim Import und lässt solche DLLs beim Einsetzen weg. Geprüft mit Tests und dem echten Archiv in einem Probe-Ordner.
+- **Offen:** Noch nicht mit einem echten Spielstart bestätigt.

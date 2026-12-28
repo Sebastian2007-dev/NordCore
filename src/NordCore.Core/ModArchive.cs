@@ -14,6 +14,7 @@ public sealed class ModArchive : IDisposable
 {
     private const int BufferedSize = 8 << 20;
     private const long ParallelFrom = 32 << 20;
+    private const long QuickSize = 500L << 20;
 
     private readonly IArchive _archive;
     private readonly OrderedDictionary<string, IArchiveEntry> _entries = new(StringComparer.OrdinalIgnoreCase);
@@ -84,6 +85,9 @@ public sealed class ModArchive : IDisposable
 
         Files = _entries.Select(pair => new ArchiveFile(pair.Key, pair.Value.Size)).ToList();
     }
+
+    /// <summary>Ob sich einzelne Dateien ohne langes Warten lesen lassen. Sonst muss dafür womöglich das ganze Archiv entpackt werden.</summary>
+    internal bool IsQuickToRead => !(_archive.IsSolid || _archive.Type == ArchiveType.SevenZip) || Files.Sum(file => file.Size) <= QuickSize;
 
     public byte[] Read(string path) => Guard(() =>
     {

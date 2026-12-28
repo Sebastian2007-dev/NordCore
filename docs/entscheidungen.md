@@ -227,3 +227,10 @@ Ein neues Profil übernimmt Grafik- und Spieleinstellungen, aber alle Mods sind 
 ## 2026-12-28: Abhängigkeiten mit einschalten
 
 Braucht eine Mod andere, die schon importiert, aber aus sind, schaltet NordCore sie mit ein und nennt sie. Das gilt für benötigte Plugins, andere `.skmod`-Mods und SKSE, auch über mehrere Stufen. Beim Ausschalten bleiben sie an, denn sie können auch für sich gewollt sein.
+
+## 2026-12-28: Unpassende SKSE-Erweiterungen weglassen
+
+- **Nicht einsetzen statt nur nennen:** SKSE lädt solche DLLs ohnehin nicht, hält aber jeden Start mit einem Windows-Fenster an. NordCore legt sie deshalb gar nicht erst in den Spielordner. Alle anderen Dateien der Mod bleiben. Bringt eine andere aktive Mod dieselbe DLL passend mit, gilt deren Fassung.
+- **Nichts geht verloren:** In der Ablage bleibt die DLL liegen. Passt sie nach einem Wechsel der Spielversion, setzt NordCore sie beim nächsten Abgleich von selbst ein.
+- **Sagen, was fehlt:** Hinweis beim Import, bei der Mod, beim Start und im Spielbericht. Bei Auswahl-Installern kommt er vor dem Abschluss, damit man noch eine andere Ausgabe wählen kann. Bei 7z- und RAR-Archiven über 500 MB erscheint er erst nach dem Import, weil das Nachsehen vorher zu lange dauern kann.
+- **Im Zweifel einsetzen:** DLLs, die NordCore nicht lesen kann oder die keine SKSE-Erweiterungen sind, bleiben drin.

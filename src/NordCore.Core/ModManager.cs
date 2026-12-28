@@ -155,16 +155,68 @@ public sealed class ModManager
     public IReadOnlyList<Mod> MissingAddressLibrary => HasAddressLibrary ? []
         : Mods.Where(entry => entry.Enabled && SksePluginsOf(entry.Mod).Any(plugin => plugin.NeedsAddressLibrary && plugin.Fits(GameVersion!))).Select(entry => entry.Mod).ToList();
 
-    /// <summary>SKSE-Erweiterungen dieser Mod, die SKSE in dieser Spielversion nicht lädt.</summary>
+    /// <summary>SKSE-Erweiterungen dieser Mod, die SKSE in dieser Spielversion nicht lädt. NordCore setzt sie nicht ein.</summary>
     public IReadOnlyList<string> UnfittingPluginsOf(Mod mod) => GameVersion is not { } game ? []
         : SksePluginsOf(mod).Where(plugin => !plugin.Fits(game)).Select(plugin => plugin.Name).ToList();
+
+    /// <summary>Dasselbe vor dem Import. Null, wenn das Nachsehen bei einem großen Archiv zu lange dauert.</summary>
+    public IReadOnlyList<string>? UnfittingPluginsIn(ModArchive archive, ModAnalysis analysis, CancellationToken cancel = default)
+    {
+        var files = analysis.Files.Where(file => IsSksePlugin(file.Target)).ToList();
+        if (files.Count == 0 || GameVersion is null)
+        {
+            return [];
+        }
+
+        if (!archive.IsQuickToRead)
+        {
+            return null;
+        }
+
+        var folder = Directory.CreateTempSubdirectory("nordcore-").FullName;
+        try
+        {
+            archive.Extract(files.ToDictionary(file => file.Source, file => file.Target, StringComparer.OrdinalIgnoreCase), folder, cancel: cancel);
+            return Unfitting(files.Select(file => Path.Combine(folder, SafePath.Normalize(file.Target))));
+        }
+        finally
+        {
+            try
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // Ein Virenscanner kann die Dateien noch festhalten.
+                Log.Write($"Zwischenablage nicht gelöscht: {folder}: {e.Message}");
+            }
+        }
+    }
+
+    /// <summary>Dasselbe für die Auswahl aus einem schon entpackten Archiv.</summary>
+    public IReadOnlyList<string> UnfittingPluginsIn(UnpackedMod unpacked, ModAnalysis resolved) =>
+        Unfitting(resolved.Files.Where(file => IsSksePlugin(file.Target)).Select(file => Path.Combine(unpacked.Folder, SafePath.Normalize(file.Source))));
+
+    private List<string> Unfitting(IEnumerable<string> files) => GameVersion is not { } game ? []
+        : files.Select(SksePlugin.Read).OfType<SksePlugin>().Where(plugin => !plugin.Fits(game)).Select(plugin => plugin.Name).ToList();
+
+    /// <summary>Erklärt, warum diese Erweiterungen im Spiel fehlen.</summary>
+    public string UnfittingHint(IReadOnlyList<string> plugins) =>
+        $"NordCore lässt {string.Join(", ", plugins)} im Spiel weg, weil diese Ausgabe der Mod nicht für Skyrim {GameVersion?.ToString(3)} gemacht ist. "
+        + "Die Mod funktioniert so nicht oder nur teilweise. Suche auf ihrer Seite nach einer passenden Ausgabe.";
+
+    /// <summary>Aktive Mods, von denen NordCore Erweiterungen weglässt.</summary>
+    public IReadOnlyList<Mod> ModsWithUnfittingPlugins => Mods.Where(entry => entry.Enabled && UnfittingPluginsOf(entry.Mod).Count > 0).Select(entry => entry.Mod).ToList();
 
     /// <summary>Ob NordCore in dieser Spielversion Skripte aus .skmod-Mods ausführen kann.</summary>
     public bool CanRunScripts => _runtime?.Fits(GameVersion) == true;
 
-    // SKSE sucht nur direkt in diesem Ordner. Die Dateien einer Mod ändern sich nicht, einmal lesen genügt.
+    // SKSE sucht nur direkt in diesem Ordner.
+    private static bool IsSksePlugin(string target) => target.Count(c => c == '/') == 2 && Skse.IsNeededBy([target]);
+
+    // Die Dateien einer Mod ändern sich nicht, einmal lesen genügt.
     private IReadOnlyList<SksePlugin> SksePluginsOf(Mod mod) => _sksePlugins.GetOrAdd(mod.DeployId, _ => mod.Files
-        .Where(file => file.Count(c => c == '/') == 2 && Skse.IsNeededBy([file]))
+        .Where(IsSksePlugin)
         .Select(file => SksePlugin.Read(_library.FileOf(mod, file))).OfType<SksePlugin>().ToList());
 
     /// <summary>Alle Mods in der Reihenfolge des aktiven Profils. Dort noch unbekannte stehen am Ende.</summary>
@@ -501,13 +553,20 @@ public sealed class ModManager
     }
 
     // Je Datei nur die der weiter unten stehenden Mod, geordnet nach der Reihenfolge der Mods.
+    // Unpassende SKSE-Erweiterungen fehlen: SKSE lädt sie ohnehin nicht und hält den Start mit einer Meldung an.
     private List<DeployFile> FilesOf(IEnumerable<ModEntry> entries)
     {
         var files = new Dictionary<string, (int Place, DeployFile File)>(StringComparer.OrdinalIgnoreCase);
         foreach (var (place, mod) in entries.Where(entry => entry.Enabled).Select(entry => entry.Mod).Index())
         {
+            var unfitting = UnfittingPluginsOf(mod);
             foreach (var file in mod.Files)
             {
+                if (unfitting.Count > 0 && IsSksePlugin(file) && unfitting.Contains(Path.GetFileName(file)))
+                {
+                    continue;
+                }
+
                 files[file] = (place, new DeployFile(file, mod.DeployId, _library.FileOf(mod, file)));
             }
         }
@@ -742,7 +801,8 @@ public sealed class ModManager
         var report = PlayReport.Create(
             startedUtc.ToLocalTime(), endedUtc.ToLocalTime(), active, ActiveSkse is not null,
             SkseLog.Read(Path.Combine(skseFolder, "skse64.log"), startedUtc), CrashInfo.Find(skseFolder, startedUtc, endedUtc), state.LastGood,
-            CanRunScripts ? ScriptRuntime.ReadStatus(skseFolder, startedUtc) : null, CanRunScripts);
+            CanRunScripts ? ScriptRuntime.ReadStatus(skseFolder, startedUtc) : null, CanRunScripts,
+            ModsWithUnfittingPlugins.Select(mod => (mod, UnfittingPluginsOf(mod))).ToList());
         JsonFile.Write(PlayFile, state with { Report = report, LastGood = report.IsGood ? ActiveMods : state.LastGood });
         Log.Write($"Spielbericht: {(report.Crashed ? "abgestürzt" : "beendet")}. {string.Join(" ", report.Findings.Select(finding => finding.Text))}");
         return report;

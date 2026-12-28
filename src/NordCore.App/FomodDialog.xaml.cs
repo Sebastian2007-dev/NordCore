@@ -14,10 +14,14 @@ public partial class FomodDialog : Window
     private readonly FomodInstaller _installer;
     private readonly ModAnalysis _basis;
     private readonly Dictionary<string, BitmapImage?> _pictures = [];
+    private readonly Func<ModAnalysis, string?>? _warn;
     private int _page;
+    private bool _warned;
 
-    public FomodDialog(FomodInstaller installer, ModAnalysis basis)
+    /// <param name="warn">Ein Hinweis zur fertigen Auswahl. Er erscheint einmal, danach gilt die Auswahl trotzdem.</param>
+    public FomodDialog(FomodInstaller installer, ModAnalysis basis, Func<ModAnalysis, string?>? warn = null)
     {
+        _warn = warn;
         InitializeComponent();
         _installer = installer;
         _basis = basis;
@@ -77,6 +81,7 @@ public partial class FomodDialog : Window
         button.Click += (_, _) =>
         {
             _installer.Toggle(group, option);
+            _warned = false;
             ErrorText.Text = "";
             UpdateOptions();
             ShowDetails(option);
@@ -169,7 +174,15 @@ public partial class FomodDialog : Window
 
         try
         {
-            Result = _installer.Resolve(_basis);
+            var result = _installer.Resolve(_basis);
+            if (!_warned && _warn?.Invoke(result) is { } warning)
+            {
+                _warned = true;
+                ErrorText.Text = $"{warning} Ändere deine Auswahl oder klicke noch einmal auf „Fertig“.";
+                return;
+            }
+
+            Result = result;
             DialogResult = true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)

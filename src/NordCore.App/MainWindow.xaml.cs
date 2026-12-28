@@ -284,6 +284,15 @@ public partial class MainWindow : Window
 
                 manager.Sync(build: starting);
                 _startWarning = starting ? manager.BeginPlay() : null;
+                if (starting && manager.ModsWithUnfittingPlugins is { Count: > 0 } unfitting)
+                {
+                    _startWarning = string.Join("\n", new[]
+                    {
+                        _startWarning,
+                        $"Läuft nicht oder nur teilweise, weil die Ausgabe nicht zu deiner Skyrim-Version passt: {string.Join(", ", unfitting.Take(3).Select(mod => $"„{mod.Name}“"))}{(unfitting.Count > 3 ? $" und {unfitting.Count - 3} weitere" : "")}.",
+                    }.OfType<string>());
+                }
+
                 return manager.ActiveSkse is not null;
             });
             MessageText.Text = text;

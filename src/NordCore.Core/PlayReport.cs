@@ -24,10 +24,12 @@ public sealed record PlayReport(DateTime Started, DateTime Ended, bool Crashed, 
     /// <param name="lastGood">Mods des letzten Spiels ohne Probleme.</param>
     /// <param name="scripts">Was NordCores Teil im Spiel gemeldet hat.</param>
     /// <param name="expectsScripts">Er war eingesetzt, sofern eine Mod Skripte hat.</param>
+    /// <param name="omitted">Erweiterungen, die NordCore weggelassen hat, weil sie nicht zur Spielversion passen.</param>
     internal static PlayReport Create(
         DateTime started, DateTime ended, IReadOnlyList<(Mod Mod, IReadOnlyList<SksePlugin> Plugins)> active,
         bool expectsSkse, SkseLog? skse, CrashInfo? crash, IReadOnlyList<PlayedMod>? lastGood,
-        ScriptRuntime.Status? scripts = null, bool expectsScripts = false)
+        ScriptRuntime.Status? scripts = null, bool expectsScripts = false,
+        IReadOnlyList<(Mod Mod, IReadOnlyList<string> Plugins)>? omitted = null)
     {
         var findings = new List<PlayFinding>();
         var crashed = crash is not null || skse?.Interrupted is not null;
@@ -65,6 +67,11 @@ public sealed record PlayReport(DateTime Started, DateTime Ended, bool Crashed, 
             {
                 var owner = OwnerOf(entry.File);
                 findings.Add(new($"SKSE hat {entry.File}{(owner is null ? "" : $" aus „{owner.Name}“")} nicht geladen. {entry.Problem}", true, owner?.Id));
+            }
+
+            foreach (var (mod, plugins) in omitted ?? [])
+            {
+                findings.Add(new($"NordCore hat {string.Join(", ", plugins)} aus „{mod.Name}“ weggelassen. Diese Ausgabe ist nicht für deine Skyrim-Version gemacht.", true, mod.Id));
             }
 
             var loaded = skse.Plugins.Count(entry => entry.Problem is null);

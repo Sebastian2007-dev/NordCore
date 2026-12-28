@@ -200,6 +200,50 @@ public sealed class SksePluginTests : IDisposable
     }
 
     [Fact]
+    public void Eine_unpassende_Erweiterung_kommt_nicht_ins_Spiel()
+    {
+        string InGame(string file) => Path.Combine(_temp, "game", "Data", "SKSE", "Plugins", file);
+        var manager = Open(Game);
+        var fitting = Import(manager, Zip(_temp, "Neu.zip", ("SKSE/Plugins/Test.dll", Dll(flags: 5))));
+        var mod = Import(manager, Zip(_temp, "Alt.zip",
+            ("SKSE/Plugins/Test.dll", Dll(flags: 5, built: Old)), ("SKSE/Plugins/Alt.dll", Dll(flags: 5, built: Old)),
+            ("SKSE/Plugins/Alt.ini", Text("i")), ("SKSE/Plugins/fremd.dll", Text("keine Erweiterung")), ("Alt.esp", Plugin(false))));
+        manager.SetEnabled(fitting, true);
+        manager.SetEnabled(mod, true);
+        Assert.False(File.Exists(InGame("Alt.dll")));
+        Assert.True(File.Exists(InGame("Alt.ini")) && File.Exists(InGame("fremd.dll")));
+        // Die passende Fassung einer anderen Mod wird nicht verdrängt.
+        Assert.Equal(Dll(flags: 5), File.ReadAllBytes(InGame("Test.dll")));
+        Assert.Equal([mod], manager.ModsWithUnfittingPlugins);
+
+        var skse = Directory.CreateDirectory(Path.Combine(_temp, "log")).FullName;
+        var start = DateTime.UtcNow.AddMinutes(-5);
+        File.WriteAllText(Path.Combine(skse, "skse64.log"), "init complete\n");
+        var report = manager.EndPlay(start, start.AddMinutes(5), skse);
+        Assert.Contains(report.Findings, finding => finding.ModId == mod.Id && finding.IsProblem && finding.Text.Contains("Alt.dll"));
+
+        // Nach einem Wechsel der Spielversion kommt sie beim nächsten Abgleich von selbst dazu und wieder heraus.
+        Open(new Version(1, 6, 1170, 0)).Sync();
+        Assert.True(File.Exists(InGame("Alt.dll")));
+        Open(Game).Sync();
+        Assert.False(File.Exists(InGame("Alt.dll")));
+    }
+
+    [Fact]
+    public void Eine_unpassende_Erweiterung_faellt_schon_vor_dem_Import_auf()
+    {
+        var manager = Open(Game);
+        using var archive = ModArchive.Open(Zip(_temp, "Alt.zip",
+            ("Mod/SKSE/Plugins/Alt.dll", Dll(flags: 5, built: Old)), ("Mod/SKSE/Plugins/Neu.dll", Dll(flags: 5)), ("Mod/SKSE/Plugins/Alt/hilfe.dll", Dll(flags: 5, built: Old))));
+        var analysis = ModAnalysis.Of(archive);
+        Assert.Equal(["Alt.dll"], manager.UnfittingPluginsIn(archive, analysis)!);
+        Assert.Empty(Open(new Version(1, 6, 1170, 0)).UnfittingPluginsIn(archive, analysis)!);
+        using var unpacked = manager.Unpack(archive);
+        Assert.Equal(["Alt.dll"], manager.UnfittingPluginsIn(unpacked, analysis));
+        Assert.Empty(manager.Mods);
+    }
+
+    [Fact]
     public void Download_der_Address_Library_wird_nur_passend_erkannt()
     {
         var folder = Directory.CreateDirectory(Path.Combine(_temp, "downloads")).FullName;

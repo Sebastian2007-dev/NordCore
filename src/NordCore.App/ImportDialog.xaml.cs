@@ -20,6 +20,8 @@ public partial class ImportDialog : Window
     private ModArchive? _archive;
     private ModAnalysis? _analysis;
     private UnpackedMod? _unpacked;
+    private IReadOnlyList<string> _unfitting = [];
+    private bool _warned;
     private bool _busy;
     private bool _canCancel = true;
     private ImportWatch? _watch;
@@ -60,12 +62,13 @@ public partial class ImportDialog : Window
 
     private Task Analyze() => Run(async () =>
     {
-        (_archive, _analysis) = await Task.Run(() =>
+        (_archive, _analysis, var unfitting) = await Task.Run(() =>
         {
             var archive = ModArchive.Open(_file);
             try
             {
-                return (archive, ModAnalysis.Of(archive));
+                var analysis = ModAnalysis.Of(archive);
+                return (archive, analysis, _manager.UnfittingPluginsIn(archive, analysis, _cancel.Token));
             }
             catch
             {
@@ -73,6 +76,8 @@ public partial class ImportDialog : Window
                 throw;
             }
         });
+        _unfitting = unfitting ?? [];
+        _warned = _unfitting.Count > 0;
         // Eine .skmod kennt ihre Kennung: Eine andere Fassung ersetzt die vorhandene, statt doppelt dazustehen.
         _replaced ??= _manager.FindPackage(_analysis.Package);
         ShowReplaced();
@@ -127,6 +132,11 @@ public partial class ImportDialog : Window
             yield return hint;
         }
 
+        if (_unfitting.Count > 0)
+        {
+            yield return _manager.UnfittingHint(_unfitting);
+        }
+
         if (analysis.NeedsSkse && _manager.ActiveSkse is null)
         {
             yield return "Diese Mod braucht SKSE, das in diesem Profil noch nicht aktiv ist. Du findest es unter „Werkzeuge“.";
@@ -178,10 +188,22 @@ public partial class ImportDialog : Window
                     : _manager.Reinstall(_replaced, _archive!, _analysis, progress, _cancel.Token));
             EnableAfterImport = enable;
         });
-        if (Imported is not null)
+        if (Imported is null)
         {
-            Close();
+            return;
         }
+
+        // Bei großen Archiven steht erst nach dem Entpacken fest, ob die Erweiterungen passen.
+        if (!_warned && _manager.UnfittingPluginsOf(Imported) is { Count: > 0 } unfitting)
+        {
+            OtherButton.Visibility = Visibility.Collapsed;
+            ShowButtons(false);
+            CancelButton.Content = "Schließen";
+            ShowText("Die Mod ist importiert.", _manager.UnfittingHint(unfitting), "");
+            return;
+        }
+
+        Close();
     }
 
     // Liefert null, wenn der Nutzer die Auswahl abbricht. Das Entpackte bleibt dann für einen neuen Versuch liegen.
@@ -199,7 +221,7 @@ public partial class ImportDialog : Window
         {
             // Während der Auswahl wartet NordCore, dann soll keine Zeit laufen.
             StopWatch();
-            var dialog = new FomodDialog(installer, resolved) { Owner = this };
+            var dialog = new FomodDialog(installer, resolved, WarnAbout) { Owner = this };
             if (dialog.ShowDialog() != true)
             {
                 ShowButtons(true);
@@ -213,6 +235,13 @@ public partial class ImportDialog : Window
         return await Task.Run(() => _replaced is null
             ? _manager.Import(_unpacked, resolved, progress, _cancel.Token)
             : _manager.Reinstall(_replaced, _unpacked, resolved, progress, _cancel.Token));
+    }
+
+    private string? WarnAbout(ModAnalysis resolved)
+    {
+        var unfitting = _manager.UnfittingPluginsIn(_unpacked!, resolved);
+        _warned = unfitting.Count > 0;
+        return _warned ? _manager.UnfittingHint(unfitting) : null;
     }
 
     private async Task Run(Func<Task> action)

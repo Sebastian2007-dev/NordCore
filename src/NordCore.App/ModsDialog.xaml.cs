@@ -208,7 +208,7 @@ public partial class ModsDialog : ManagerDialog
 
         if (Manager.UnfittingPluginsOf(mod) is { Count: > 0 } unfitting)
         {
-            yield return $"SKSE lädt {string.Join(", ", unfitting)} nicht, weil diese Ausgabe der Mod nicht für Skyrim {Manager.GameVersion!.ToString(3)} gemacht ist. Suche auf der Seite der Mod nach einer passenden.";
+            yield return Manager.UnfittingHint(unfitting);
         }
 
         if (enabled && Manager.MissingAddressLibrary.Contains(mod))
