@@ -153,6 +153,7 @@ public partial class ModsDialog : ManagerDialog
             mod.Version is null ? "Version unbekannt" : $"Version {mod.Version}",
             mod.Author is null ? null : $"von {mod.Author}",
             FileCount(mod.Files.Count),
+            mod.Legacy?.Summary is { } converted ? $"{converted} für die Special Edition umgewandelt" : null,
             mod.Files.Any(ModAnalysis.IsHelper) ? "bringt eigene Programme mit" : null,
             mod.Plugins.Count == 0 ? null : string.Join(", ", mod.Plugins.Select(plugin => plugin.Name)),
         }.Where(text => text is not null));
@@ -185,7 +186,7 @@ public partial class ModsDialog : ManagerDialog
             yield return "Das ist ein Preset für ENB. Es wirkt erst, wenn ENB unter „Werkzeuge“ eingeschaltet ist.";
         }
 
-        foreach (var hint in mod.Hints)
+        foreach (var hint in mod.Hints.Concat(mod.Legacy?.Open ?? []))
         {
             yield return hint;
         }

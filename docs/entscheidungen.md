@@ -197,3 +197,11 @@ Programme (`.exe`) unter `SKSE/Plugins` übernimmt NordCore jetzt, alle anderen 
 - **Nur bei Bedarf:** NordCore setzt sie ein, wenn eine aktive Mod Skripte hat, und nimmt sie danach wieder heraus.
 - **Fertig im Repo:** `runtime/dist/NordCore.dll` liegt gebaut bei, damit `dev.bat` ohne Rust auskommt. Nach Änderungen baut `runtime/dist.cmd` sie neu und verweigert eine DLL, in der der Windows-Benutzername steht. GitHub baut und testet den Quellcode zusätzlich.
 - **Tests ohne Spiel:** gegen ein nachgestelltes Papyrus und eine nachgebaute VM an denselben Adressen. Die Lua-Beispiele der Anleitung laufen dabei mit.
+
+## 2026-12-28: Mods für das alte Skyrim (LE) umwandeln
+
+- **Beim Import, ohne Nachfrage:** NordCore erkennt alte Modelle und Texturen am Inhalt und wandelt nur die Kopie in seiner Ablage um. Das Archiv bleibt, wie es ist. Mit „Neu installieren“ lässt es sich jederzeit wiederholen.
+- **Eigener Umwandler** statt fremder Programme: nichts zusätzlich zu installieren und keine Bindung an die GPL. Er schreibt nur Formen, Knochendaten und Shader-Angaben neu, alle anderen Blöcke bleiben Byte für Byte gleich.
+- **Lieber nennen als raten:** Gesichter, Frisuren, Partikel und einige Sonderformen wandelt er nicht um. Solche Dateien bleiben unverändert und stehen bei der Mod als Hinweis, ebenso alte Animationen und BSA-Archive.
+- **Plugins bleiben unverändert.** Das alte Format (Form 43) liest die Special Edition meist richtig. Sicher ist das nicht bei jeder Mod.
+- **Weitergeben:** Umgewandelte Mods anderer darf man nur mit deren Erlaubnis verbreiten.

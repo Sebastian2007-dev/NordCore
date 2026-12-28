@@ -110,3 +110,9 @@ Nach jeder Sitzung kurz notieren: Was funktioniert, was ist offen, womit geht es
 - **Funktioniert:** `.skmod` importieren, per Doppelklick öffnen und aus vorhandenen Mods erzeugen. NordCores Teil im Spiel führt Lua-Skripte aus, reagiert auf vier Ereignisse und meldet Fehler im Spielbericht. „Bounty Hunter“ ist die erste echte `.skmod`.
 - **Offen:** **Noch nie im echten Spiel gelaufen**, nur gegen eine nachgebaute VM. Skripte können nichts über Spielstände hinweg speichern. Einstellungen einer Mod lassen sich noch nicht in NordCore ändern.
 - **Nächste Quest:** Bounty Hunter im Spiel prüfen. Danach Werte speichern, Einstellungen in der Oberfläche und weitere Ereignisse.
+
+## 2026-12-28: Alte Mods umwandeln, Start mit geschlossenem Steam
+
+- **Funktioniert:** Modelle und Texturen für LE beim Import umwandeln. Geprüft mit einer Rüstungs-Mod (33 Modelle) und 39 weiteren alten Modellen: Punkte, Normalen und Gewichte wie bei NiflySharp, Aufbau und Tangenten wie bei Skyrims eigenen Modellen. NordCore startet Steam jetzt selbst und wartet darauf.
+- **Offen:** Beides im echten Spiel ansehen. Animationen, BSA-Archive, Gesichter, Frisuren und Partikel für LE fehlen noch.
+- **Nächste Quest:** alte BSA-Archive auspacken, danach Animationen.

@@ -11,7 +11,7 @@ namespace NordCore.Core;
 public sealed record Mod(
     string Id, string Name, string? Version, string? Author, string ArchiveName, string ArchiveHash, DateTime Imported,
     List<string> Files, List<ModPlugin> Plugins, List<string> Skipped, List<string> Hints, List<string>? Choices = null,
-    string? ArchivePath = null, int Revision = 0, SkModInfo? Package = null)
+    string? ArchivePath = null, int Revision = 0, SkModInfo? Package = null, LegacyReport? Legacy = null)
 {
     // Nach einer Neuinstallation sind alle Dateien neu einzusetzen, auch wenn sie gleich heißen.
     [JsonIgnore]
@@ -60,7 +60,7 @@ public sealed class UnpackedMod(string folder, string archivePath, string archiv
     public void Dispose() => ModLibrary.TryDelete(Folder);
 }
 
-/// <summary>Ablage aller importierten Mods. Jede liegt unverändert in einem eigenen Ordner.</summary>
+/// <summary>Ablage aller importierten Mods. Jede liegt in einem eigenen Ordner, Dateien für das alte Skyrim umgewandelt.</summary>
 public sealed class ModLibrary
 {
     private const string StagingPrefix = ".staging-";
@@ -182,12 +182,13 @@ public sealed class ModLibrary
             var files = Path.Combine(staging, "files");
             Directory.CreateDirectory(files);
             fill(files);
+            var legacy = LegacyContent.Convert(files, analysis.Files.Select(file => file.Target));
             var mod = new Mod(
                 id, analysis.Name, analysis.Version, analysis.Author, Path.GetFileName(archive), hash, replaced?.Imported ?? DateTime.UtcNow,
                 analysis.Files.Select(file => file.Target).ToList(),
                 analysis.Plugins.Select(plugin => ModPlugin.Read(Path.Combine(files, plugin))).ToList(),
                 analysis.Skipped.ToList(), analysis.Hints.ToList(), analysis.Choices?.ToList(),
-                Path.GetFullPath(archive), replaced is null ? 0 : replaced.Revision + 1, analysis.Package);
+                Path.GetFullPath(archive), replaced is null ? 0 : replaced.Revision + 1, analysis.Package, legacy);
             JsonFile.Write(Path.Combine(staging, "mod.json"), mod);
             if (replaced is null)
             {
@@ -270,7 +271,7 @@ public sealed class ModLibrary
         try
         {
             var mod = JsonFile.Read<Mod>(Path.Combine(folder, "mod.json"));
-            if (mod is not { Name: not null, Files: not null, Plugins: not null, Skipped: not null, Hints: not null, Package: null or { Id: not null, Needs: not null } } || mod.Id != id)
+            if (mod is not { Name: not null, Files: not null, Plugins: not null, Skipped: not null, Hints: not null, Package: null or { Id: not null, Needs: not null }, Legacy: null or { Open: not null } } || mod.Id != id)
             {
                 throw new InvalidDataException($"Unvollständige Mod: {folder}");
             }
