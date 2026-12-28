@@ -120,5 +120,6 @@ Nach jeder Sitzung kurz notieren: Was funktioniert, was ist offen, womit geht es
 ## 2026-12-28: Große Mods schneller und mit sichtbarem Fortschritt
 
 - **Funktioniert:** 7z-Archive entpackt jetzt der mitgelieferte 7-Zip-Kern, blockweise auf mehreren Kernen. Import und Aktivieren zeigen, wie weit sie sind. Geprüft mit einer echten Mod (7 GB, 23.909 Dateien, entpackt 33 GB): 11:40 statt rund 25 Minuten, beides bei stark ausgelastetem PC. Namen und 1500 verglichene Dateien stimmen mit dem alten Weg überein. Abbrechen räumt in wenigen Sekunden auf.
-- **Offen:** Das Aktivieren derselben Mod dauerte in einem Probe-Ordner rund eine Minute, das Herausnehmen eine halbe. 113 von 6550 alten Modellen derselben Mod ließen sich nicht umwandeln, fast alle wegen Partikeln.
-- **Nächste Quest:** alte Animationen umwandeln, danach alte BSA-Archive.
+- **Alte Animationen:** NordCore wandelt sie jetzt selbst um. Geprüft an einer Mod, die es für beide Spiele gibt: 1855 von 1855 Animationen und Skeletten sind Byte für Byte gleich mit der fertigen Fassung für die Special Edition.
+- **Offen:** Umgewandelte Animationen im echten Spiel ansehen. 11 Verhaltensdateien derselben Mod fehlen noch. Das Aktivieren derselben Mod dauerte in einem Probe-Ordner rund eine Minute, das Herausnehmen eine halbe. 113 von 6550 alten Modellen derselben Mod ließen sich nicht umwandeln, fast alle wegen Partikeln.
+- **Nächste Quest:** alte BSA-Archive auspacken.

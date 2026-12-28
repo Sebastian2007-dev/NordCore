@@ -229,7 +229,7 @@ public sealed class LegacyTests : IDisposable
     {
         var bad = Mesh(shaderType: 4);
         var file = Zip(_temp, "alt.zip", ("meshes/gut.nif", Mesh()), ("meshes/kopf.nif", bad), ("textures/a.dds", Text("neu")),
-            ("meshes/lauf.hkx", [.. new byte[16], 4, 1, 0, 1]), ("Alt.bsa", [.. "BSA\0"u8, 104, 0, 0, 0, 0]));
+            ("meshes/lauf.hkx", [0x57, 0xE0, 0xE0, 0x57, 0x10, 0xC0, 0xC0, 0x10, .. new byte[8], 4, 1, 0, 1]), ("Alt.bsa", [.. "BSA\0"u8, 104, 0, 0, 0, 0]));
         var library = new ModLibrary(Path.Combine(_temp, "mods"));
         using var archive = ModArchive.Open(file);
         var mod = library.Import(archive, ModAnalysis.Of(archive));
@@ -237,6 +237,7 @@ public sealed class LegacyTests : IDisposable
         Assert.Equal("1 Modell", mod.Legacy!.Summary);
         Assert.Equal(3, mod.Legacy.Open.Count);
         Assert.Contains("kopf.nif", mod.Legacy.Open[0]);
+        Assert.Contains("lauf.hkx", mod.Legacy.Open[1]);
         Assert.False(LegacyMesh.IsLegacy(File.ReadAllBytes(library.FileOf(mod, "meshes/gut.nif"))));
         Assert.Equal(bad, File.ReadAllBytes(library.FileOf(mod, "meshes/kopf.nif")));
         Assert.Equal(mod.Legacy.Open, Assert.Single(new ModLibrary(Path.Combine(_temp, "mods")).Mods).Legacy!.Open);

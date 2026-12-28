@@ -202,7 +202,7 @@ Programme (`.exe`) unter `SKSE/Plugins` übernimmt NordCore jetzt, alle anderen 
 
 - **Beim Import, ohne Nachfrage:** NordCore erkennt alte Modelle und Texturen am Inhalt und wandelt nur die Kopie in seiner Ablage um. Das Archiv bleibt, wie es ist. Mit „Neu installieren“ lässt es sich jederzeit wiederholen.
 - **Eigener Umwandler** statt fremder Programme: nichts zusätzlich zu installieren und keine Bindung an die GPL. Er schreibt nur Formen, Knochendaten und Shader-Angaben neu, alle anderen Blöcke bleiben Byte für Byte gleich.
-- **Lieber nennen als raten:** Gesichter, Frisuren, Partikel und einige Sonderformen wandelt er nicht um. Solche Dateien bleiben unverändert und stehen bei der Mod als Hinweis, ebenso alte Animationen und BSA-Archive.
+- **Lieber nennen als raten:** Gesichter, Frisuren, Partikel und einige Sonderformen wandelt er nicht um. Solche Dateien bleiben unverändert und stehen bei der Mod als Hinweis, ebenso alte Verhaltensdateien und BSA-Archive.
 - **Plugins bleiben unverändert.** Das alte Format (Form 43) liest die Special Edition meist richtig. Sicher ist das nicht bei jeder Mod.
 - **Weitergeben:** Umgewandelte Mods anderer darf man nur mit deren Erlaubnis verbreiten.
 
@@ -213,3 +213,9 @@ Programme (`.exe`) unter `SKSE/Plugins` übernimmt NordCore jetzt, alle anderen 
 - **Mehrere Kerne, aber nur die Hälfte:** Der PC soll nebenbei benutzbar bleiben. Eine niedrigere Priorität für 7-Zip war bei laufenden Programmen fast dreimal so langsam und ist deshalb verworfen.
 - **Immer ein Lebenszeichen:** Schritt, Menge, Laufzeit, Restzeit und aktuelle Datei. Die Uhr läuft auch dann weiter, wenn gerade nichts fertig wird. Nach 20 Sekunden ohne Fortschritt sagt NordCore das offen.
 - **Kein doppelter Platz bei Auswahl-Installern:** Die gewählten Dateien werden aus dem entpackten Archiv verlinkt statt kopiert.
+
+## 2026-12-28: Animationen für das alte Skyrim umwandeln
+
+- **Eigener Umwandler:** Das Creation Kit mit Bethesdas Werkzeug dafür muss niemand installieren. NordCore liest Havoks altes Speicherabbild (32 Bit), das binäre Austauschformat und XML und schreibt das Speicherabbild der Special Edition (64 Bit).
+- **Nur bekannte Klassen:** acht, aus denen Animationen und Skelette bestehen. Kommt etwas anderes vor, etwa in Verhaltensdateien, bleibt die Datei unverändert und steht bei der Mod als Hinweis.
+- **Maßstab** ist die Ausgabe von Bethesdas Werkzeug, Byte für Byte. Fremde Dateien dafür liegen nicht im Repo, die Tests nutzen eine selbst geschriebene Animation.
