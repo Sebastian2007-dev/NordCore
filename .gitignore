@@ -491,3 +491,6 @@ $RECYCLE.BIN/
 *.bsa
 # Eigene Beispiele
 !/examples/**/*.esp
+
+# Modelle der Beispiel-Mods, keine Zwischendateien von Visual Studio
+!examples/**/assets/*.obj
