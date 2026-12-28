@@ -284,7 +284,7 @@ public sealed class NexusDownloads
     {
         var name = new[] { file.FileName, Uri.UnescapeDataString(address.Segments[^1]) }
             .Select(text => string.Concat(text.Split('/', '\\')[^1].Split(Path.GetInvalidFileNameChars())).Trim(' ', '.'))
-            .FirstOrDefault(text => Path.GetExtension(text).ToLowerInvariant() is ".zip" or ".7z" or ".rar");
+            .FirstOrDefault(text => Path.GetExtension(text).ToLowerInvariant() is ".zip" or ".7z" or ".rar" or SkMod.Extension);
         return name is null ? throw new IOException("Diese Datei ist kein Mod-Archiv (ZIP, 7z oder RAR).")
             : name.Length > 150 ? name[..140] + Path.GetExtension(name) : name;
     }

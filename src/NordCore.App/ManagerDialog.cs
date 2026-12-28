@@ -10,7 +10,7 @@ namespace NordCore.App;
 /// <summary>Gemeinsames der Fenster „Mods“ und „Werkzeuge“: importieren, ändern und Fehler melden.</summary>
 public abstract class ManagerDialog(ModManager manager) : Window
 {
-    protected const string ArchiveFilter = "Mod-Archive (*.zip;*.7z;*.rar)|*.zip;*.7z;*.rar";
+    protected const string ArchiveFilter = "Mods (*.skmod;*.zip;*.7z;*.rar)|*.skmod;*.zip;*.7z;*.rar";
 
     private bool _busy;
 

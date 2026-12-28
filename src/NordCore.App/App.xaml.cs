@@ -8,7 +8,7 @@ namespace NordCore.App;
 
 public partial class App : Application
 {
-    // Je Windows-Konto läuft NordCore nur einmal. Ein weiterer Start gibt seinen Nexus-Link weiter.
+    // Je Windows-Konto läuft NordCore nur einmal. Ein weiterer Start gibt seinen Nexus-Link oder seine .skmod-Datei weiter.
     private static readonly string InstanceName = $"NordCore-{System.Security.Principal.WindowsIdentity.GetCurrent().User}";
     private const int MaxMessage = 4096;
     private const int AnyProcess = -1;
@@ -20,7 +20,8 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        var link = e.Args.FirstOrDefault(argument => argument.StartsWith("nxm:", StringComparison.OrdinalIgnoreCase));
+        var link = e.Args.FirstOrDefault(argument => argument.StartsWith("nxm:", StringComparison.OrdinalIgnoreCase))
+            ?? (e.Args.FirstOrDefault(SkMod.IsPackage) is { } package ? Path.GetFullPath(package) : null);
         _instance = new Mutex(false, @"Local\" + InstanceName, out var first);
         if (!first)
         {
@@ -30,6 +31,7 @@ public partial class App : Application
         }
 
         var window = new MainWindow(NexusService.Open(Environment.ProcessPath!));
+        SkMod.Register(Environment.ProcessPath!);
         MainWindow = window;
         window.Show();
         if (link is not null)

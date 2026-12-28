@@ -17,6 +17,14 @@ NordCore soll nicht nur ein weiterer Modmanager werden. Es soll sich schrittweis
 
 Der vorhandene Skyrim-Modding-Bestand ist dabei eine Stärke, kein Hindernis. Bestehende Mods sollen möglichst ohne Änderungen durch ihre Autoren nutzbar bleiben. Neue Funktionen sollen auf vorhandenen Technologien aufbauen, sofern diese geeignet sind. Es ist nicht das Ziel, Skyrim, SKSE oder alle bestehenden Werkzeuge neu zu entwickeln.
 
+### Was NordCore ausmacht
+
+Diese drei Punkte gehen bei jeder Entscheidung vor:
+
+1. **Einfachheit:** Mods zu benutzen und selbst zu schreiben ist so leicht wie möglich. Dazu gehören eine Datei je Mod (`.skmod`), eine leicht zu lernende Skriptsprache und verständliche Fehlermeldungen.
+2. **Kompatibilität:** NordCore-Mods laufen neben allen anderen Mods. Niemand muss vorhandene Mods umschreiben, und NordCore sperrt nichts aus, was Skyrim und SKSE können. Eigene Mods sollen möglichst alles tun können.
+3. **Gute Dokumentation:** Was man wie machen kann, steht auf Deutsch mit fertigen Beispielen in der Anleitung. Eine Funktion ist erst fertig, wenn sie dort steht.
+
 ### Zielgruppen
 
 - Einsteiger, die Skyrim modden möchten, ohne sich durch zahlreiche Anleitungen zu arbeiten.
@@ -240,7 +248,9 @@ Der Nutzer zieht ein übliches Skyrim-Modarchiv in die Anwendung, erhält einen 
 - [ ] Ein erstes externes NordCore-Modpaket erkennen und laden.
 - [ ] Einen kleinen Mod-Lebenszyklus definieren und praktisch testen.
 - [ ] Einen tatsächlichen Spiel-Event an eine externe Mod weiterreichen.
-- [ ] Runtime-Status, Logs und erkannte Mods in der Desktop-Anwendung anzeigen.
+- [x] Runtime-Status und Fehler der Mods in der Desktop-Anwendung anzeigen (im Spielbericht).
+
+Die offenen Punkte sind gebaut und ohne Spiel getestet. Abgehakt werden sie erst nach dem ersten Lauf im echten Spiel.
 
 ### Erste Testmod: Bounty Hunter
 

@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 using NordCore.Core;
 
@@ -155,6 +156,10 @@ public partial class ModsDialog : ManagerDialog
             mod.Files.Any(ModAnalysis.IsHelper) ? "bringt eigene Programme mit" : null,
             mod.Plugins.Count == 0 ? null : string.Join(", ", mod.Plugins.Select(plugin => plugin.Name)),
         }.Where(text => text is not null));
+        IconImage.Source = LoadIcon(Manager.IconOf(mod));
+        IconImage.Visibility = IconImage.Source is null ? Visibility.Collapsed : Visibility.Visible;
+        SetText(DescriptionText, mod.Package?.Description is { } description ? [description] : []);
+        PackageButton.Visibility = SkMod.CannotCreate(mod) is null ? Visibility.Visible : Visibility.Collapsed;
         EnabledSwitch.IsChecked = enabled;
         EnabledSwitch.Content = enabled ? "Ein" : "Aus";
         SetText(HintText, HintsOf(mod, enabled));
@@ -188,6 +193,16 @@ public partial class ModsDialog : ManagerDialog
         if (mod.NeedsSkse && Manager.ActiveSkse is null)
         {
             yield return "Diese Mod braucht SKSE, das in diesem Profil noch nicht aktiv ist. Du findest es unter „Werkzeuge“.";
+        }
+
+        if (SkMod.HasScripts(mod.Files) && !Manager.CanRunScripts)
+        {
+            yield return "Diese Mod hat Skripte für NordCore. In deiner Skyrim-Version kann NordCore sie noch nicht ausführen, zurzeit geht das nur mit 1.7.104.";
+        }
+
+        if (Manager.MissingPackagesFor(mod.Package).Where(need => !ModAnalysis.IsPlugin(need)).ToList() is { Count: > 0 } missing)
+        {
+            yield return $"Diese Mod braucht noch: {string.Join(", ", missing)}. Das ist in diesem Profil nicht aktiv.";
         }
 
         if (Manager.UnfittingPluginsOf(mod) is { Count: > 0 } unfitting)
@@ -301,6 +316,48 @@ public partial class ModsDialog : ManagerDialog
     }
 
     private void Reinstall_Click(object sender, RoutedEventArgs e) => Reinstall(Selected.Mod);
+
+    private static ImageSource? LoadIcon(string? file)
+    {
+        if (file is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            var image = new BitmapImage();
+            image.BeginInit();
+            // Sofort laden, sonst bleibt die Datei gesperrt und die Mod ließe sich nicht entfernen.
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.CreateOptions = BitmapCreateOptions.IgnoreImageCache;
+            image.DecodePixelWidth = 168;
+            image.UriSource = new Uri(Path.GetFullPath(file));
+            image.EndInit();
+            return image;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or FormatException or ArgumentException or OverflowException)
+        {
+            Log.Write($"Bild der Mod nicht lesbar: {file}: {e.Message}");
+            return null;
+        }
+    }
+
+    private void Package_Click(object sender, RoutedEventArgs e)
+    {
+        var mod = Selected.Mod;
+        var dialog = new SaveFileDialog
+        {
+            Title = "Als .skmod speichern",
+            Filter = "NordCore-Mod (*.skmod)|*.skmod",
+            FileName = string.Concat(mod.Name.Split(Path.GetInvalidFileNameChars())) + SkMod.Extension,
+        };
+        if (dialog.ShowDialog(this) == true)
+        {
+            Change(mod, () => Manager.CreatePackage(mod, dialog.FileName), () => ErrorText.Text = mod.Package is null
+                ? "Gespeichert. Fremde Mods darfst du nur mit Erlaubnis ihres Autors weitergeben." : "Gespeichert.");
+        }
+    }
 
     private void Remove_Click(object sender, RoutedEventArgs e) => Remove(Selected.Mod);
 

@@ -1,0 +1,13 @@
+{
+  "skmod": 1,
+  "id": "bounty-hunter",
+  "name": "Bounty Hunter",
+  "version": "1.0",
+  "author": "NordCore",
+  "description": "Für jeden Gegner, den du selbst besiegst, bekommst du Kopfgeld. Stärkere Gegner bringen mehr ein.",
+  "needs": ["skse"],
+  "settings": {
+    "gold": 10,
+    "gold_per_level": 2
+  }
+}

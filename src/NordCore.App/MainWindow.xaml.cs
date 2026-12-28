@@ -61,7 +61,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>Ein weiterer Start von NordCore: nach vorn holen und einen Nexus-Link übernehmen.</summary>
+    /// <summary>Ein weiterer Start von NordCore: nach vorn holen und einen Nexus-Link oder eine .skmod-Datei übernehmen.</summary>
     public void Receive(string? link)
     {
         if (WindowState == WindowState.Minimized)
@@ -72,6 +72,22 @@ public partial class MainWindow : Window
         Activate();
         if (link is null)
         {
+            return;
+        }
+
+        if (SkMod.IsPackage(link))
+        {
+            if (OwnedWindows.Count == 0 && IsEnabled && _game is not null && _session.State == GameState.Idle)
+            {
+                Dispatcher.BeginInvoke(() => OpenMods([link]));
+            }
+            else
+            {
+                MessageText.Text = _game is null ? "Wähle zuerst deinen Spielordner aus und öffne die Mod dann noch einmal."
+                    : _session.State != GameState.Idle ? "Skyrim läuft gerade. Öffne die Mod nach dem Spielen noch einmal."
+                    : "Schließ zuerst das offene Fenster und öffne die Mod dann noch einmal.";
+            }
+
             return;
         }
 

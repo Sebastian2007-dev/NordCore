@@ -41,7 +41,11 @@ public sealed record ModAnalysis(
     /// <summary>Die Mod stellt vor dem Import Fragen. Die Dateien stehen erst danach fest.</summary>
     public bool HasInstaller { get; private init; }
 
-    public bool NeedsSkse => Skse.IsNeededBy(Files.Select(file => file.Target));
+    /// <summary>Angaben aus der mod.json, nur bei .skmod-Dateien.</summary>
+    public SkModInfo? Package { get; init; }
+
+    public bool NeedsSkse => Files.Select(file => file.Target).ToList() is var targets
+        && (Skse.IsNeededBy(targets) || SkMod.HasScripts(targets) || Package?.NeedsSkse == true);
 
     public bool HasAnimations => AnimationBuilder.IsNeededBy(Files.Select(file => file.Target));
 
@@ -57,6 +61,11 @@ public sealed record ModAnalysis(
         var paths = archive.Files.Select(file => file.Path).ToList();
 
         ModAnalysis Refuse(string problem) => new(name, version, author, problem, [], [], []);
+
+        if (SkMod.Read(archive) is { } package)
+        {
+            return package;
+        }
 
         if (paths.FirstOrDefault(path => FileName(path).Equals(Skse.LoaderName, StringComparison.OrdinalIgnoreCase)) is { } loader)
         {
@@ -99,7 +108,7 @@ public sealed record ModAnalysis(
         {
             return Refuse(roots.Count > 1
                 ? $"Das Archiv enthält mehrere Varianten, zwischen denen NordCore nicht raten will: {string.Join(", ", roots)}"
-                : paths.Any(path => Path.GetExtension(path).ToLowerInvariant() is ".zip" or ".7z" or ".rar")
+                : paths.Any(path => Path.GetExtension(path).ToLowerInvariant() is ".zip" or ".7z" or ".rar" or SkMod.Extension)
                     ? "Das Archiv enthält weitere Archive. Entpacke es und importiere das passende davon."
                     : "NordCore erkennt darin keine Skyrim-Mod.");
         }

@@ -23,6 +23,7 @@ public sealed class ModManager
     private readonly BodyBuilder? _bodies;
     private readonly string? _prefsFile;
     private readonly string? _savesRoot;
+    private readonly ScriptRuntime? _runtime;
 
     private readonly Lock _deploying = new();
     private readonly ConcurrentDictionary<string, IReadOnlyList<SksePlugin>> _sksePlugins = new();
@@ -37,8 +38,9 @@ public sealed class ModManager
     public ModManager(
         ProfileStore profiles, ModLibrary library,
         ModDeployer deployer, Version? gameVersion = null, AnimationBuilder? animations = null, BodyBuilder? bodies = null,
-        string? prefsFile = null, LoadOrderRuleStore? rules = null, string? savesRoot = null)
+        string? prefsFile = null, LoadOrderRuleStore? rules = null, string? savesRoot = null, ScriptRuntime? runtime = null)
     {
+        _runtime = runtime;
         _savesRoot = savesRoot;
         Rules = rules;
         _prefsFile = prefsFile;
@@ -64,7 +66,8 @@ public sealed class ModManager
             new BodyBuilder(Path.Combine(root, "generated", key + "-body"), new BodySlideTool(Path.Combine(root, "tools", "bodyslide"))),
             Path.Combine(settings, "SkyrimPrefs.ini"),
             new LoadOrderRuleStore(Path.Combine(root, "rules")),
-            Path.Combine(root, "saves"));
+            Path.Combine(root, "saves"),
+            ScriptRuntime.Shipped);
     }
 
     public IAnimationTool? AnimationTool => _animations?.Tool;
@@ -155,6 +158,9 @@ public sealed class ModManager
     /// <summary>SKSE-Erweiterungen dieser Mod, die SKSE in dieser Spielversion nicht lädt.</summary>
     public IReadOnlyList<string> UnfittingPluginsOf(Mod mod) => GameVersion is not { } game ? []
         : SksePluginsOf(mod).Where(plugin => !plugin.Fits(game)).Select(plugin => plugin.Name).ToList();
+
+    /// <summary>Ob NordCore in dieser Spielversion Skripte aus .skmod-Mods ausführen kann.</summary>
+    public bool CanRunScripts => _runtime?.Fits(GameVersion) == true;
 
     // SKSE sucht nur direkt in diesem Ordner. Die Dateien einer Mod ändern sich nicht, einmal lesen genügt.
     private IReadOnlyList<SksePlugin> SksePluginsOf(Mod mod) => _sksePlugins.GetOrAdd(mod.DeployId, _ => mod.Files
@@ -418,6 +424,12 @@ public sealed class ModManager
             files[file.Target] = file;
         }
 
+        if (CanRunScripts && SkMod.HasScripts(files.Keys))
+        {
+            var runtime = _runtime!.ToDeploy();
+            files[runtime.Target] = runtime;
+        }
+
         return files;
     }
 
@@ -493,7 +505,7 @@ public sealed class ModManager
         var faulty = Order.Notes.Where(note => note.IsError && note.Plugin is not null).Select(note => note.Plugin!).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var library = MissingAddressLibrary.Select(mod => mod.Id).ToHashSet();
         var skse = ActiveSkse is not null;
-        return active.Where(mod => library.Contains(mod.Id) || (mod.NeedsSkse && !skse) || UnfittingPluginsOf(mod).Count > 0
+        return active.Where(mod => library.Contains(mod.Id) || MissingPackagesFor(mod.Package).Count > 0 || (mod.NeedsSkse && !skse) || (SkMod.HasScripts(mod.Files) && !CanRunScripts) || UnfittingPluginsOf(mod).Count > 0
             || mod.Plugins.Any(plugin => faulty.Contains(plugin.Name) || plugin.Masters.Any(master => !available.Contains(master))))
             .Select(mod => mod.Id).ToHashSet();
     }
@@ -504,13 +516,36 @@ public sealed class ModManager
         var entries = Mods;
         var available = _deployer.ForeignPlugins().Concat(entries.Where(entry => entry.Enabled).SelectMany(entry => entry.Mod.Plugins).Concat(mod.Plugins).Select(plugin => plugin.Name));
         var rules = Rules?.Load();
-        return mod.Plugins.SelectMany(plugin => plugin.Masters).Except(available, StringComparer.OrdinalIgnoreCase)
+        return mod.Plugins.SelectMany(plugin => plugin.Masters).Concat(mod.Package?.Needs.Where(ModAnalysis.IsPlugin) ?? []).Except(available, StringComparer.OrdinalIgnoreCase)
             .Select(master => new MissingFile(master, master, rules?.For(master).Links.FirstOrDefault()))
             .Concat(Order.Notes.Where(note => mod.Plugins.Any(plugin => plugin.Name == note.Plugin)).Select(note => note.Missing).OfType<MissingFile>())
             .DistinctBy(file => file.File, StringComparer.OrdinalIgnoreCase)
             .Select(file => (file, entries.LastOrDefault(entry => !entry.Enabled && entry.Mod.Id != mod.Id && entry.Mod.Files.Contains(file.File, StringComparer.OrdinalIgnoreCase))?.Mod))
             .ToList();
     }
+
+    /// <summary>Andere .skmod-Mods und Plugins, die eine Mod laut ihrer mod.json braucht und die nicht aktiv sind.</summary>
+    public IReadOnlyList<string> MissingPackagesFor(SkModInfo? package)
+    {
+        if (package is null || package.Needs.Count == 0)
+        {
+            return [];
+        }
+
+        var active = Mods.Where(entry => entry.Enabled).Select(entry => entry.Mod).ToList();
+        var available = active.Select(mod => mod.Package?.Id).OfType<string>().Concat(active.SelectMany(mod => mod.Plugins).Select(plugin => plugin.Name))
+            .Concat(_deployer.ForeignPlugins()).Append(SkMod.SkseNeed).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return package.Needs.Where(need => !available.Contains(need)).ToList();
+    }
+
+    /// <summary>Die schon importierte Fassung derselben .skmod.</summary>
+    public Mod? FindPackage(SkModInfo? package) => package is null ? null : _library.Mods.LastOrDefault(mod => mod.Package?.Id == package.Id);
+
+    /// <summary>Speichert eine Mod als .skmod.</summary>
+    public void CreatePackage(Mod mod, string target) => SkMod.Create(mod, file => _library.FileOf(mod, file), target);
+
+    /// <summary>Das Bild einer .skmod oder null.</summary>
+    public string? IconOf(Mod mod) => SkMod.IconOf(mod) is { } icon ? _library.FileOf(mod, icon) : null;
 
     /// <summary>Das aktive Profil zum Weitergeben. Nur Namen und Kennungen, keine Dateien und keine Pfade.</summary>
     public SharedList Export(Func<Mod, NexusSource?> sourceOf) => new(
@@ -646,7 +681,8 @@ public sealed class ModManager
         var state = Play;
         var report = PlayReport.Create(
             startedUtc.ToLocalTime(), endedUtc.ToLocalTime(), active, ActiveSkse is not null,
-            SkseLog.Read(Path.Combine(skseFolder, "skse64.log"), startedUtc), CrashInfo.Find(skseFolder, startedUtc, endedUtc), state.LastGood);
+            SkseLog.Read(Path.Combine(skseFolder, "skse64.log"), startedUtc), CrashInfo.Find(skseFolder, startedUtc, endedUtc), state.LastGood,
+            CanRunScripts ? ScriptRuntime.ReadStatus(skseFolder, startedUtc) : null, CanRunScripts);
         JsonFile.Write(PlayFile, state with { Report = report, LastGood = report.IsGood ? ActiveMods : state.LastGood });
         Log.Write($"Spielbericht: {(report.Crashed ? "abgestürzt" : "beendet")}. {string.Join(" ", report.Findings.Select(finding => finding.Text))}");
         return report;

@@ -22,9 +22,12 @@ public sealed record PlayReport(DateTime Started, DateTime Ended, bool Crashed, 
 
     /// <param name="active">Die eingeschalteten Mods mit ihren SKSE-Erweiterungen.</param>
     /// <param name="lastGood">Mods des letzten Spiels ohne Probleme.</param>
+    /// <param name="scripts">Was NordCores Teil im Spiel gemeldet hat.</param>
+    /// <param name="expectsScripts">Er war eingesetzt, sofern eine Mod Skripte hat.</param>
     internal static PlayReport Create(
         DateTime started, DateTime ended, IReadOnlyList<(Mod Mod, IReadOnlyList<SksePlugin> Plugins)> active,
-        bool expectsSkse, SkseLog? skse, CrashInfo? crash, IReadOnlyList<PlayedMod>? lastGood)
+        bool expectsSkse, SkseLog? skse, CrashInfo? crash, IReadOnlyList<PlayedMod>? lastGood,
+        ScriptRuntime.Status? scripts = null, bool expectsScripts = false)
     {
         var findings = new List<PlayFinding>();
         var crashed = crash is not null || skse?.Interrupted is not null;
@@ -72,11 +75,53 @@ public sealed record PlayReport(DateTime Started, DateTime Ended, bool Crashed, 
             findings.Add(new("Skyrim lief ohne SKSE. Mods, die es brauchen, haben deshalb nicht funktioniert.", true));
         }
 
+        if (expectsScripts && active.Select(item => item.Mod).Where(mod => SkMod.HasScripts(mod.Files)).ToList() is { Count: > 0 } scripted)
+        {
+            var refused = skse?.Plugins.Any(entry => entry.Problem is not null && entry.File.Equals(ScriptRuntime.FileName, StringComparison.OrdinalIgnoreCase)) == true;
+            AddScripts(findings, scripts, scripted, isMissing: skse is not null && !crashed && !refused);
+        }
+
         return new PlayReport(started, ended, crashed, findings);
+    }
+
+    private static void AddScripts(List<PlayFinding> findings, ScriptRuntime.Status? scripts, List<Mod> mods, bool isMissing)
+    {
+        if (scripts is null)
+        {
+            if (isMissing)
+            {
+                findings.Add(new("NordCores Teil im Spiel hat sich nicht gemeldet. Mods mit Skripten haben deshalb nicht funktioniert.", true));
+            }
+
+            return;
+        }
+
+        if (scripts.Problem is { } problem)
+        {
+            findings.Add(new(problem, true));
+        }
+
+        foreach (var script in scripts.Mods.Where(script => script.State == "failed"))
+        {
+            findings.Add(new($"„{script.Name}“ wurde nach einem Fehler im Skript angehalten. {script.Error}", true,
+                mods.FirstOrDefault(mod => script.Id.Equals(mod.Package?.Id, StringComparison.OrdinalIgnoreCase))?.Id));
+        }
+
+        var running = scripts.Mods.Where(script => script.State == "running").Select(script => $"„{script.Name}“").ToList();
+        if (running.Count > 0)
+        {
+            findings.Add(new($"Skripte ohne Fehler: {string.Join(", ", running)}.", false));
+        }
     }
 
     private static void AddCrash(List<PlayFinding> findings, CrashInfo crash, Func<string, Mod?> ownerOf)
     {
+        if (ScriptRuntime.FileName.Equals(crash.Module, StringComparison.OrdinalIgnoreCase))
+        {
+            findings.Add(new("Skyrim ist in NordCores eigenem Teil im Spiel abgestürzt. Er läuft nur mit, solange eine Mod mit Skripten eingeschaltet ist.", true));
+            return;
+        }
+
         var owner = crash.Module is null ? null : ownerOf(crash.Module);
         findings.Add(owner is not null
             ? new($"Skyrim ist in {crash.Module} aus „{owner.Name}“ abgestürzt. Diese Mod ist wahrscheinlich beteiligt.", true, owner.Id)

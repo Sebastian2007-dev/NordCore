@@ -11,7 +11,7 @@ namespace NordCore.Core;
 public sealed record Mod(
     string Id, string Name, string? Version, string? Author, string ArchiveName, string ArchiveHash, DateTime Imported,
     List<string> Files, List<ModPlugin> Plugins, List<string> Skipped, List<string> Hints, List<string>? Choices = null,
-    string? ArchivePath = null, int Revision = 0)
+    string? ArchivePath = null, int Revision = 0, SkModInfo? Package = null)
 {
     // Nach einer Neuinstallation sind alle Dateien neu einzusetzen, auch wenn sie gleich heißen.
     [JsonIgnore]
@@ -45,7 +45,7 @@ public sealed record Mod(
     public bool IsSkse => Skse.IsSkse(Files);
 
     [JsonIgnore]
-    public bool NeedsSkse => Skse.IsNeededBy(Files);
+    public bool NeedsSkse => Skse.IsNeededBy(Files) || SkMod.HasScripts(Files) || Package?.NeedsSkse == true;
 }
 
 /// <summary>Ein vollständig entpacktes Archiv, aus dem noch ausgewählt wird. Dispose räumt es weg.</summary>
@@ -187,7 +187,7 @@ public sealed class ModLibrary
                 analysis.Files.Select(file => file.Target).ToList(),
                 analysis.Plugins.Select(plugin => ModPlugin.Read(Path.Combine(files, plugin))).ToList(),
                 analysis.Skipped.ToList(), analysis.Hints.ToList(), analysis.Choices?.ToList(),
-                Path.GetFullPath(archive), replaced is null ? 0 : replaced.Revision + 1);
+                Path.GetFullPath(archive), replaced is null ? 0 : replaced.Revision + 1, analysis.Package);
             JsonFile.Write(Path.Combine(staging, "mod.json"), mod);
             if (replaced is null)
             {
@@ -270,7 +270,7 @@ public sealed class ModLibrary
         try
         {
             var mod = JsonFile.Read<Mod>(Path.Combine(folder, "mod.json"));
-            if (mod is not { Name: not null, Files: not null, Plugins: not null, Skipped: not null, Hints: not null } || mod.Id != id)
+            if (mod is not { Name: not null, Files: not null, Plugins: not null, Skipped: not null, Hints: not null, Package: null or { Id: not null, Needs: not null } } || mod.Id != id)
             {
                 throw new InvalidDataException($"Unvollständige Mod: {folder}");
             }

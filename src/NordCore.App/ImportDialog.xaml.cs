@@ -12,7 +12,7 @@ public partial class ImportDialog : Window
 
     private readonly ModManager _manager;
     private readonly string _file;
-    private readonly Mod? _replaced;
+    private Mod? _replaced;
     private readonly IReadOnlyList<string>? _choices;
     private readonly CancellationTokenSource _cancel = new();
     private ModArchive? _archive;
@@ -29,11 +29,7 @@ public partial class ImportDialog : Window
         _manager = manager;
         _file = file;
         _replaced = replaced;
-        if (replaced is not null)
-        {
-            Title = "Mod neu installieren";
-            ImportButton.Content = "Neu installieren";
-        }
+        ShowReplaced();
 
         NameText.Text = Path.GetFileName(file);
         ShowText("Archiv wird gelesen …", "", "");
@@ -48,6 +44,15 @@ public partial class ImportDialog : Window
 
     /// <summary>Statt dieses Archivs soll ein anderes die Mod ersetzen, etwa eine neue Version.</summary>
     public bool WantsOtherArchive { get; private set; }
+
+    private void ShowReplaced()
+    {
+        if (_replaced is not null)
+        {
+            Title = "Mod neu installieren";
+            ImportButton.Content = "Neu installieren";
+        }
+    }
 
     private Task Analyze() => Run(async () =>
     {
@@ -64,6 +69,9 @@ public partial class ImportDialog : Window
                 throw;
             }
         });
+        // Eine .skmod kennt ihre Kennung: Eine andere Fassung ersetzt die vorhandene, statt doppelt dazustehen.
+        _replaced ??= _manager.FindPackage(_analysis.Package);
+        ShowReplaced();
         ShowAnalysis(_analysis);
     });
 
@@ -98,7 +106,7 @@ public partial class ImportDialog : Window
             .Distinct().Order().ToList();
         var plugins = analysis.Plugins.ToList();
         ShowText(
-            $"{analysis.Files.Count} {(analysis.Files.Count == 1 ? "Datei" : "Dateien")}, {(size < 0.1 ? "unter 0,1" : size.ToString("0.#"))} MB"
+            (analysis.Package?.Description is { } description ? description + "\n\n" : "") + $"{analysis.Files.Count} {(analysis.Files.Count == 1 ? "Datei" : "Dateien")}, {(size < 0.1 ? "unter 0,1" : size.ToString("0.#"))} MB"
                 + (plugins.Count == 0 ? "" : $"\nPlugins: {string.Join(", ", plugins)}")
                 + (folders.Count == 0 ? "" : $"\nOrdner: {string.Join(", ", folders)}"),
             string.Join("\n", HintsOf(analysis)),
@@ -118,6 +126,16 @@ public partial class ImportDialog : Window
         if (analysis.NeedsSkse && _manager.ActiveSkse is null)
         {
             yield return "Diese Mod braucht SKSE, das in diesem Profil noch nicht aktiv ist. Du findest es unter „Werkzeuge“.";
+        }
+
+        if (SkMod.HasScripts(analysis.Files.Select(file => file.Target)) && !_manager.CanRunScripts)
+        {
+            yield return "Diese Mod hat Skripte für NordCore. In deiner Skyrim-Version kann NordCore sie noch nicht ausführen, zurzeit geht das nur mit 1.7.104.";
+        }
+
+        if (_manager.MissingPackagesFor(analysis.Package) is { Count: > 0 } missing)
+        {
+            yield return $"Diese Mod braucht noch: {string.Join(", ", missing)}. Das ist in diesem Profil nicht aktiv.";
         }
 
         if (analysis.Files.Select(file => file.Target).Where(ModAnalysis.IsHelper).Select(Path.GetFileName).ToList() is { Count: > 0 } helpers)

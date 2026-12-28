@@ -8,5 +8,9 @@
   <ItemGroup>
     <InternalsVisibleTo Include="NordCore.Core.Tests" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Gebaut mit runtime/dist.cmd. Liegt fertig im Repo, damit NordCore ohne Rust auskommt. -->
+    <Content Include="..\..\runtime\dist\*" LinkBase="runtime" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 
 </Project>

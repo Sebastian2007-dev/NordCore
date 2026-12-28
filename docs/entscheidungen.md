@@ -176,3 +176,24 @@ SKSE, Ladereihenfolge, BodySlide, Pandora und ENB stehen im eigenen Fenster „W
 ## 2026-12-28: Programme von SKSE-Erweiterungen
 
 Programme (`.exe`) unter `SKSE/Plugins` übernimmt NordCore jetzt, alle anderen lässt es weiter aus. Mods wie Skyrim Nanite starten sie im Spiel selbst und laufen sonst nicht. Ihre DLL führt ohnehin eigenen Code aus, das Risiko wächst dadurch nicht. NordCore nennt die Programme vor dem Import und startet sie nie.
+
+## 2026-12-28: Eigenes Format .skmod
+
+- **Was:** ein umbenanntes ZIP mit `mod.json`, `icon.png`, `data/` und `scripts/`. Beschrieben in [skmod.md](skmod.md). Ein Doppelklick öffnet NordCore, eine schon vergebene Endung bleibt unberührt.
+- **Leitlinien:** Einfachheit, Kompatibilität und gute Dokumentation gehen vor Funktionsumfang.
+- **Kennung statt Dateiname:** Die `id` erkennt neue Versionen derselben Mod und gibt ihr einen eigenen Ordner `Data/NordCore/Mods/<id>`. Fremde Ordner darin und NordCores eigene DLL kann eine `.skmod` nicht ersetzen.
+- **Umwandeln:** Jede importierte Mod lässt sich als `.skmod` speichern, außer Werkzeugen und Mods mit Dateien neben `SkyrimSE.exe`.
+
+## 2026-12-28: Skripte in Lua
+
+- **Lua 5.4** statt einer eigenen oder unbekannten Sprache (Rhai war der erste Entwurf): leicht zu lernen und vielen aus Roblox, WoW oder Factorio bekannt.
+- **Alles über Papyrus:** Skripte rufen jede Papyrus-Funktion direkt auf. So steht fast alles offen, ohne dass NordCore jede Funktion nachbauen muss, und Skyrims eigene Regeln gelten weiter.
+- **Prüfung vor jedem Aufruf:** NordCore schlägt Funktion, Anzahl und Art der Werte vorher nach. Ohne das würde ein Tippfehler bei statischen Funktionen das Spiel abstürzen lassen.
+- **Getrennt und begrenzt:** Jede Mod hat ihre eigene Lua-Umgebung ohne Dateien, Internet und Programme, mit Grenzen für Speicher und Rechenzeit. Nach dem ersten Fehler hält nur diese Mod an. Skripte starten bei jedem Laden neu und speichern noch nichts.
+
+## 2026-12-28: NordCores Teil im Spiel
+
+- **SKSE-Erweiterung in Rust** (`runtime/`), nur für Skyrim **1.7.104**. Die festen Adressen stammen aus den Quellen von SKSE und CommonLibSSE und sind am Programmcode dieser Version geprüft. Andere Versionen lehnt die DLL ab, statt zu raten.
+- **Nur bei Bedarf:** NordCore setzt sie ein, wenn eine aktive Mod Skripte hat, und nimmt sie danach wieder heraus.
+- **Fertig im Repo:** `runtime/dist/NordCore.dll` liegt gebaut bei, damit `dev.bat` ohne Rust auskommt. Nach Änderungen baut `runtime/dist.cmd` sie neu und verweigert eine DLL, in der der Windows-Benutzername steht. GitHub baut und testet den Quellcode zusätzlich.
+- **Tests ohne Spiel:** gegen ein nachgestelltes Papyrus und eine nachgebaute VM an denselben Adressen. Die Lua-Beispiele der Anleitung laufen dabei mit.
