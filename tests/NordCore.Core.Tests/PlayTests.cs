@@ -56,6 +56,14 @@ public sealed class PlayTests : IDisposable
     }
 
     [Fact]
+    public void Sofort_beendetes_Spiel_zieht_keine_falschen_Schluesse()
+    {
+        Add("skse", true, ("skse64_1_7_104/skse64_loader.exe", Text("l")), ("skse64_1_7_104/skse64_1_7_104.dll", Text("d")));
+        WriteLog("skse64.log", "");
+        Assert.StartsWith("Skyrim wurde beendet, bevor", Assert.Single(_manager.EndPlay(Start, Start.AddSeconds(2), _skse).Findings).Text);
+    }
+
+    [Fact]
     public void SKSE_Protokoll_nennt_geladene_und_abgelehnte_Erweiterungen()
     {
         var log = SkseLog.Parse(new StringReader("""

@@ -4,7 +4,11 @@ use nordcore::mods::{Game, Host, Kind, Target, Value};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
+
+// Die Tests laufen gleichzeitig, jeder braucht seinen eigenen Ordner.
+static NEXT_FOLDER: AtomicU32 = AtomicU32::new(0);
 
 const PLAYER: u32 = 0x14;
 const ENEMY: u32 = 0xFF00_0001;
@@ -47,7 +51,8 @@ impl Drop for Setup {
 
 impl Setup {
     fn new(test: &str, files: &[(&str, &str)]) -> Self {
-        let folder = std::env::temp_dir().join(format!("nordcore-{}-{test}", std::process::id()));
+        let folder = std::env::temp_dir()
+            .join(format!("nordcore-{}-{}-{test}", std::process::id(), NEXT_FOLDER.fetch_add(1, Ordering::Relaxed)));
         for (name, text) in files {
             let path = folder.join(name);
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();

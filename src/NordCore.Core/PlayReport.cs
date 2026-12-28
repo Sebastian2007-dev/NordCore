@@ -50,6 +50,13 @@ public sealed record PlayReport(DateTime Started, DateTime Ended, bool Crashed, 
             AddChanges(findings, active.Select(item => item.Mod).ToList(), lastGood);
         }
 
+        // Beendet sich das Spiel sofort wieder, sagt das leere Protokoll nichts über SKSE oder die Mods aus.
+        if (!crashed && expectsSkse && ended - started < GameSession.ShortRun && (skse is null || skse.Plugins.Count == 0))
+        {
+            findings.Add(new("Skyrim wurde beendet, bevor SKSE etwas laden konnte. Oft war Steam noch nicht bereit. Starte es einfach noch einmal.", true));
+            return new PlayReport(started, ended, crashed, findings);
+        }
+
         if (skse is not null)
         {
             // Manche Mods legen Hilfsdateien in diesen Ordner. Dass SKSE sie übergeht, ist richtig so.
