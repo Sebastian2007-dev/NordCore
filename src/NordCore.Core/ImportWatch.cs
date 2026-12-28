@@ -3,7 +3,11 @@ using System.Globalization;
 namespace NordCore.Core;
 
 /// <summary>Was das Import-Fenster gerade zeigt. Share ist null, solange sich kein Anteil nennen lässt.</summary>
-public sealed record ImportStatus(string Step, double? Share, string Amount, string Time, string File, string Patience);
+public sealed record ImportStatus(string Step, double? Share, string Amount, string Time, string File, string Patience)
+{
+    /// <summary>Ab dem Einsetzen ins Spiel läuft der Import zu Ende, damit nichts halb fertig bleibt.</summary>
+    public bool CanCancel { get; init; } = true;
+}
 
 /// <summary>Merkt sich den letzten Stand eines Imports und macht daraus verständliche Texte.</summary>
 public sealed class ImportWatch : IProgress<ImportProgress>
@@ -26,11 +30,19 @@ public sealed class ImportWatch : IProgress<ImportProgress>
     private double? _remaining;
     private DateTime _estimated;
 
-    public ImportWatch() : this(DateTime.UtcNow)
+    private readonly Func<(int Done, int Total)?>? _deploy;
+    private (int Done, int Total)? _deployed;
+
+    /// <param name="deploy">Wie viele Dateien gerade im Spiel ausgetauscht sind.</param>
+    public ImportWatch(Func<(int Done, int Total)?>? deploy = null) : this(DateTime.UtcNow, deploy)
     {
     }
 
-    internal ImportWatch(DateTime start) => _start = _changed = _stepStart = start;
+    internal ImportWatch(DateTime start, Func<(int Done, int Total)?>? deploy = null)
+    {
+        _start = _changed = _stepStart = start;
+        _deploy = deploy;
+    }
 
     // Kommt von mehreren Kernen zugleich, deshalb zählt nur der höchste Stand.
     public void Report(ImportProgress value)
@@ -66,9 +78,9 @@ public sealed class ImportWatch : IProgress<ImportProgress>
             return new ImportStatus("Archiv wird geöffnet …", null, "", running, "", PatienceOf(null, now));
         }
 
-        if (last.Step == ImportStep.Finish)
+        if (last.Step >= ImportStep.Finish)
         {
-            return new ImportStatus("Wird abgeschlossen …", null, "", running, "", PatienceOf(last, now));
+            return ReadEnd(last, running, now);
         }
 
         // Nie 100 Prozent zeigen, solange noch gearbeitet wird.
@@ -81,6 +93,27 @@ public sealed class ImportWatch : IProgress<ImportProgress>
             running + Remaining(last, now),
             last.File.Replace('/', '\\'),
             PatienceOf(last, now));
+    }
+
+    private ImportStatus ReadEnd(ImportProgress last, string running, DateTime now)
+    {
+        var deployed = last.Step == ImportStep.Finish ? _deploy?.Invoke() : null;
+        if (deployed != _deployed)
+        {
+            _deployed = deployed;
+            _changed = now;
+        }
+
+        if (deployed is not { } files)
+        {
+            var step = last.Step == ImportStep.Clean ? "Alte Fassung wird gelöscht …" : "Wird abgeschlossen …";
+            return new ImportStatus(step, null, "", running, "", PatienceOf(last, now)) { CanCancel = false };
+        }
+
+        var share = Math.Clamp((double)files.Done / files.Total, 0, 1);
+        return new ImportStatus(
+            $"Dateien im Spiel werden ausgetauscht: {Math.Min(99, (int)(share * 100))} %", share,
+            CountOf(files.Done, files.Total), running, "", PatienceOf(last, now)) { CanCancel = false };
     }
 
     private string Remaining(ImportProgress last, DateTime now)
@@ -104,6 +137,11 @@ public sealed class ImportWatch : IProgress<ImportProgress>
 
     private string PatienceOf(ImportProgress? last, DateTime now)
     {
+        if (last is { Step: >= ImportStep.Finish })
+        {
+            return last.FileCount < 5000 && now - _changed < Quiet ? "" : "Bei vielen Dateien dauert dieser letzte Schritt etwas. Lass NordCore bitte geöffnet.";
+        }
+
         if (now - _changed >= Quiet)
         {
             return $"Seit {Clock(now - _changed)} nichts Neues. Wahrscheinlich ist dein PC gerade stark ausgelastet, etwa durch den Virenschutz. "

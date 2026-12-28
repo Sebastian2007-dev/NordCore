@@ -5,6 +5,7 @@ public enum ImportStep
     Extract,
     Convert,
     Finish,
+    Clean,
 }
 
 /// <summary>Stand eines Imports. Done und Total sind Bytes, im Schritt Convert Dateien.</summary>

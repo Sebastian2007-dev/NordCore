@@ -21,6 +21,7 @@ public partial class ImportDialog : Window
     private ModAnalysis? _analysis;
     private UnpackedMod? _unpacked;
     private bool _busy;
+    private bool _canCancel = true;
     private ImportWatch? _watch;
 
     /// <param name="replaced">Diese Mod wird neu installiert, statt eine weitere anzulegen.</param>
@@ -250,7 +251,7 @@ public partial class ImportDialog : Window
     private ImportWatch StartWatch()
     {
         StopWatch();
-        var watch = _watch = new ImportWatch();
+        var watch = _watch = new ImportWatch(() => _manager.DeployProgress);
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         timer.Tick += (_, _) =>
         {
@@ -280,7 +281,9 @@ public partial class ImportDialog : Window
 
     internal void ShowProgress(ImportStatus? status)
     {
-        if (status is not null && _cancel.IsCancellationRequested)
+        _canCancel = status?.CanCancel ?? true;
+        CancelButton.Visibility = _canCancel ? Visibility.Visible : Visibility.Hidden;
+        if (status is { CanCancel: true } && _cancel.IsCancellationRequested)
         {
             status = new ImportStatus("Wird abgebrochen und aufgeräumt …", null, "", "", "", "");
         }
@@ -332,8 +335,12 @@ public partial class ImportDialog : Window
     {
         if (_busy)
         {
-            _cancel.Cancel();
-            CancelButton.IsEnabled = false;
+            if (_canCancel)
+            {
+                _cancel.Cancel();
+                CancelButton.IsEnabled = false;
+            }
+
             e.Cancel = true;
         }
 

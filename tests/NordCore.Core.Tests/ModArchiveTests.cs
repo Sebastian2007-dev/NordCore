@@ -110,7 +110,8 @@ public sealed class ModArchiveTests : IDisposable
     {
         CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(language);
         var start = new DateTime(2026, 12, 28, 12, 0, 0, DateTimeKind.Utc);
-        var watch = new ImportWatch(start);
+        (int, int)? deployed = null;
+        var watch = new ImportWatch(start, () => deployed);
         Assert.Null(watch.Read(start).Share);
 
         watch.Report(new ImportProgress(ImportStep.Extract, 8L << 30, 32L << 30, 5000, 20000, "textures/a.dds"));
@@ -127,5 +128,16 @@ public sealed class ModArchiveTests : IDisposable
 
         watch.Report(new ImportProgress(ImportStep.Convert, 1, 20000, 1, 20000, "meshes/a.nif"));
         Assert.StartsWith("Wird geprüft", watch.Read(start.AddSeconds(90)).Step);
+
+        // Beim Austauschen im Spiel gibt es kein Zurück mehr, aber weiter einen sichtbaren Stand.
+        watch.Report(new ImportProgress(ImportStep.Finish, 1, 1, 20000, 20000, ""));
+        Assert.False(watch.Read(start.AddSeconds(91)).CanCancel);
+        deployed = (10000, 40000);
+        status = watch.Read(start.AddSeconds(140));
+        Assert.Equal("Dateien im Spiel werden ausgetauscht: 25 %", status.Step);
+        Assert.Equal("10.000 von 40.000", status.Amount);
+        Assert.DoesNotContain("abbrechen", status.Patience);
+        watch.Report(new ImportProgress(ImportStep.Clean, 1, 1, 20000, 20000, ""));
+        Assert.StartsWith("Alte Fassung", watch.Read(start.AddSeconds(141)).Step);
     }
 }

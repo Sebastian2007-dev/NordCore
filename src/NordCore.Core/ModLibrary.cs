@@ -243,7 +243,7 @@ public sealed class ModLibrary
             }
             else
             {
-                Replace(replaced, mod, staging, apply);
+                Replace(replaced, mod, staging, apply, progress);
             }
 
             return mod;
@@ -255,7 +255,7 @@ public sealed class ModLibrary
         }
     }
 
-    private void Replace(Mod old, Mod mod, string staging, Action? apply)
+    private void Replace(Mod old, Mod mod, string staging, Action? apply, IProgress<ImportProgress>? progress)
     {
         var folder = Path.Combine(_root, mod.Id);
         var kept = Path.Combine(_root, OldPrefix + mod.Id);
@@ -281,6 +281,7 @@ public sealed class ModLibrary
             throw;
         }
 
+        progress?.Report(new ImportProgress(ImportStep.Clean, 1, 1, old.Files.Count, old.Files.Count, ""));
         TryDelete(kept);
     }
 
