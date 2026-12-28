@@ -108,16 +108,21 @@ public partial class ImportDialog : Window
         ShowButtons(true);
     }
 
-    private static IEnumerable<string> HintsOf(ModAnalysis analysis)
+    private IEnumerable<string> HintsOf(ModAnalysis analysis)
     {
         foreach (var hint in analysis.Hints)
         {
             yield return hint;
         }
 
-        if (analysis.NeedsSkse)
+        if (analysis.NeedsSkse && _manager.ActiveSkse is null)
         {
-            yield return "Diese Mod braucht SKSE. Du kannst es unter „Werkzeuge“ einrichten.";
+            yield return "Diese Mod braucht SKSE, das in diesem Profil noch nicht aktiv ist. Du findest es unter „Werkzeuge“.";
+        }
+
+        if (analysis.Files.Select(file => file.Target).Where(ModAnalysis.IsHelper).Select(Path.GetFileName).ToList() is { Count: > 0 } helpers)
+        {
+            yield return $"Diese Mod bringt eigene Programme mit, die sie im Spiel selbst startet: {string.Join(", ", helpers)}. Importiere sie nur, wenn du der Quelle vertraust.";
         }
 
         if (analysis.HasAnimations)

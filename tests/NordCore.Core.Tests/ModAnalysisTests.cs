@@ -37,6 +37,14 @@ public sealed class ModAnalysisTests : IDisposable
         Assert.True(result.NeedsSkse);
     }
 
+    [Fact]
+    public void Programme_einer_SKSE_Erweiterung_gehoeren_dazu()
+    {
+        var result = Analyze("Mod.zip", "SKSE/Plugins/x.dll", "SKSE/Plugins/x/Tools/Bauen.exe", "SKSE/Plugins/x/start.bat", "SKSE/setup.exe", "setup.exe");
+        Assert.Equal(["SKSE/Plugins/x.dll", "SKSE/Plugins/x/Tools/Bauen.exe"], result.Files.Select(file => file.Target));
+        Assert.Equal(3, result.Skipped.Count);
+    }
+
     [Theory]
     [InlineData("tools/GenerateFNISforUsers.exe", "FNIS")]
     [InlineData("Nemesis_Engine/Nemesis Unlimited Behavior Engine.exe", "Nemesis")]

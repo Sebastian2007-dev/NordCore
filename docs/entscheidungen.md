@@ -172,3 +172,7 @@ SKSE, Ladereihenfolge, BodySlide, Pandora und ENB stehen im eigenen Fenster „W
 - **Ein Fenster „Optionen“** für Grafik, Spielordner und Nexus. Die Profilwahl bleibt auf der Startseite.
 - **Kein Abgleich beim Öffnen:** „Mods“ und „Werkzeuge“ berechnen nur noch die Hinweise neu, im Hintergrund. In den Spielordner schreibt NordCore bei Änderungen und vor dem Start.
 - **Mod-Liste:** Suche, Filter, Schalter in jeder Zeile und weiches Scrollen. Beim Umschalten bleibt sie an ihrer Stelle.
+
+## 2026-12-28: Programme von SKSE-Erweiterungen
+
+Programme (`.exe`) unter `SKSE/Plugins` übernimmt NordCore jetzt, alle anderen lässt es weiter aus. Mods wie Skyrim Nanite starten sie im Spiel selbst und laufen sonst nicht. Ihre DLL führt ohnehin eigenen Code aus, das Risiko wächst dadurch nicht. NordCore nennt die Programme vor dem Import und startet sie nie.

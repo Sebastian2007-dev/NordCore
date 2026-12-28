@@ -152,6 +152,7 @@ public partial class ModsDialog : ManagerDialog
             mod.Version is null ? "Version unbekannt" : $"Version {mod.Version}",
             mod.Author is null ? null : $"von {mod.Author}",
             FileCount(mod.Files.Count),
+            mod.Files.Any(ModAnalysis.IsHelper) ? "bringt eigene Programme mit" : null,
             mod.Plugins.Count == 0 ? null : string.Join(", ", mod.Plugins.Select(plugin => plugin.Name)),
         }.Where(text => text is not null));
         EnabledSwitch.IsChecked = enabled;

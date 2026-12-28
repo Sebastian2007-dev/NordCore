@@ -190,7 +190,14 @@ public sealed record ModAnalysis(
             .Select(path => path[(root.Length + folder.Length + 1)..])).Count == 0;
     }
 
-    /// <summary>Programme, Anleitungen und Dateien außerhalb von Data werden nie übernommen.</summary>
+    /// <summary>
+    /// Ein Programm, das eine SKSE-Erweiterung selbst startet. Neben ihrer DLL, die ohnehin im Spiel läuft, ist es
+    /// kein zusätzliches Risiko. NordCore führt es nie aus.
+    /// </summary>
+    public static bool IsHelper(string target) => target.StartsWith("skse/plugins/", StringComparison.OrdinalIgnoreCase)
+        && Path.GetExtension(target).Equals(".exe", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Andere Programme, Anleitungen und Dateien außerhalb von Data werden nie übernommen.</summary>
     internal static bool IsAllowed(string target)
     {
         var type = Path.GetExtension(target).ToLowerInvariant();
@@ -201,7 +208,7 @@ public sealed record ModAnalysis(
             return PluginTypes.Contains(type) || type is ".bsa" or ".ini";
         }
 
-        return !(ProgramTypes.Contains(type)
+        return IsHelper(target) || !(ProgramTypes.Contains(type)
             || target[..slash].Equals("fomod", StringComparison.OrdinalIgnoreCase)
             || target.StartsWith(Skse.GameFolderPrefix, StringComparison.OrdinalIgnoreCase)
             || (type == ".dll" && !target.StartsWith("skse/plugins/", StringComparison.OrdinalIgnoreCase)));
