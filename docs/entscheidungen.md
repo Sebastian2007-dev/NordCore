@@ -156,3 +156,19 @@ SKSE, Ladereihenfolge, BodySlide, Pandora und ENB stehen im eigenen Fenster „W
 - **Eigene Regeln** („A lädt nach B“) gelten je Profil und gehen der LOOT-Liste vor, aber nicht den Mastern. Unmögliche Regeln lehnt NordCore beim Anlegen ab.
 - **Fehlende Mods:** Ist die nötige Datei schon in der Ablage, genügt ein Klick auf „Einschalten“. Sonst öffnet NordCore die Seite aus der LOOT-Liste oder die Nexus-Suche und erkennt das Archiv am Inhalt, nicht am Namen.
 - **ENB-Presets:** Auswahl-Installer legen sie nach `Data` oder `Root`. NordCore setzt die zu ENB gehörenden Dateien stattdessen neben `SkyrimSE.exe`.
+
+## 2026-12-28: Nexus-Downloads, Updates und Mod-Listen
+
+- **Anmeldung:** mit dem persönlichen API-Schlüssel, verschlüsselt mit Windows (DPAPI) und nie im Protokoll. Nexus duldet das zum Testen und für den Eigengebrauch. **Vor einer öffentlichen Version muss NordCore bei Nexus registriert werden** (support@nexusmods.com), dann entfällt der Schlüssel von Hand.
+- **Ohne Premium** erlaubt Nexus Downloads nur nach einem Klick auf der Webseite. NordCore umgeht das nicht, sondern öffnet die passende Seite. Mit Premium lädt es direkt.
+- **Download-Knöpfe:** `nxm`-Links übernimmt NordCore erst, wenn man es unter „Optionen“ einschaltet. Das vorige Programm, etwa Vortex, bekommt sie beim Ausschalten zurück.
+- **Ein NordCore je Windows-Konto:** Ein weiterer Start reicht seinen Link an das offene Fenster weiter.
+- **Herkunft:** bei eigenen Downloads aus der Liste, sonst aus dem Dateinamen von Nexus. Umbenannte Archive bleiben unbekannt.
+- **Updates:** nur auf Knopfdruck, eine Anfrage je Nexus-Seite. Es zählt die Kette, die der Autor pflegt. Fehlt sie, gilt eine einzige neuere Hauptdatei, falls die eigene als alt markiert ist. Eingespielt wird ein Update wie eine Neuinstallation.
+- **Mod-Listen** (`.nordcore`, JSON) enthalten aktive Mods, Reihenfolge, Auswahl, eigene Regeln und Körperform, aber keine Mods und keine Pfade. Daraus entsteht immer ein neues Profil, bestehende bleiben unverändert.
+
+## 2026-12-28: Ruhigere Oberfläche
+
+- **Ein Fenster „Optionen“** für Grafik, Spielordner und Nexus. Die Profilwahl bleibt auf der Startseite.
+- **Kein Abgleich beim Öffnen:** „Mods“ und „Werkzeuge“ berechnen nur noch die Hinweise neu, im Hintergrund. In den Spielordner schreibt NordCore bei Änderungen und vor dem Start.
+- **Mod-Liste:** Suche, Filter, Schalter in jeder Zeile und weiches Scrollen. Beim Umschalten bleibt sie an ihrer Stelle.

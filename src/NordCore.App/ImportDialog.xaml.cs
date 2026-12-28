@@ -13,6 +13,7 @@ public partial class ImportDialog : Window
     private readonly ModManager _manager;
     private readonly string _file;
     private readonly Mod? _replaced;
+    private readonly IReadOnlyList<string>? _choices;
     private readonly CancellationTokenSource _cancel = new();
     private ModArchive? _archive;
     private ModAnalysis? _analysis;
@@ -20,8 +21,10 @@ public partial class ImportDialog : Window
     private bool _busy;
 
     /// <param name="replaced">Diese Mod wird neu installiert, statt eine weitere anzulegen.</param>
-    public ImportDialog(ModManager manager, string file, Mod? replaced = null)
+    /// <param name="choices">Vorgabe für den Auswahl-Installer, etwa aus einer Mod-Liste.</param>
+    public ImportDialog(ModManager manager, string file, Mod? replaced = null, IReadOnlyList<string>? choices = null)
     {
+        _choices = choices;
         InitializeComponent();
         _manager = manager;
         _file = file;
@@ -159,7 +162,7 @@ public partial class ImportDialog : Window
     {
         var archive = _archive!;
         _unpacked ??= await Task.Run(() => _manager.Unpack(archive, progress, _cancel.Token, _replaced));
-        var installer = await Task.Run(() => _manager.OpenInstaller(_unpacked, _replaced));
+        var installer = await Task.Run(() => _manager.OpenInstaller(_unpacked, _replaced, _choices));
         var resolved = _analysis!;
         if (installer.VisibleSteps.Count == 0)
         {

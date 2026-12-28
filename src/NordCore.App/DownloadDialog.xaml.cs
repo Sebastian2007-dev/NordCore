@@ -1,5 +1,3 @@
-using System.ComponentModel;
-using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
@@ -108,14 +106,9 @@ public partial class DownloadDialog : Window
 
     private void Open_Click(object sender, RoutedEventArgs e)
     {
-        try
+        if (WebPage.Open(_page) is { } error)
         {
-            Process.Start(new ProcessStartInfo(_page) { UseShellExecute = true })?.Dispose();
-        }
-        catch (Win32Exception ex)
-        {
-            Log.Write($"Browser nicht geöffnet: {ex.Message}");
-            StatusText.Text = $"Der Browser ließ sich nicht öffnen. Die Adresse lautet: {_page}";
+            StatusText.Text = error;
         }
     }
 

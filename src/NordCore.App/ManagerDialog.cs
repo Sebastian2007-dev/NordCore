@@ -21,36 +21,52 @@ public abstract class ManagerDialog(ModManager manager) : Window
     /// <summary>Zeigt den aktuellen Stand und wählt nach Möglichkeit diese Mod aus.</summary>
     protected abstract void ShowState(string? selectedId);
 
-    // Plugins und Regeln können sich seit dem letzten Mal geändert haben, die Hinweise sollen dazu passen.
-    protected void Refresh(Action? next = null)
+    /// <summary>Die gerade gewählte Mod, damit sie beim Auffrischen gewählt bleibt.</summary>
+    protected virtual string? SelectedId => null;
+
+    // Plugins und Regeln können sich seit dem letzten Mal geändert haben. Das läuft nebenher, am Spiel ändert es nichts.
+    protected async void Refresh()
     {
-        if (GameLauncher.IsGameRunning() || Manager.Mods.All(entry => !entry.Enabled))
+        if (Manager.Mods.All(entry => !entry.Enabled))
         {
-            next?.Invoke();
             return;
         }
 
-        Change(null, () =>
+        try
         {
-            Manager.Rules?.Refresh(TimeSpan.FromSeconds(8)).Wait();
-            try
+            await Task.Run(async () =>
             {
-                Manager.Sync();
-            }
-            catch (Exception e) when (IsExpected(e))
-            {
-                // Den Grund nennt schon das Hauptfenster, hier soll man ihn beheben können.
-                Log.Write($"Abgleich beim Öffnen übersprungen: {e.Message}");
-            }
-        }, next);
+                Manager.RefreshOrder();
+                await Dispatcher.InvokeAsync(ShowCurrent);
+                if (Manager.Rules is { IsOutdated: true } rules)
+                {
+                    await rules.Refresh(TimeSpan.FromSeconds(20));
+                    Manager.RefreshOrder();
+                    await Dispatcher.InvokeAsync(ShowCurrent);
+                }
+            });
+        }
+        catch (Exception e) when (IsExpected(e))
+        {
+            Log.Write($"Hinweise nicht aufgefrischt: {e.Message}");
+        }
     }
 
-    protected void Import(IReadOnlyList<string> archives)
+    private void ShowCurrent()
+    {
+        if (IsVisible && !_busy)
+        {
+            ShowState(SelectedId);
+        }
+    }
+
+    /// <param name="choices">Vorgabe für den Auswahl-Installer.</param>
+    protected void Import(IReadOnlyList<string> archives, IReadOnlyList<string>? choices = null)
     {
         ErrorBlock.Text = "";
         foreach (var archive in archives)
         {
-            var dialog = new ImportDialog(Manager, archive) { Owner = this };
+            var dialog = new ImportDialog(Manager, archive, choices: choices) { Owner = this };
             dialog.ShowDialog();
             if (dialog.Imported is not { } mod)
             {
@@ -60,7 +76,7 @@ public abstract class ManagerDialog(ModManager manager) : Window
             ShowState(mod.Id);
             void ShowPlace()
             {
-                if (mod.IsTool != this is ToolsDialog)
+                if (this is ModsDialog or ToolsDialog && mod.IsTool != this is ToolsDialog)
                 {
                     ErrorBlock.Text = $"„{mod.Name}“ findest du unter „{(mod.IsTool ? "Werkzeuge" : "Mods")}“.";
                 }
@@ -86,7 +102,8 @@ public abstract class ManagerDialog(ModManager manager) : Window
         }
     }
 
-    protected void Reinstall(Mod mod)
+    /// <param name="archive">Eine neuere Fassung statt des bisherigen Archivs.</param>
+    protected void Reinstall(Mod mod, string? archive = null)
     {
         ErrorBlock.Text = "";
         if (GameLauncher.IsGameRunning())
@@ -95,7 +112,7 @@ public abstract class ManagerDialog(ModManager manager) : Window
             return;
         }
 
-        var archive = new[] { mod.ArchivePath, Path.Combine(Skse.DownloadFolder, mod.ArchiveName) }.FirstOrDefault(File.Exists)
+        archive ??= new[] { mod.ArchivePath, Path.Combine(Skse.DownloadFolder, mod.ArchiveName) }.FirstOrDefault(File.Exists)
             ?? ChooseArchive($"Archiv von „{mod.Name}“ auswählen");
         while (archive is not null)
         {
@@ -136,6 +153,11 @@ public abstract class ManagerDialog(ModManager manager) : Window
     // Bei großen Mods dauert das Einsetzen, die Oberfläche soll dabei nicht einfrieren.
     protected async void Change(Mod? selected, Action action, Action? next = null)
     {
+        if (_busy)
+        {
+            return;
+        }
+
         ErrorBlock.Text = "";
         if (GameLauncher.IsGameRunning())
         {
@@ -144,8 +166,8 @@ public abstract class ManagerDialog(ModManager manager) : Window
             return;
         }
 
-        IsEnabled = false;
         _busy = true;
+        IsHitTestVisible = false;
         Mouse.OverrideCursor = Cursors.Wait;
         Exception? error = null;
         try
@@ -160,7 +182,7 @@ public abstract class ManagerDialog(ModManager manager) : Window
         {
             Mouse.OverrideCursor = null;
             _busy = false;
-            IsEnabled = true;
+            IsHitTestVisible = true;
         }
 
         Try(() => ShowState(selected?.Id));
@@ -172,6 +194,13 @@ public abstract class ManagerDialog(ModManager manager) : Window
         {
             next?.Invoke();
         }
+    }
+
+    // Gesperrt ohne IsEnabled, denn sonst blitzt bei jeder Änderung das ganze Fenster grau auf.
+    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    {
+        e.Handled = _busy;
+        base.OnPreviewKeyDown(e);
     }
 
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)

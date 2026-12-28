@@ -41,11 +41,10 @@
 
             <StackPanel x:Name="SelectionPanel" DockPanel.Dock="Bottom">
                 <Button x:Name="ModsButton" Content="Mods" Style="{StaticResource MenuButtonStyle}" Click="Mods_Click" />
+                <Button x:Name="DownloadsButton" Content="Downloads" Style="{StaticResource MenuButtonStyle}" Click="Downloads_Click" />
                 <Button x:Name="ToolsButton" Content="Werkzeuge" Style="{StaticResource MenuButtonStyle}" Click="Tools_Click" />
                 <Button x:Name="ProfilesButton" Content="Profile" Style="{StaticResource MenuButtonStyle}" Click="Profiles_Click" />
-                <Button Content="Neu scannen" Style="{StaticResource MenuButtonStyle}" Click="Scan_Click" />
-                <Button Content="Ordner auswählen" Style="{StaticResource MenuButtonStyle}" Click="Browse_Click" />
-                <Button x:Name="GraphicsButton" Content="Grafikoptionen" Style="{StaticResource MenuButtonStyle}" Click="Graphics_Click" />
+                <Button Content="Optionen" Style="{StaticResource MenuButtonStyle}" Click="Options_Click" />
             </StackPanel>
 
             <StackPanel HorizontalAlignment="Left" VerticalAlignment="Center" MaxWidth="460">

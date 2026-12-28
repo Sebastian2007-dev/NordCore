@@ -255,6 +255,102 @@
         </Setter>
     </Style>
 
+    <!-- Ohne eigene Vorlage wird eine gesperrte Liste unter Windows weiß. Pixelweise statt zeilenweise scrollen. -->
+    <Style TargetType="ListBox">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBox">
+                    <ScrollViewer x:Name="Scroller" CanContentScroll="False" Focusable="False" Background="{TemplateBinding Background}"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}">
+                        <ItemsPresenter />
+                    </ScrollViewer>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Schmale Zeile der Mod-Liste, nutzt die ganze Breite -->
+    <Style x:Key="ModRowStyle" TargetType="ListBoxItem">
+        <Setter Property="FontSize" Value="21" />
+        <Setter Property="Foreground" Value="{StaticResource SilverBrush}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusFrame}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Border x:Name="Row" Background="Transparent" Padding="4,1,12,1">
+                        <ContentPresenter />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Row" Property="Background" Value="#14FFFFFF" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter Property="Foreground" Value="White" />
+                            <Setter TargetName="Row" Property="Background" Value="{StaticResource GlowBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Kleine Raute zum Ein- und Ausschalten direkt in der Liste -->
+    <Style x:Key="RowSwitchStyle" TargetType="CheckBox">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <Grid Width="38" Height="34" Background="Transparent">
+                        <Polygon x:Name="Knob" Points="8,0 16,8 8,16 0,8" Fill="Transparent" Stroke="{StaticResource LineBrush}" StrokeThickness="1.5"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Knob" Property="Fill" Value="{StaticResource IceBrush}" />
+                            <Setter TargetName="Knob" Property="Stroke" Value="{StaticResource IceBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Knob" Property="Stroke" Value="White" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Reiter zum Eingrenzen einer Liste -->
+    <Style x:Key="FilterStyle" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+        <Setter Property="FontSize" Value="19" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Margin" Value="0,0,18,0" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusFrame}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="Line" Background="Transparent" BorderBrush="Transparent" BorderThickness="0,0,0,2" Padding="0,2">
+                        <ContentPresenter />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="Foreground" Value="White" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter Property="Foreground" Value="White" />
+                            <Setter TargetName="Line" Property="BorderBrush" Value="{StaticResource IceBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Kategorie in einer Liste, gleiche Optik wie MenuButtonStyle -->
     <Style x:Key="CategoryStyle" TargetType="ListBoxItem">
         <Setter Property="FontSize" Value="23" />
@@ -458,6 +554,22 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TextBox">
+                    <Border Background="#22FFFFFF" BorderBrush="{StaticResource MutedBrush}" BorderThickness="0,0,0,1" Padding="8,5">
+                        <ScrollViewer x:Name="PART_ContentHost" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="PasswordBox">
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="CaretBrush" Value="{StaticResource IceBrush}" />
+        <Setter Property="SelectionBrush" Value="{StaticResource IceBrush}" />
+        <Setter Property="FontSize" Value="23" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="PasswordBox">
                     <Border Background="#22FFFFFF" BorderBrush="{StaticResource MutedBrush}" BorderThickness="0,0,0,1" Padding="8,5">
                         <ScrollViewer x:Name="PART_ContentHost" />
                     </Border>

@@ -1,0 +1,68 @@
+<Window x:Class="NordCore.App.OptionsDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Optionen" Width="940" Height="660"
+        Style="{StaticResource NordDialog}" WindowStartupLocation="CenterOwner">
+    <DockPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button x:Name="SaveButton" Content="Speichern" Margin="0,0,26,0" Click="Save_Click" />
+                <Button x:Name="CancelButton" IsCancel="True" />
+            </StackPanel>
+            <TextBlock x:Name="ErrorText" Foreground="{StaticResource WarningBrush}" TextWrapping="Wrap"
+                       VerticalAlignment="Center" Margin="0,0,16,0" />
+        </DockPanel>
+
+        <ListBox x:Name="CategoryList" DockPanel.Dock="Left" Width="210"
+                 Background="Transparent" BorderThickness="0" AutomationProperties.Name="Bereiche"
+                 ItemContainerStyle="{StaticResource CategoryStyle}" SelectionChanged="Category_Changed" />
+        <Rectangle DockPanel.Dock="Left" Width="1" Fill="{StaticResource LineBrush}" Margin="0,0,28,6" />
+
+        <StackPanel x:Name="PresetArea" DockPanel.Dock="Top" Margin="0,0,0,18">
+            <DockPanel>
+                <TextBlock x:Name="CustomText" DockPanel.Dock="Right" Text="Eigene Einstellung"
+                           Foreground="{StaticResource IceBrush}" VerticalAlignment="Bottom" Margin="0,0,0,4" />
+                <TextBlock Text="Gesamtqualität" FontSize="27" />
+            </DockPanel>
+            <UniformGrid x:Name="PresetPanel" Rows="1" Margin="0,14,0,18" />
+            <Rectangle Height="1" Fill="{StaticResource LineBrush}" />
+        </StackPanel>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <Grid>
+                <Grid x:Name="Pages" />
+                <StackPanel x:Name="GamePage" Visibility="Collapsed" Margin="0,0,20,0">
+                    <TextBlock x:Name="GameText" FontSize="27" TextWrapping="Wrap" />
+                    <TextBlock x:Name="FolderText" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                    <WrapPanel Margin="0,18,0,0">
+                        <Button Content="Neu scannen" Margin="0,0,26,0" Click="Scan_Click" />
+                        <Button Content="Ordner auswählen" Click="Browse_Click" />
+                    </WrapPanel>
+                    <TextBlock Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,18,0,0"
+                               Text="Beim Scannen sucht NordCore Skyrim bei Steam und GOG." />
+                </StackPanel>
+                <StackPanel x:Name="NexusPage" Visibility="Collapsed" Margin="0,0,20,0">
+                    <TextBlock Text="Nexus-Konto" FontSize="27" />
+                    <TextBlock x:Name="AccountText" TextWrapping="Wrap" Margin="0,8,0,0" />
+                    <StackPanel x:Name="LoginPanel">
+                        <TextBlock Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                   Text="NordCore braucht deinen persönlichen API-Schlüssel. Er steht ganz unten auf der Schlüssel-Seite von Nexus. Kopiere ihn und füge ihn hier ein. Gespeichert wird er verschlüsselt auf diesem PC." />
+                        <PasswordBox x:Name="KeyBox" Margin="0,14,0,0" AutomationProperties.Name="API-Schlüssel" />
+                        <WrapPanel Margin="0,14,0,0">
+                            <Button Content="Schlüssel-Seite öffnen" Margin="0,0,26,0" Click="KeyPage_Click" />
+                            <Button x:Name="LoginButton" Content="Anmelden" Click="Login_Click" />
+                        </WrapPanel>
+                    </StackPanel>
+                    <Button x:Name="LogoutButton" Content="Abmelden" HorizontalAlignment="Left" Margin="0,14,0,0" Click="Logout_Click" />
+                    <Rectangle Height="1" Fill="{StaticResource LineBrush}" Margin="0,24,0,18" />
+                    <DockPanel>
+                        <CheckBox x:Name="HandlerSwitch" DockPanel.Dock="Right" Width="110" Style="{StaticResource SwitchStyle}" VerticalAlignment="Center"
+                                  AutomationProperties.Name="Nexus-Downloads mit NordCore öffnen" Click="Handler_Click" />
+                        <TextBlock Text="Nexus-Downloads mit NordCore öffnen" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <TextBlock x:Name="HandlerText" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

@@ -24,6 +24,7 @@ public sealed class ModManager
     private readonly string? _prefsFile;
     private readonly string? _savesRoot;
 
+    private readonly Lock _deploying = new();
     private readonly ConcurrentDictionary<string, IReadOnlyList<SksePlugin>> _sksePlugins = new();
 
     private sealed record PlayState(List<PlayedMod>? LastStart, List<PlayedMod>? LastGood, PlayReport? Report);
@@ -161,7 +162,25 @@ public sealed class ModManager
         .Select(file => SksePlugin.Read(_library.FileOf(mod, file))).OfType<SksePlugin>().ToList());
 
     /// <summary>Alle Mods in der Reihenfolge des aktiven Profils. Dort noch unbekannte stehen am Ende.</summary>
-    public IReadOnlyList<ModEntry> Mods => EntriesOf(_profiles.Active);
+    public IReadOnlyList<ModEntry> Mods
+    {
+        get
+        {
+            // Wird für jede Anzeige sehr oft gebraucht, die Dateien ändern sich dabei nicht.
+            var state = (_profiles.Active.Id, _library.Changes, _writes);
+            if (_known is not { } known || known.State != state)
+            {
+                _known = known = new(state, EntriesOf(_profiles.Active));
+            }
+
+            return known.Entries;
+        }
+    }
+
+    private sealed record Known((string, int, int) State, IReadOnlyList<ModEntry> Entries);
+
+    private Known? _known;
+    private int _writes;
 
     public Mod Import(ModArchive archive, ModAnalysis analysis, IProgress<double>? progress = null, CancellationToken cancel = default)
     {
@@ -177,10 +196,11 @@ public sealed class ModManager
         _library.Unpack(archive, progress, cancel, replaced);
 
     /// <summary>Bei einer Neuinstallation ist die bisherige Auswahl vorgegeben.</summary>
-    public FomodInstaller OpenInstaller(UnpackedMod unpacked, Mod? replaced = null)
+    /// <param name="choices">Eine andere Vorgabe, etwa aus einer geteilten Mod-Liste.</param>
+    public FomodInstaller OpenInstaller(UnpackedMod unpacked, Mod? replaced = null, IReadOnlyList<string>? choices = null)
     {
         var installer = FomodInstaller.Load(unpacked.Folder, file => StateOf(file, replaced?.Id), GameVersion);
-        installer.Preselect(replaced?.Choices ?? []);
+        installer.Preselect(replaced?.Choices ?? choices ?? []);
         return installer;
     }
 
@@ -356,9 +376,38 @@ public sealed class ModManager
         }
     }
 
+    /// <summary>Berechnet Reihenfolge und Hinweise neu, ohne etwas am Spiel zu ändern.</summary>
+    public void RefreshOrder()
+    {
+        lock (_deploying)
+        {
+            var files = WantedFiles(Mods);
+            Order = CreateOrder(PluginsIn(Mods, files), Read(_profiles.Active).Plugins, name => files[name].Source);
+        }
+    }
+
     private void Deploy(IReadOnlyList<ModEntry> entries)
     {
-        var active = entries.Where(entry => entry.Enabled).Select(entry => entry.Mod).ToList();
+        lock (_deploying)
+        {
+            var files = WantedFiles(entries);
+            _deployer.Sync(files.Values);
+            var list = Read(_profiles.Active);
+            Order = CreateOrder(PluginsIn(entries, files), list.Plugins, name => files[name].Source);
+            var sorted = Order.Plugins.ToList();
+            // Erst die Vereinigung merken: Bricht das Schreiben ab, bleibt bekannt, welche Zeilen von NordCore sind.
+            Write(list with { Plugins = list.Plugins.Union(sorted, StringComparer.OrdinalIgnoreCase).ToList() });
+            PluginList.Update(_profiles.PluginsFile, list.Plugins, sorted);
+            Write(list with { Plugins = sorted });
+        }
+    }
+
+    // Bei gleichnamigen Plugins gilt das der letzten Mod, denn nur dieses liegt im Spielordner.
+    private static List<ModPlugin> PluginsIn(IReadOnlyList<ModEntry> entries, Dictionary<string, DeployFile> files) => entries
+        .Where(entry => entry.Enabled).SelectMany(entry => entry.Mod.Plugins.Where(plugin => files[plugin.Name].ModId == entry.Mod.DeployId)).ToList();
+
+    private Dictionary<string, DeployFile> WantedFiles(IReadOnlyList<ModEntry> entries)
+    {
         var files = FilesOf(entries).ToDictionary(file => file.Target, StringComparer.OrdinalIgnoreCase);
         var own = files.Values.ToList();
         var body = Body is { } choice ? _bodies!.Find(_profiles.Active.Id, choice, own) : null;
@@ -369,17 +418,7 @@ public sealed class ModManager
             files[file.Target] = file;
         }
 
-        _deployer.Sync(files.Values);
-
-        // Bei gleichnamigen Plugins gilt das der letzten Mod, denn nur dieses liegt im Spielordner.
-        var plugins = active.SelectMany(mod => mod.Plugins.Where(plugin => files[plugin.Name].ModId == mod.DeployId));
-        var list = Read(_profiles.Active);
-        Order = CreateOrder(plugins.ToList(), list.Plugins, name => files[name].Source);
-        var sorted = Order.Plugins.ToList();
-        // Erst die Vereinigung merken: Bricht das Schreiben ab, bleibt bekannt, welche Zeilen von NordCore sind.
-        Write(list with { Plugins = list.Plugins.Union(sorted, StringComparer.OrdinalIgnoreCase).ToList() });
-        PluginList.Update(_profiles.PluginsFile, list.Plugins, sorted);
-        Write(list with { Plugins = sorted });
+        return files;
     }
 
     private LoadOrder CreateOrder(List<ModPlugin> plugins, List<string> previous, Func<string, string> fileOf)
@@ -446,6 +485,19 @@ public sealed class ModManager
                select $"„{mod.Name}“ braucht {master}, das nicht aktiv ist.").Distinct();
     }
 
+    /// <summary>Kennungen der aktiven Mods, die so nicht richtig laufen. Für alle auf einmal, damit auch lange Listen schnell bleiben.</summary>
+    public IReadOnlySet<string> ModsWithProblems()
+    {
+        var active = Mods.Where(entry => entry.Enabled).Select(entry => entry.Mod).ToList();
+        var available = _deployer.ForeignPlugins().Concat(active.SelectMany(mod => mod.Plugins).Select(plugin => plugin.Name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var faulty = Order.Notes.Where(note => note.IsError && note.Plugin is not null).Select(note => note.Plugin!).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var library = MissingAddressLibrary.Select(mod => mod.Id).ToHashSet();
+        var skse = ActiveSkse is not null;
+        return active.Where(mod => library.Contains(mod.Id) || (mod.NeedsSkse && !skse) || UnfittingPluginsOf(mod).Count > 0
+            || mod.Plugins.Any(plugin => faulty.Contains(plugin.Name) || plugin.Masters.Any(master => !available.Contains(master))))
+            .Select(mod => mod.Id).ToHashSet();
+    }
+
     /// <summary>Was dieser Mod fehlt, mit der schon importierten Mod oder der Seite, wo es das gibt.</summary>
     public IReadOnlyList<(MissingFile File, Mod? Imported)> MissingFor(Mod mod)
     {
@@ -459,6 +511,51 @@ public sealed class ModManager
             .Select(file => (file, entries.LastOrDefault(entry => !entry.Enabled && entry.Mod.Id != mod.Id && entry.Mod.Files.Contains(file.File, StringComparer.OrdinalIgnoreCase))?.Mod))
             .ToList();
     }
+
+    /// <summary>Das aktive Profil zum Weitergeben. Nur Namen und Kennungen, keine Dateien und keine Pfade.</summary>
+    public SharedList Export(Func<Mod, NexusSource?> sourceOf) => new(
+        SharedList.CurrentFormat, _profiles.Active.Name, GameVersion?.ToString(3),
+        Mods.Where(entry => entry.Enabled).Select(entry => entry.Mod).Select(mod => sourceOf(mod) is var source
+            ? new SharedMod(mod.Name, mod.Version, mod.ArchiveName, mod.ArchiveHash, source?.ModId, source?.FileId, mod.Choices)
+            : null!).ToList(),
+        OwnRules.ToList(), Body);
+
+    /// <summary>
+    /// Legt aus einer geteilten Liste ein neues Profil an und wechselt dorthin. Mods, denen etwas fehlt, bleiben aus.
+    /// </summary>
+    /// <returns>Namen der Mods, die aus bleiben mussten.</returns>
+    public IReadOnlyList<string> CreateProfile(string name, SharedList list, Func<Mod, NexusSource?> sourceOf)
+    {
+        var known = Mods.Select(entry => entry.Mod).ToList();
+        var wanted = list.Mods.Select(shared => shared.FindIn(known, sourceOf)).OfType<Mod>().DistinctBy(mod => mod.Id).ToList();
+        var entries = wanted.Select(mod => new ModEntry(mod, true)).Concat(known.ExceptBy(wanted.Select(mod => mod.Id), mod => mod.Id).Select(mod => new ModEntry(mod, false))).ToList();
+        var off = new List<string>();
+        // Fällt eine Mod weg, kann einer anderen ihr Master fehlen.
+        while (entries.FindIndex(entry => entry.Enabled && Problems(entries).Except(Problems(entries.Where(other => other != entry).ToList())).Any()) is var index and >= 0)
+        {
+            off.Add(entries[index].Mod.Name);
+            entries[index] = entries[index] with { Enabled = false };
+        }
+
+        var profile = _profiles.Create(name);
+        // Die Plugins des kopierten Profils bleiben eingetragen, damit der Abgleich sie austragen kann.
+        JsonFile.Write(ListFile(profile), Read(profile) with { Mods = entries.Select(entry => new Item(entry.Mod.Id, entry.Enabled)).ToList() });
+        JsonFile.Write(Path.Combine(_profiles.ProfileFolder(profile), OrderName), list.Rules);
+        File.Delete(Path.Combine(_profiles.ProfileFolder(profile), BodyName));
+        _profiles.Activate(profile);
+        if (list.Body is { } body && ReadBodies().Presets.Any(preset => preset.Name == body.Preset))
+        {
+            JsonFile.Write(BodyFile, body);
+        }
+
+        Sync();
+        Log.Write($"Profil aus Mod-Liste angelegt: {name}, {wanted.Count - off.Count} von {list.Mods.Count} Mods aktiv");
+        return off;
+    }
+
+    public string ProfileName => _profiles.Active.Name;
+
+    public string? CheckProfileName(string name) => _profiles.CheckName(name);
 
     /// <summary>Eigene Regeln des Profils für die Ladereihenfolge.</summary>
     public IReadOnlyList<OwnOrderRule> OwnRules =>
@@ -563,9 +660,9 @@ public sealed class ModManager
     private List<ModEntry> EntriesOf(Profile profile)
     {
         var items = Read(profile).Mods;
-        var known = items.SelectMany(item => _library.Mods.Where(mod => mod.Id == item.Id)
-            .Select(mod => new ModEntry(mod, item.Enabled)));
-        var rest = _library.Mods.Where(mod => items.All(item => item.Id != mod.Id))
+        var mods = _library.Mods.ToDictionary(mod => mod.Id);
+        var known = items.Where(item => mods.ContainsKey(item.Id)).Select(item => new ModEntry(mods[item.Id], item.Enabled)).ToList();
+        var rest = mods.Values.ExceptBy(items.Select(item => item.Id), mod => mod.Id)
             .OrderBy(mod => mod.Imported).Select(mod => new ModEntry(mod, false));
         return known.Concat(rest).ToList();
     }
@@ -585,5 +682,9 @@ public sealed class ModManager
             : throw new InvalidDataException($"Die Datei ist beschädigt: {ListFile(profile)}");
     }
 
-    private void Write(ModList list) => JsonFile.Write(ListFile(_profiles.Active), list);
+    private void Write(ModList list)
+    {
+        JsonFile.Write(ListFile(_profiles.Active), list);
+        _writes++;
+    }
 }

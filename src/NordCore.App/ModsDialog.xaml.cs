@@ -11,16 +11,28 @@ namespace NordCore.App;
 /// <summary>Die Mods des aktiven Profils. Werkzeuge wie SKSE stehen im eigenen Fenster.</summary>
 public partial class ModsDialog : ManagerDialog
 {
-    private IReadOnlyList<ModEntry> _entries = [];
+    private List<ModEntry> _entries = [];
+    private List<ModEntry> _shown = [];
+    private IReadOnlySet<string> _problems = new HashSet<string>();
+
+    private readonly NexusService _nexus;
 
     /// <param name="archives">Archive, die gleich nach dem Öffnen importiert werden sollen.</param>
-    public ModsDialog(ModManager manager, string profileName, IReadOnlyList<string> archives)
+    public ModsDialog(ModManager manager, NexusService nexus, string profileName, IReadOnlyList<string> archives)
         : base(manager)
     {
         InitializeComponent();
+        _nexus = nexus;
+        nexus.Downloads.Changed += Downloads_Changed;
+        Closed += (_, _) => nexus.Downloads.Changed -= Downloads_Changed;
+        ShowDownloads();
         ProfileText.Text = profileName;
         ShowState(null);
-        ContentRendered += (_, _) => Refresh(() => Import(archives));
+        ContentRendered += (_, _) =>
+        {
+            Refresh();
+            Import(archives);
+        };
     }
 
     /// <summary>Dateien, die gerade über ein Fenster gezogen werden.</summary>
@@ -29,29 +41,101 @@ public partial class ModsDialog : ManagerDialog
 
     protected override TextBlock ErrorBlock => ErrorText;
 
-    private ModEntry Selected => _entries[ModList.SelectedIndex];
+    protected override string? SelectedId => ModList.SelectedIndex < 0 ? null : Selected.Mod.Id;
+
+    private ModEntry Selected => _shown[ModList.SelectedIndex];
 
     protected override void ShowState(string? selectedId)
     {
-        _entries = Manager.Mods.Where(entry => !entry.Mod.IsTool).ToList();
-        ModList.Items.Clear();
-        foreach (var (mod, enabled) in _entries)
+        var entries = Manager.Mods.Where(entry => !entry.Mod.IsTool).ToList();
+        // Eine neu importierte Mod soll man sehen, auch wenn gerade gefiltert wird.
+        if (selectedId is not null && _entries.Count > 0 && _entries.All(entry => entry.Mod.Id != selectedId))
         {
-            var item = new StackPanel();
-            item.Children.Add(new TextBlock { Text = mod.Name, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 290 });
-            item.Children.Add(new TextBlock
-            {
-                Text = enabled ? "Aktiv" : "Aus",
-                FontSize = 16,
-                Foreground = (Brush)FindResource(enabled ? "IceBrush" : "MutedBrush"),
-            });
-            ModList.Items.Add(new ListBoxItem { Content = item });
-            System.Windows.Automation.AutomationProperties.SetName((ListBoxItem)ModList.Items[^1]!, mod.Name);
+            AllFilter.IsChecked = true;
+            SearchBox.Text = "";
         }
 
+        _entries = entries;
+        _problems = Manager.ModsWithProblems();
+        ShowList(selectedId);
+    }
+
+    private void Filter_Changed(object sender, RoutedEventArgs e)
+    {
+        if (IsInitialized)
+        {
+            SearchHint.Visibility = SearchBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            ShowList(SelectedId);
+        }
+    }
+
+    private void ShowList(string? selectedId)
+    {
+        var search = SearchBox.Text.Trim();
+        var active = _entries.Count(entry => entry.Enabled);
+        CountText.Text = $"{active} von {_entries.Count} aktiv";
+        AllFilter.Content = "Alle";
+        ActiveFilter.Content = $"Aktiv {active}";
+        OffFilter.Content = $"Aus {_entries.Count - active}";
+        var updates = _entries.Count(entry => UpdateOf(entry.Mod) is not null);
+        UpdateFilter.Content = $"Updates {updates}";
+        UpdateFilter.Visibility = updates > 0 || UpdateFilter.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        ProblemFilter.Content = $"Probleme {_problems.Count}";
+        ProblemFilter.Visibility = _problems.Count > 0 || ProblemFilter.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        _shown = _entries.Where(entry =>
+            (ActiveFilter.IsChecked != true || entry.Enabled) && (OffFilter.IsChecked != true || !entry.Enabled)
+            && (ProblemFilter.IsChecked != true || _problems.Contains(entry.Mod.Id))
+            && (UpdateFilter.IsChecked != true || UpdateOf(entry.Mod) is not null)
+            && (search.Length == 0 || entry.Mod.Name.Contains(search, StringComparison.CurrentCultureIgnoreCase)
+                || entry.Mod.Plugins.Any(plugin => plugin.Name.Contains(search, StringComparison.CurrentCultureIgnoreCase)))).ToList();
+
+        // Die Liste entsteht neu, soll aber an derselben Stelle stehen bleiben.
+        var scroller = ModList.Template?.FindName("Scroller", ModList) as ScrollViewer;
+        var offset = scroller?.VerticalOffset ?? 0;
+        ModList.Items.Clear();
+        foreach (var entry in _shown)
+        {
+            ModList.Items.Add(CreateRow(entry));
+        }
+
+        NothingText.Visibility = _shown.Count == 0 && _entries.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         EmptyText.Visibility = _entries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        DetailPanel.Visibility = _entries.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-        ModList.SelectedIndex = Math.Max(_entries.ToList().FindIndex(entry => entry.Mod.Id == selectedId), _entries.Count == 0 ? -1 : 0);
+        DetailPanel.Visibility = _shown.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        ModList.SelectedIndex = Math.Max(_shown.FindIndex(entry => entry.Mod.Id == selectedId), _shown.Count == 0 ? -1 : 0);
+        ModList.UpdateLayout();
+        scroller?.ScrollToVerticalOffset(offset);
+        ModList.UpdateLayout();
+    }
+
+    private ListBoxItem CreateRow(ModEntry entry)
+    {
+        var (mod, enabled) = entry;
+        var toggle = new CheckBox { IsChecked = enabled, Style = (Style)FindResource("RowSwitchStyle"), ToolTip = enabled ? "Ausschalten" : "Einschalten" };
+        System.Windows.Automation.AutomationProperties.SetName(toggle, $"{mod.Name} aktiv");
+        toggle.Click += (_, _) => Change(mod, () => Manager.SetEnabled(mod, !enabled));
+        var row = new DockPanel();
+        row.Children.Add(toggle);
+        void Mark(string text, string brush)
+        {
+            var mark = new TextBlock { Text = text, FontSize = 16, Foreground = (Brush)FindResource(brush), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+            DockPanel.SetDock(mark, Dock.Right);
+            row.Children.Add(mark);
+        }
+
+        if (_problems.Contains(mod.Id))
+        {
+            Mark("Problem", "WarningBrush");
+        }
+
+        if (UpdateOf(mod) is not null)
+        {
+            Mark("Update", "IceBrush");
+        }
+
+        row.Children.Add(new TextBlock { Text = mod.Name, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Opacity = enabled ? 1 : 0.5 });
+        var item = new ListBoxItem { Content = row };
+        System.Windows.Automation.AutomationProperties.SetName(item, $"{mod.Name}, {(enabled ? "aktiv" : "aus")}");
+        return item;
     }
 
     private void Mod_Changed(object sender, SelectionChangedEventArgs e)
@@ -74,12 +158,18 @@ public partial class ModsDialog : ManagerDialog
         EnabledSwitch.Content = enabled ? "Ein" : "Aus";
         SetText(HintText, HintsOf(mod, enabled));
         ShowMissing(mod);
+        var update = UpdateOf(mod);
+        UpdatePanel.Visibility = update is null ? Visibility.Collapsed : Visibility.Visible;
+        UpdateText.Text = update is null ? "" : $"Es gibt eine neuere Fassung: {update.Name}{(update.Version is null ? "" : $", Version {update.Version}")}";
+        PageButton.Visibility = _nexus.Downloads.SourceOf(mod) is null ? Visibility.Collapsed : Visibility.Visible;
         SetText(ChoiceText, mod.Choices is { Count: > 0 } choices ? choices.Prepend("Deine Auswahl:") : []);
         SetText(ConflictText, Manager.ConflictsOf(mod).Select(conflict => conflict.Wins
             ? $"Ersetzt {FileCount(conflict.Files)} von „{conflict.Other.Name}“."
             : $"„{conflict.Other.Name}“ ersetzt {FileCount(conflict.Files)} dieser Mod."));
-        UpButton.IsEnabled = ModList.SelectedIndex > 0;
-        DownButton.IsEnabled = ModList.SelectedIndex < _entries.Count - 1;
+        // Beim Filtern sähe man nicht, woran die Mod vorbeizieht.
+        var complete = _shown.Count == _entries.Count;
+        UpButton.IsEnabled = complete && ModList.SelectedIndex > 0;
+        DownButton.IsEnabled = complete && ModList.SelectedIndex < _entries.Count - 1;
     }
 
     private IEnumerable<string> HintsOf(Mod mod, bool enabled)
@@ -213,11 +303,70 @@ public partial class ModsDialog : ManagerDialog
 
     private void Remove_Click(object sender, RoutedEventArgs e) => Remove(Selected.Mod);
 
-    private void Tools_Click(object sender, RoutedEventArgs e)
+    private void Tools_Click(object sender, RoutedEventArgs e) => OpenOther(new ToolsDialog(Manager, ProfileText.Text));
+
+    private NexusUpdate? UpdateOf(Mod mod) => _nexus.Updates.For(mod);
+
+    private void Downloads_Changed() => Dispatcher.BeginInvoke(ShowDownloads);
+
+    private void ShowDownloads() => DownloadsButton.Content = DownloadsDialog.ButtonText(_nexus.Downloads);
+
+    private void Downloads_Click(object sender, RoutedEventArgs e) => OpenOther(new DownloadsDialog(Manager, _nexus));
+
+    private void Lists_Click(object sender, RoutedEventArgs e)
     {
-        var selected = ModList.SelectedIndex < 0 ? null : Selected.Mod.Id;
-        new ToolsDialog(Manager, ProfileText.Text) { Owner = this }.ShowDialog();
+        OpenOther(new ModListDialog(Manager, _nexus));
+        ProfileText.Text = $"Profil: {Manager.ProfileName}";
+    }
+
+    private void OpenOther(Window dialog)
+    {
+        var selected = SelectedId;
+        dialog.Owner = this;
+        dialog.ShowDialog();
         Try(() => ShowState(selected));
+    }
+
+    private void Page_Click(object sender, RoutedEventArgs e)
+    {
+        if (_nexus.Downloads.SourceOf(Selected.Mod) is { } source)
+        {
+            ErrorText.Text = WebPage.Open(NexusLink.PageOf(source.ModId)) ?? "";
+        }
+    }
+
+    private async void Updates_Click(object sender, RoutedEventArgs e)
+    {
+        ErrorText.Text = "";
+        UpdatesButton.IsEnabled = false;
+        var progress = new Progress<double>(value => UpdatesButton.Content = $"Suche … {value:P0}");
+        try
+        {
+            var (found, unknown) = await _nexus.Updates.Check(Manager.Mods.Select(entry => entry.Mod).ToList(), progress);
+            ErrorText.Text = (found switch { 0 => "Keine Updates gefunden.", 1 => "1 Update gefunden.", _ => $"{found} Updates gefunden." })
+                + (unknown == 0 ? "" : $" Bei {unknown} {(unknown == 1 ? "Mod" : "Mods")} ließ sich das nicht prüfen, weil die Herkunft unbekannt ist.");
+            ShowList(SelectedId);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Write($"Updates nicht gesucht: {ex.Message}");
+            ErrorText.Text = ex.Message;
+        }
+        finally
+        {
+            UpdatesButton.Content = "Updates suchen";
+            UpdatesButton.IsEnabled = true;
+        }
+    }
+
+    private async void GetUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        if (UpdateOf(Selected.Mod) is { } update)
+        {
+            GetUpdateButton.IsEnabled = false;
+            ErrorText.Text = await NexusFetch.Start(_nexus, update.ModId, update.FileId);
+            GetUpdateButton.IsEnabled = true;
+        }
     }
 
     private void Window_DragOver(object sender, DragEventArgs e)

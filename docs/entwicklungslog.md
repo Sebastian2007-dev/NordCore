@@ -98,3 +98,9 @@ Nach jeder Sitzung kurz notieren: Was funktioniert, was ist offen, womit geht es
 - **Funktioniert:** Spielbericht mit Absturzhinweisen, automatische Sicherung der Spielstände mit Zurückholen, eigene Regeln für die Ladereihenfolge, Wege zu fehlenden Mods, ENB-Presets mit Auswahl-Installer. Auswertung mit einem echten `skse64.log` und einem echten Bericht von Crash Logger geprüft.
 - **Offen:** Im echten Spiel prüfen, vor allem ein echter Absturz über das Ereignisprotokoll von Windows. Die Adresse der Nexus-Suche ließ sich nicht automatisch prüfen. ENB-Presets sind nur mit nachgebauten Archiven getestet.
 - **Nächste Quest:** Paket 2: Nexus-Regeln klären, Downloads annehmen, Updates erkennen, Modlisten teilen.
+
+## 2026-12-28: Nexus und übersichtlichere Mod-Liste
+
+- **Funktioniert:** Nexus-Links annehmen, laden, importieren oder die ältere Fassung ersetzen; Updates suchen; Mod-Listen speichern und daraus ein Profil anlegen. Ein gemeinsames Fenster „Optionen“. Geprüft mit nachgebauten Antworten von Nexus und einem echten, unsichtbaren Programmstart.
+- **Offen:** Anmeldung und Download mit einem echten Nexus-Konto. Die Adressen der Schlüssel-Seite und der Mod-Seiten ließen sich nicht automatisch prüfen. Nexus-Sammlungen werden abgelehnt.
+- **Nächste Quest:** Paket 3: eigene Erweiterung im Spiel. Vor einer Veröffentlichung NordCore bei Nexus registrieren.

@@ -2,28 +2,48 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:NordCore.App"
-        Title="Mods" Width="1040" Height="640"
+        Title="Mods" Width="1120" Height="690"
         Style="{StaticResource NordDialog}" WindowStartupLocation="CenterOwner"
         AllowDrop="True" DragOver="Window_DragOver" Drop="Window_Drop">
     <DockPanel>
         <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
             <Button DockPanel.Dock="Right" Content="Schließen" IsCancel="True" />
             <Button DockPanel.Dock="Left" Content="Werkzeuge" Margin="0,0,16,0" Click="Tools_Click" />
+            <Button x:Name="DownloadsButton" DockPanel.Dock="Left" Margin="0,0,16,0" Click="Downloads_Click" />
+            <Button DockPanel.Dock="Left" Content="Mod-Listen" Margin="0,0,16,0" Click="Lists_Click" />
             <TextBlock x:Name="ErrorText" Foreground="{StaticResource WarningBrush}" TextWrapping="Wrap"
                        VerticalAlignment="Center" Margin="0,0,16,0" />
         </DockPanel>
 
-        <DockPanel DockPanel.Dock="Left" Width="340">
-            <TextBlock x:Name="ProfileText" DockPanel.Dock="Top" Foreground="{StaticResource IceBrush}"
-                       TextTrimming="CharacterEllipsis" Margin="0,0,16,10" />
+        <DockPanel DockPanel.Dock="Left" Width="460">
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,16,8">
+                <TextBlock x:Name="CountText" DockPanel.Dock="Right" />
+                <TextBlock x:Name="ProfileText" Foreground="{StaticResource IceBrush}" TextTrimming="CharacterEllipsis" Margin="0,0,16,0" />
+            </DockPanel>
+            <Grid DockPanel.Dock="Top" Margin="0,0,16,10">
+                <TextBox x:Name="SearchBox" FontSize="20" AutomationProperties.Name="Mods suchen" TextChanged="Filter_Changed" />
+                <TextBlock x:Name="SearchHint" Text="Suchen …" FontSize="20" Foreground="{StaticResource MutedBrush}" IsHitTestVisible="False"
+                           VerticalAlignment="Center" Margin="12,0,0,0" />
+            </Grid>
+            <StackPanel x:Name="FilterPanel" DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,16,8">
+                <RadioButton x:Name="AllFilter" IsChecked="True" Style="{StaticResource FilterStyle}" Click="Filter_Changed" />
+                <RadioButton x:Name="ActiveFilter" Style="{StaticResource FilterStyle}" Click="Filter_Changed" />
+                <RadioButton x:Name="OffFilter" Style="{StaticResource FilterStyle}" Click="Filter_Changed" />
+                <RadioButton x:Name="UpdateFilter" Style="{StaticResource FilterStyle}" Click="Filter_Changed" />
+                <RadioButton x:Name="ProblemFilter" Style="{StaticResource FilterStyle}" Click="Filter_Changed" />
+            </StackPanel>
             <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
-                <Button Content="+  Mod importieren" HorizontalAlignment="Left" Click="Import_Click" />
-                <TextBlock Text="Oder ein Archiv hierher ziehen (ZIP, 7z, RAR)." Foreground="{StaticResource MutedBrush}"
+                <StackPanel Orientation="Horizontal">
+                    <Button Content="+  Mod importieren" Margin="0,0,16,0" Click="Import_Click" />
+                    <Button x:Name="UpdatesButton" Content="Updates suchen" Click="Updates_Click" />
+                </StackPanel>
+                <TextBlock x:Name="ImportHint" Text="Oder ein Archiv hierher ziehen (ZIP, 7z, RAR)." Foreground="{StaticResource MutedBrush}"
                            Margin="0,8,0,0" />
             </StackPanel>
-            <ListBox x:Name="ModList" Background="Transparent" BorderThickness="0"
-                     AutomationProperties.Name="Mods" ItemContainerStyle="{StaticResource CategoryStyle}"
-                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="Mod_Changed" />
+            <Grid>
+                <ListBox x:Name="ModList" AutomationProperties.Name="Mods" ItemContainerStyle="{StaticResource ModRowStyle}" SelectionChanged="Mod_Changed" />
+                <TextBlock x:Name="NothingText" Text="Hier passt keine Mod." Foreground="{StaticResource MutedBrush}" Margin="8,12,0,0" />
+            </Grid>
         </DockPanel>
         <Rectangle DockPanel.Dock="Left" Width="1" Fill="{StaticResource LineBrush}" Margin="0,0,28,0" />
 
@@ -42,13 +62,18 @@
                     </DockPanel>
                     <TextBlock x:Name="HintText" Foreground="{StaticResource WarningBrush}" TextWrapping="Wrap" Margin="0,12,0,0" />
                     <StackPanel x:Name="MissingPanel" />
+                    <DockPanel x:Name="UpdatePanel" Margin="0,12,0,0">
+                        <Button x:Name="GetUpdateButton" DockPanel.Dock="Right" Content="Holen" VerticalAlignment="Center" Click="GetUpdate_Click" />
+                        <TextBlock x:Name="UpdateText" Foreground="{StaticResource IceBrush}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0" />
+                    </DockPanel>
                     <TextBlock x:Name="ChoiceText" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,12,0,0" />
                     <TextBlock x:Name="ConflictText" TextWrapping="Wrap" Margin="0,12,0,0" />
                     <WrapPanel Margin="0,22,0,0">
                         <Button x:Name="UpButton" Content="Nach oben" Margin="0,0,12,0" Click="Up_Click" />
                         <Button x:Name="DownButton" Content="Nach unten" Margin="0,0,12,0" Click="Down_Click" />
                         <Button x:Name="ReinstallButton" Content="Neu installieren" Margin="0,0,12,0" Click="Reinstall_Click" />
-                        <Button x:Name="RemoveButton" Content="Entfernen" Click="Remove_Click" />
+                        <Button x:Name="RemoveButton" Content="Entfernen" Margin="0,0,12,0" Click="Remove_Click" />
+                        <Button x:Name="PageButton" Content="Nexus-Seite" Click="Page_Click" />
                     </WrapPanel>
                     <TextBlock Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,12,0,0"
                                Text="Enthalten zwei Mods dieselbe Datei, gilt die der Mod, die weiter unten steht." />

@@ -95,6 +95,9 @@ public sealed class ModLibrary
 
     public IReadOnlyList<Mod> Mods => _mods;
 
+    /// <summary>Zählt jede Änderung, damit andere ihre Zwischenstände verwerfen können.</summary>
+    internal int Changes { get; private set; }
+
     public string FileOf(Mod mod, string target) => Path.Combine(_root, mod.Id, "files", target);
 
     /// <summary>Entpackt eine geprüfte Mod in die Ablage. Bricht etwas ab, bleibt nichts zurück.</summary>
@@ -190,6 +193,7 @@ public sealed class ModLibrary
             {
                 Directory.Move(staging, Path.Combine(_root, id));
                 _mods.Add(mod);
+                Changes++;
             }
             else
             {
@@ -215,11 +219,13 @@ public sealed class ModLibrary
         {
             Directory.Move(staging, folder);
             _mods[index] = mod;
+            Changes++;
             apply?.Invoke();
         }
         catch
         {
             _mods[index] = old;
+            Changes++;
             if (Directory.Exists(folder))
             {
                 Directory.Move(folder, staging);
@@ -255,6 +261,7 @@ public sealed class ModLibrary
         var trash = Path.Combine(_root, StagingPrefix + mod.Id);
         Directory.Move(Path.Combine(_root, mod.Id), trash);
         _mods.Remove(mod);
+        Changes++;
         TryDelete(trash);
     }
 
@@ -279,7 +286,7 @@ public sealed class ModLibrary
         }
     }
 
-    private static string HashOf(string file)
+    internal static string HashOf(string file)
     {
         using var stream = File.OpenRead(file);
         return Convert.ToHexString(SHA256.HashData(stream));

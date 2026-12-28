@@ -13,6 +13,7 @@ public partial class MainWindow : Window
 {
     private AppSettings _settings = AppSettings.Load(AppSettings.DefaultFile);
     private readonly GameSession _session = new();
+    private readonly NexusService _nexus;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private GameInstallation? _game;
     private ProfileStore? _profiles;
@@ -23,9 +24,12 @@ public partial class MainWindow : Window
 
     private DateTime _startedUtc;
 
-    public MainWindow()
+    public MainWindow(NexusService nexus)
     {
         InitializeComponent();
+        _nexus = nexus;
+        nexus.Downloads.Changed += () => Dispatcher.BeginInvoke(ShowDownloads);
+        ShowDownloads();
         LoadArtwork();
         ShowSound();
         ShowGame();
@@ -40,6 +44,58 @@ public partial class MainWindow : Window
         WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
+
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (_nexus.Downloads.IsBusy)
+        {
+            e.Cancel = new ConfirmDialog(
+                "Download läuft", "NordCore lädt gerade noch von Nexus. Trotzdem beenden?",
+                "Der Download geht dann verloren und muss auf der Nexus-Seite neu gestartet werden.", "Beenden") { Owner = this }.ShowDialog() != true;
+        }
+
+        if (!e.Cancel)
+        {
+            _nexus.Downloads.CancelAll();
+        }
+    }
+
+    /// <summary>Ein weiterer Start von NordCore: nach vorn holen und einen Nexus-Link übernehmen.</summary>
+    public void Receive(string? link)
+    {
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+        }
+
+        Activate();
+        if (link is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _ = _nexus.Downloads.Add(NexusLink.Parse(link));
+            MessageText.Text = "Nexus-Download angenommen. Du findest ihn unter „Downloads“.";
+        }
+        catch (InvalidDataException e)
+        {
+            MessageText.Text = e.Message;
+            return;
+        }
+
+        // Ist schon ein Fenster offen, zählt dort der Knopf „Downloads“ mit.
+        if (OwnedWindows.Count == 0 && IsEnabled && _game is not null && _session.State == GameState.Idle)
+        {
+            Dispatcher.BeginInvoke(() => Downloads_Click(this, new RoutedEventArgs()));
+        }
+    }
+
+    private void ShowDownloads() => DownloadsButton.Content = DownloadsDialog.ButtonText(_nexus.Downloads);
+
+    private void Downloads_Click(object sender, RoutedEventArgs e) => OpenManager((manager, _) => new DownloadsDialog(manager, _nexus));
 
     // Maximierte Fenster ragen unter Windows ein Stück über den Bildschirm hinaus.
     protected override void OnStateChanged(EventArgs e)
@@ -84,7 +140,7 @@ public partial class MainWindow : Window
         if (_game is null)
         {
             // Nicht still auf eine andere Installation wechseln.
-            MessageText.Text = $"Der gespeicherte Spielordner ist nicht mehr gültig. {error}";
+            MessageText.Text = $"Der gespeicherte Spielordner ist nicht mehr gültig. {error} Du kannst ihn unter „Optionen“ ändern.";
         }
     }
 
@@ -204,7 +260,7 @@ public partial class MainWindow : Window
         Dispatcher.BeginInvoke(() => OpenMods(files));
     }
 
-    private void OpenMods(IReadOnlyList<string> archives) => OpenManager((manager, profile) => new ModsDialog(manager, profile, archives));
+    private void OpenMods(IReadOnlyList<string> archives) => OpenManager((manager, profile) => new ModsDialog(manager, _nexus, profile, archives));
 
     private void Tools_Click(object sender, RoutedEventArgs e) => OpenManager((manager, profile) => new ToolsDialog(manager, profile));
 
@@ -226,6 +282,8 @@ public partial class MainWindow : Window
             var dialog = create(ModManager.Open(_game, _profiles), $"Profil: {_profiles.Active.Name}");
             dialog.Owner = this;
             dialog.ShowDialog();
+            // Aus einer Mod-Liste kann ein neues Profil entstanden sein.
+            ShowProfile();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
         {
@@ -308,25 +366,9 @@ public partial class MainWindow : Window
         return MessageText.Text.Length == 0;
     }
 
-    private void Graphics_Click(object sender, RoutedEventArgs e)
-    {
-        if (_game is null || !RequireGameSettings())
-        {
-            return;
-        }
-
-        try
-        {
-            var settings = GraphicsSettings.Load(
-                _game.Folder, GraphicsSettings.SettingsFolder(_game.Store), DisplayModes.Primary());
-            new GraphicsDialog(settings) { Owner = this }.ShowDialog();
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
-        {
-            Log.Write($"Grafikoptionen nicht lesbar: {ex}");
-            MessageText.Text = $"Die Grafikoptionen konnten nicht gelesen werden: {ex.Message}";
-        }
-    }
+    private GraphicsSettings? LoadGraphics() => _game is not null && GraphicsSettings.Exist(GraphicsSettings.SettingsFolder(_game.Store))
+        ? GraphicsSettings.Load(_game.Folder, GraphicsSettings.SettingsFolder(_game.Store), DisplayModes.Primary())
+        : null;
 
     private void UpdateSession()
     {
@@ -421,16 +463,24 @@ public partial class MainWindow : Window
             _ => "Spielen",
         };
         PlayButton.IsEnabled = _game is not null && _session.State == GameState.Idle;
-        GraphicsButton.IsEnabled = _game is not null;
         ProfilesButton.IsEnabled = _game is not null;
-        ModsButton.IsEnabled = ToolsButton.IsEnabled = _game is not null;
+        ModsButton.IsEnabled = DownloadsButton.IsEnabled = ToolsButton.IsEnabled = _game is not null;
         ProfilePicker.IsEnabled = _session.State == GameState.Idle;
         SelectionPanel.IsEnabled = _session.State == GameState.Idle;
     }
 
-    private void Scan_Click(object sender, RoutedEventArgs e) => ScanForGame();
+    private void Options_Click(object sender, RoutedEventArgs e)
+    {
+        string Report(Action action)
+        {
+            action();
+            return MessageText.Text;
+        }
 
-    private void Browse_Click(object sender, RoutedEventArgs e)
+        new OptionsDialog(() => _game, LoadGraphics, () => Report(ScanForGame), () => Report(BrowseForGame), _nexus) { Owner = this }.ShowDialog();
+    }
+
+    private void BrowseForGame()
     {
         var dialog = new OpenFolderDialog { Title = "Skyrim-Ordner auswählen (enthält SkyrimSE.exe)" };
         if (dialog.ShowDialog(this) != true)
@@ -455,7 +505,7 @@ public partial class MainWindow : Window
         {
             MessageText.Text = GameScanner.HasLegendaryEdition()
                 ? "Gefunden wurde nur Skyrim Legendary Edition (LE) von 2011. NordCore unterstützt Special Edition (SE) und Anniversary Edition (AE)."
-                : "Skyrim wurde bei Steam und GOG nicht gefunden. Bitte wähle den Ordner selbst aus.";
+                : "Skyrim wurde bei Steam und GOG nicht gefunden. Wähle den Ordner unter „Optionen“ selbst aus.";
             return;
         }
 
