@@ -134,6 +134,28 @@ public sealed class ModManagerTests : IDisposable
     }
 
     [Fact]
+    public void Importierte_Abhaengigkeiten_werden_mit_eingeschaltet()
+    {
+        var manager = Open();
+        var basis = Import(manager, "Basis", ("Basis.esp", Plugin(false)));
+        var mitte = Import(manager, "Mitte", ("Mitte.esp", Plugin(false, "Basis.esp")));
+        var andere = Import(manager, "Andere", ("Andere.esp", Plugin(false)));
+        var patch = Import(manager, "Patch", ("Patch.esp", Plugin(false, "Skyrim.esm", "mitte.esp")));
+
+        Assert.Equal([mitte, basis], manager.SetEnabled(patch, true));
+        Assert.False(manager.Mods.Single(entry => entry.Mod == andere).Enabled);
+        Assert.EndsWith("*Basis.esp\r\n*Mitte.esp\r\n*Patch.esp\r\n", File.ReadAllText(_plugins));
+        Assert.Empty(manager.SetEnabled(andere, true));
+
+        // Fehlt auf einer Stufe etwas ganz, bleibt alles, wie es war.
+        manager.SetEnabled(patch, false);
+        manager.SetEnabled(mitte, false);
+        manager.Remove(basis);
+        Assert.Contains("Basis.esp", Assert.Throws<InvalidDataException>(() => manager.SetEnabled(patch, true)).Message);
+        Assert.Equal([andere], manager.Mods.Where(entry => entry.Enabled).Select(entry => entry.Mod));
+    }
+
+    [Fact]
     public void Profile_haben_eigene_Mods()
     {
         var profiles = Profiles();

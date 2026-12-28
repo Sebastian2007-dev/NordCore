@@ -223,3 +223,7 @@ Programme (`.exe`) unter `SKSE/Plugins` übernimmt NordCore jetzt, alle anderen 
 ## 2026-12-28: Neue Profile beginnen ohne Mods
 
 Ein neues Profil übernimmt Grafik- und Spieleinstellungen, aber alle Mods sind aus. Nur Werkzeuge wie SKSE bleiben an. Wer dieselben Mods will, nimmt „Kopieren“. Das neue Profil ist sofort aktiv, unter „Optionen“ lässt sich das abschalten.
+
+## 2026-12-28: Abhängigkeiten mit einschalten
+
+Braucht eine Mod andere, die schon importiert, aber aus sind, schaltet NordCore sie mit ein und nennt sie. Das gilt für benötigte Plugins, andere `.skmod`-Mods und SKSE, auch über mehrere Stufen. Beim Ausschalten bleiben sie an, denn sie können auch für sich gewollt sein.

@@ -258,7 +258,7 @@ public partial class ToolsDialog : ManagerDialog
     {
         if (Selected.Mod is var (mod, enabled))
         {
-            Change(mod, () => Manager.SetEnabled(mod, !enabled));
+            SetEnabled(mod, mod, !enabled);
         }
     }
 
@@ -271,7 +271,7 @@ public partial class ToolsDialog : ManagerDialog
         // Schon importiert, nur in diesem Profil noch aus.
         if (Manager.Mods.FirstOrDefault(entry => entry.Mod.IsBodyBase) is { } body)
         {
-            Change(body.Mod, () => Manager.SetEnabled(body.Mod, true));
+            SetEnabled(body.Mod, body.Mod, true);
         }
         else
         {

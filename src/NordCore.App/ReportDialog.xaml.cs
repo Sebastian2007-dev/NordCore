@@ -41,7 +41,7 @@ public partial class ReportDialog : ManagerDialog
             {
                 var button = new Button { Content = entry.Enabled ? "Ausschalten" : "Einschalten", VerticalAlignment = VerticalAlignment.Center };
                 AutomationProperties.SetName(button, $"{entry.Mod.Name} {button.Content}");
-                button.Click += (_, _) => Change(entry.Mod, () => Manager.SetEnabled(entry.Mod, !entry.Enabled));
+                button.Click += (_, _) => SetEnabled(entry.Mod, entry.Mod, !entry.Enabled);
                 DockPanel.SetDock(button, Dock.Right);
                 row.Children.Add(button);
             }

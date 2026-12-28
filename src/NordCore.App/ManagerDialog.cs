@@ -85,7 +85,7 @@ public abstract class ManagerDialog(ModManager manager) : Window
 
             if (dialog.EnableAfterImport)
             {
-                Change(mod, () => Manager.SetEnabled(mod, true), ShowPlace);
+                SetEnabled(mod, mod, true, ShowPlace);
             }
             else
             {
@@ -149,6 +149,21 @@ public abstract class ManagerDialog(ModManager manager) : Window
         {
             Change(null, () => Manager.Remove(mod));
         }
+    }
+
+    /// <summary>Schaltet eine Mod um und nennt, was dafür mit eingeschaltet wurde.</summary>
+    protected void SetEnabled(Mod selected, Mod mod, bool enabled, Action? next = null)
+    {
+        IReadOnlyList<Mod> needed = [];
+        Change(selected, () => needed = Manager.SetEnabled(mod, enabled), () =>
+        {
+            next?.Invoke();
+            if (needed.Count > 0)
+            {
+                var names = string.Join(", ", needed.Select(other => $"„{other.Name}“"));
+                ErrorBlock.Text = $"{names} {(needed.Count == 1 ? "ist" : "sind")} jetzt auch an, denn „{mod.Name}“ braucht das. {ErrorBlock.Text}".TrimEnd();
+            }
+        });
     }
 
     // Bei großen Mods dauert das Einsetzen, die Oberfläche soll dabei nicht einfrieren.

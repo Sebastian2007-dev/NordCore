@@ -288,14 +288,58 @@ public sealed class ModManager
     }
 
     /// <summary>Schaltet eine Mod im aktiven Profil um. Schlägt es fehl, gilt wieder der bisherige Stand.</summary>
-    public void SetEnabled(Mod mod, bool enabled)
+    /// <returns>Was dafür mit eingeschaltet wurde, weil die Mod es braucht.</returns>
+    public IReadOnlyList<Mod> SetEnabled(Mod mod, bool enabled)
     {
+        var needed = enabled ? NeededBy(mod) : [];
         // Jedes Werkzeug kann es nur einmal geben, ein neues löst das alte ab.
         Change(Mods.Select(entry =>
             entry.Mod.Id == mod.Id ? entry with { Enabled = enabled }
+            : needed.Contains(entry.Mod) ? entry with { Enabled = true }
             : enabled && ((mod.IsSkse && entry.Mod.IsSkse) || (mod.IsEnb && entry.Mod.IsEnb) || (mod.IsAddressLibrary && entry.Mod.IsAddressLibrary)) ? entry with { Enabled = false }
             : entry).ToList());
-        Log.Write($"Mod {(enabled ? "aktiviert" : "deaktiviert")}: {mod.Name}, Profil {_profiles.Active.Name}");
+        Log.Write($"Mod {(enabled ? "aktiviert" : "deaktiviert")}: {mod.Name}, Profil {_profiles.Active.Name}{(needed.Count == 0 ? "" : $", dafür auch {string.Join(", ", needed.Select(other => other.Name))}")}");
+        return needed;
+    }
+
+    // Importierte, aber ausgeschaltete Mods, ohne die diese nicht läuft, auch über mehrere Stufen. Was gar nicht da ist, meldet danach die Prüfung.
+    private List<Mod> NeededBy(Mod mod)
+    {
+        var off = Mods.Where(entry => !entry.Enabled && entry.Mod.Id != mod.Id).Select(entry => entry.Mod).ToList();
+        var active = Mods.Where(entry => entry.Enabled).Select(entry => entry.Mod).Append(mod).ToList();
+        var available = _deployer.ForeignPlugins().Concat(active.SelectMany(NamesOf)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var skse = active.Any(other => other.IsSkse);
+        var result = new List<Mod>();
+        var open = new Queue<Mod>([mod]);
+
+        void Add(Mod other)
+        {
+            result.Add(other);
+            off.Remove(other);
+            available.UnionWith(NamesOf(other));
+            skse |= other.IsSkse;
+            open.Enqueue(other);
+        }
+
+        while (open.TryDequeue(out var current))
+        {
+            foreach (var need in current.Plugins.SelectMany(plugin => plugin.Masters).Concat(current.Package?.Needs ?? []))
+            {
+                if (!available.Contains(need) && off.FindLast(other => NamesOf(other).Contains(need, StringComparer.OrdinalIgnoreCase)) is { } other)
+                {
+                    Add(other);
+                }
+            }
+
+            if (current.NeedsSkse && !skse && off.FindLast(other => other.IsSkse && IsFittingSkse(other)) is { } loader)
+            {
+                Add(loader);
+            }
+        }
+
+        return result;
+
+        static IEnumerable<string> NamesOf(Mod mod) => mod.Plugins.Select(plugin => plugin.Name).Concat(mod.Package is { } package ? [package.Id] : []);
     }
 
     /// <summary>Verschiebt eine Mod um eine Stelle: -1 nach oben, 1 nach unten.</summary>

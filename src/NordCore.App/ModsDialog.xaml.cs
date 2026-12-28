@@ -113,7 +113,7 @@ public partial class ModsDialog : ManagerDialog
         var (mod, enabled) = entry;
         var toggle = new CheckBox { IsChecked = enabled, Style = (Style)FindResource("RowSwitchStyle"), ToolTip = enabled ? "Ausschalten" : "Einschalten" };
         System.Windows.Automation.AutomationProperties.SetName(toggle, $"{mod.Name} aktiv");
-        toggle.Click += (_, _) => Change(mod, () => Manager.SetEnabled(mod, !enabled));
+        toggle.Click += (_, _) => SetEnabled(mod, mod, !enabled);
         var row = new DockPanel();
         row.Children.Add(toggle);
         void Mark(string text, string brush)
@@ -277,7 +277,7 @@ public partial class ModsDialog : ManagerDialog
                 }
                 else
                 {
-                    Change(mod, () => Manager.SetEnabled(imported, true));
+                    SetEnabled(mod, imported, true);
                 }
             };
             DockPanel.SetDock(button, Dock.Right);
@@ -444,7 +444,7 @@ public partial class ModsDialog : ManagerDialog
     private void Enabled_Click(object sender, RoutedEventArgs e)
     {
         var (mod, enabled) = Selected;
-        Change(mod, () => Manager.SetEnabled(mod, !enabled));
+        SetEnabled(mod, mod, !enabled);
     }
 
     private void Up_Click(object sender, RoutedEventArgs e) => MoveSelected(-1);
