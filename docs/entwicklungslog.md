@@ -123,3 +123,10 @@ Nach jeder Sitzung kurz notieren: Was funktioniert, was ist offen, womit geht es
 - **Alte Animationen:** NordCore wandelt sie jetzt selbst um. Geprüft an einer Mod, die es für beide Spiele gibt: 1855 von 1855 Animationen und Skeletten sind Byte für Byte gleich mit der fertigen Fassung für die Special Edition.
 - **Offen:** Umgewandelte Animationen im echten Spiel ansehen. 11 Verhaltensdateien derselben Mod fehlen noch. Das Aktivieren derselben Mod dauerte in einem Probe-Ordner rund eine Minute, das Herausnehmen eine halbe. 113 von 6550 alten Modellen derselben Mod ließen sich nicht umwandeln, fast alle wegen Partikeln.
 - **Nächste Quest:** alte BSA-Archive auspacken.
+
+## 2026-12-28: Göttermodus und ein Fehler, der alle Skripte lahmlegte
+
+- **Behoben:** Im echten Spiel wurde NordCores Teil geladen, aber kein Skript lief an. Skyrim meldet „Daten geladen“ in einem anderen Thread als „neues Spiel“, und die Mods waren nur im ersten bekannt. Jetzt kommen Meldungen in eine Warteschlange, die der Hauptthread abarbeitet.
+- **Neu:** [Göttermodus](../examples/GodMode), die erste `.skmod` mit Skript und eigenem Plugin. Unendlich Leben, Ausdauer und Magicka sowie der Zauber „Todesblitz“. `tools/build-god-mode.py` baut Plugin und Archiv ohne Creation Kit.
+- **Offen:** Beides ist noch nicht im echten Spiel bestätigt. Unsterbliche Figuren gehen beim Todesblitz nur in die Knie, so schützt Skyrim wichtige Quests.
+- **Nächste Quest:** Göttermodus und Bounty Hunter im Spiel prüfen.

@@ -31,9 +31,9 @@ public sealed class ScriptRuntimeTests : IDisposable
 
     private static string Root([System.Runtime.CompilerServices.CallerFilePath] string file = "") => Path.GetFullPath(Path.Combine(file, "..", "..", ".."));
 
-    private static Mod AddExample(ModManager manager)
+    private static Mod AddExample(ModManager manager, string example = "BountyHunter")
     {
-        using var archive = ModArchive.Open(Path.Combine(Root(), "examples", "BountyHunter.skmod"));
+        using var archive = ModArchive.Open(Path.Combine(Root(), "examples", example + ".skmod"));
         var analysis = ModAnalysis.Of(archive);
         Assert.Null(analysis.Problem);
         Assert.Empty(analysis.Skipped);
@@ -70,15 +70,23 @@ public sealed class ScriptRuntimeTests : IDisposable
         Marshal.FreeHGlobal(other);
     }
 
-    [Fact]
-    public void Beispiel_im_Archiv_entspricht_dem_Ordner()
+    [Theory]
+    [InlineData("BountyHunter")]
+    [InlineData("GodMode")]
+    public void Beispiel_im_Archiv_entspricht_dem_Ordner(string example)
     {
-        using var archive = ModArchive.Open(Path.Combine(Root(), "examples", "BountyHunter.skmod"));
-        var folder = Path.Combine(Root(), "examples", "BountyHunter");
+        using var archive = ModArchive.Open(Path.Combine(Root(), "examples", example + ".skmod"));
+        var folder = Path.Combine(Root(), "examples", example);
         Assert.Equal(Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Select(file => Path.GetRelativePath(folder, file).Replace('\\', '/')).Order(),
             archive.Files.Select(file => file.Path).Order());
         foreach (var file in archive.Files)
         {
+            if (file.Path.EndsWith(".esp"))
+            {
+                Assert.Equal(File.ReadAllBytes(Path.Combine(folder, file.Path)), archive.Read(file.Path));
+                continue;
+            }
+
             Assert.Equal(File.ReadAllText(Path.Combine(folder, file.Path)).ReplaceLineEndings(), System.Text.Encoding.UTF8.GetString(archive.Read(file.Path)).ReplaceLineEndings());
         }
     }
@@ -99,6 +107,20 @@ public sealed class ScriptRuntimeTests : IDisposable
         manager.SetEnabled(mod, false);
         Assert.False(File.Exists(Deployed(Dll)));
         Assert.True(File.Exists(Deployed("textures/a.dds")));
+    }
+
+    [Fact]
+    public void Goettermodus_bringt_Skript_und_Plugin_mit()
+    {
+        var manager = Manager(Supported);
+        File.WriteAllBytes(Deployed("Skyrim.esm"), Plugin(master: true));
+        var mod = AddExample(manager, "GodMode");
+        Assert.Equal("Göttermodus", mod.Name);
+        Assert.True(File.Exists(Deployed("GodMode.esp")));
+        Assert.True(File.Exists(Deployed("NordCore/Mods/god-mode/main.lua")));
+        Assert.Contains("*GodMode.esp", File.ReadAllLines(Path.Combine(_temp, "plugins", "Plugins.txt")));
+        manager.SetEnabled(mod, false);
+        Assert.False(File.Exists(Deployed("GodMode.esp")));
     }
 
     [Fact]

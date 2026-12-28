@@ -15,7 +15,7 @@ on("death", function(event)
 end)
 ```
 
-Mehr braucht eine Mod nicht. Wie es geht, steht in der [Anleitung für .skmod](docs/skmod.md), ein fertiges Beispiel ist [Bounty Hunter](examples/BountyHunter).
+Mehr braucht eine Mod nicht. Wie es geht, steht in der [Anleitung für .skmod](docs/skmod.md), fertige Beispiele sind [Bounty Hunter](examples/BountyHunter) und [Göttermodus](examples/GodMode).
 
 ## Bauen und starten
 

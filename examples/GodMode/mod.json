@@ -1,0 +1,9 @@
+{
+  "skmod": 1,
+  "id": "god-mode",
+  "name": "Göttermodus",
+  "version": "1.0",
+  "author": "NordCore",
+  "description": "Unendlich Leben, Ausdauer und Magicka. Dazu der Zauber „Todesblitz“, der mit einem Treffer tötet.",
+  "needs": ["skse"]
+}

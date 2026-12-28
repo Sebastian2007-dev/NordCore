@@ -4,6 +4,7 @@
 *.dll binary
 *.exe binary
 *.skmod binary
+*.esp binary
 *.png binary
 *.ico binary
 *.zip binary

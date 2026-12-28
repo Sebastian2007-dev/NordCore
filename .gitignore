@@ -489,3 +489,5 @@ $RECYCLE.BIN/
 *.esm
 *.esl
 *.bsa
+# Eigene Beispiele
+!/examples/**/*.esp

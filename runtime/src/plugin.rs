@@ -3,13 +3,12 @@
 use crate::mods::{EVENTS, Game, Host, ModStatus, Target, Value};
 use crate::papyrus::Papyrus;
 use crate::report::Report;
-use std::cell::RefCell;
 use std::ffi::{c_char, c_void};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::ptr::null_mut;
 use std::rc::Rc;
-use std::sync::Mutex;
+use std::sync::{Mutex, TryLockError};
 use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
@@ -104,6 +103,10 @@ const DATA_LOADED: u32 = 8;
 
 /// Kommt aus beliebigen Threads und wird im Hauptthread abgearbeitet.
 enum Incoming {
+    /// Ein Spielstand ist geladen oder ein neues Spiel beginnt.
+    Start,
+    /// Gleich wird ein anderer Spielstand geladen.
+    Stop,
     Event(usize, Vec<(&'static str, Value)>),
     Reply(u64, Value),
 }
@@ -123,10 +126,13 @@ struct Runtime {
     saved: Vec<ModStatus>,
 }
 
-thread_local! {
-    // Nur der Hauptthread des Spiels legt das an, in anderen bleibt es leer.
-    static RUNTIME: RefCell<Option<Runtime>> = const { RefCell::new(None) };
-}
+/// Skyrim meldet „Daten geladen“ aus einem Ladethread, die Aufträge laufen danach im Hauptthread.
+struct Movable(Runtime);
+
+// SAFETY: Nichts darin hängt an einem bestimmten Thread, und alle Verweise darauf liegen hinter derselben Sperre.
+unsafe impl Send for Movable {}
+
+static RUNTIME: Mutex<Option<Movable>> = Mutex::new(None);
 
 struct SkyrimGame {
     papyrus: Papyrus,
@@ -148,6 +154,14 @@ fn push(item: Incoming) {
     if queue.len() < MAX_QUEUE {
         queue.push(item);
     }
+}
+
+/// Alles, was noch aus dem bisherigen Spielstand wartet, gilt nicht mehr.
+fn restart(item: Incoming) {
+    WANTED.store(0, Ordering::Release);
+    let mut queue = INCOMING.lock().unwrap_or_else(|error| error.into_inner());
+    queue.clear();
+    queue.push(item);
 }
 
 fn take() -> Vec<Incoming> {
@@ -191,29 +205,10 @@ extern "system" fn on_message(message: *const Message) {
     let kind = unsafe { (*message).kind };
     guarded(|| match kind {
         DATA_LOADED => prepare(),
-        BEFORE_LOAD => with_runtime(|runtime| {
-            runtime.playing = false;
-            runtime.host.stop();
-            WANTED.store(0, Ordering::Release);
-        }),
+        BEFORE_LOAD => restart(Incoming::Stop),
         // Nach einem misslungenen Laden geht das alte Spiel weiter, die Mods beginnen auch dann neu.
-        AFTER_LOAD | NEW_GAME => with_runtime(|runtime| {
-            take();
-            runtime.playing = true;
-            runtime.host.start();
-            runtime.update();
-        }),
+        AFTER_LOAD | NEW_GAME => restart(Incoming::Start),
         _ => {}
-    });
-}
-
-fn with_runtime(action: impl FnOnce(&mut Runtime)) {
-    RUNTIME.with(|cell| {
-        if let Ok(mut runtime) = cell.try_borrow_mut()
-            && let Some(runtime) = runtime.as_mut()
-        {
-            action(runtime);
-        }
     });
 }
 
@@ -242,7 +237,7 @@ fn prepare() {
     }
     let mut runtime = Runtime { host, game, playing: false, problem, saved: Vec::new() };
     runtime.save();
-    RUNTIME.with(|cell| *cell.borrow_mut() = Some(runtime));
+    *RUNTIME.lock().unwrap_or_else(|error| error.into_inner()) = Some(Movable(runtime));
     if has_mods {
         std::thread::spawn(|| loop {
             std::thread::sleep(TICK);
@@ -257,17 +252,24 @@ fn prepare() {
 
 impl Runtime {
     fn tick(&mut self) {
-        if !self.playing {
-            return;
-        }
         for item in take() {
             match item {
+                Incoming::Start => {
+                    self.playing = true;
+                    self.host.start();
+                }
+                Incoming::Stop => {
+                    self.playing = false;
+                    self.host.stop();
+                }
                 Incoming::Event(event, fields) => self.host.event(EVENTS[event], &fields),
                 Incoming::Reply(id, value) => self.host.reply(id, value),
             }
         }
-        self.host.tick(Instant::now());
-        self.update();
+        if self.playing {
+            self.host.tick(Instant::now());
+            self.update();
+        }
     }
 
     fn update(&mut self) {
@@ -294,7 +296,17 @@ struct Task {
 static TASK: Task = Task { table: &[run_task, dispose_task] };
 
 extern "system" fn run_task(_: *const Task) {
-    guarded(|| with_runtime(Runtime::tick));
+    guarded(|| {
+        // Nie warten: Der andere Thread könnte seinerseits auf das Spiel warten. Der nächste Auftrag holt es nach.
+        let mut runtime = match RUNTIME.try_lock() {
+            Ok(runtime) => runtime,
+            Err(TryLockError::Poisoned(error)) => error.into_inner(),
+            Err(TryLockError::WouldBlock) => return,
+        };
+        if let Some(Movable(runtime)) = runtime.as_mut() {
+            runtime.tick();
+        }
+    });
     TICK_WAITING.store(false, Ordering::Release);
 }
 
@@ -377,4 +389,51 @@ unsafe extern "system" {
 #[link(name = "shell32")]
 unsafe extern "system" {
     fn SHGetFolderPathW(window: *mut c_void, folder: i32, token: *mut c_void, flags: u32, path: *mut u16) -> i32;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn send(kind: u32) {
+        on_message(&Message { sender: std::ptr::null(), kind, length: 0, data: std::ptr::null() });
+    }
+
+    /// So war es im echten Spiel: Geladen wird in einem Thread, gespielt in einem anderen.
+    #[test]
+    fn scripts_start_whatever_thread_reports() {
+        let folder = std::env::temp_dir().join(format!("nordcore-threads-{}", std::process::id()));
+        let example = folder.join("mods/a");
+        std::fs::create_dir_all(&example).unwrap();
+        std::fs::write(example.join("mod.json"), r#"{"skmod":1,"id":"a","name":"A"}"#).unwrap();
+        std::fs::write(example.join("main.lua"), r#"print("los") on("death", function() end)"#).unwrap();
+        let log = || std::fs::read_to_string(folder.join("NordCore.log")).unwrap();
+        let state = || std::fs::read_to_string(folder.join("NordCore.json")).unwrap();
+
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                let game = Rc::new(SkyrimGame { papyrus: unsafe { Papyrus::new(0, null_mut()) }, report: Report::create(&folder) });
+                let host = Host::load(&folder.join("mods"), game.clone());
+                let mut runtime = Runtime { host, game, playing: false, problem: None, saved: Vec::new() };
+                runtime.save();
+                *RUNTIME.lock().unwrap() = Some(Movable(runtime));
+            }).join().unwrap();
+            run_task(&TASK);
+            assert!(state().contains("ready"));
+
+            scope.spawn(|| send(NEW_GAME)).join().unwrap();
+            run_task(&TASK);
+            assert!(state().contains("running") && log().contains("a: los"));
+            assert_eq!(1, WANTED.load(Ordering::Acquire));
+
+            scope.spawn(|| send(BEFORE_LOAD)).join().unwrap();
+            assert_eq!(0, WANTED.load(Ordering::Acquire));
+            run_task(&TASK);
+            scope.spawn(|| send(AFTER_LOAD)).join().unwrap();
+            run_task(&TASK);
+            assert_eq!(2, log().matches("a: los").count());
+        });
+        *RUNTIME.lock().unwrap() = None;
+        let _ = std::fs::remove_dir_all(&folder);
+    }
 }

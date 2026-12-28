@@ -32,6 +32,8 @@ Hinein darf alles, was Skyrim-Mods heute können: Plugins, Texturen, Modelle, Pa
 
 Ein vollständiges Beispiel ist [Bounty Hunter](../examples/BountyHunter): Es zahlt dir für jeden besiegten Gegner Kopfgeld. Zum Ausprobieren gibt es die [fertige Datei](../examples/BountyHunter.skmod).
 
+Das zweite Beispiel, [Göttermodus](../examples/GodMode) ([fertige Datei](../examples/GodMode.skmod)), verbindet ein Skript mit einem Plugin: Du bist unverwundbar und bekommst einen eigenen Zauber.
+
 ## Aufbau
 
 ```
@@ -190,6 +192,19 @@ end)
 ```
 
 Vorsicht: Gibst du beim Ereignis `item` selbst einen Gegenstand, löst das wieder `item` aus. Prüfe also immer, worum es geht, sonst hört es nicht mehr auf.
+
+**Einen eigenen Zauber geben**
+
+Der Zauber selbst gehört in ein Plugin in `data`, zum Beispiel aus dem Creation Kit oder xEdit. Das Skript gibt ihn der Spielfigur, falls sie ihn noch nicht hat:
+
+```lua
+local spell = form(0x801, "GodMode.esp")
+
+if spell and not player:HasSpell(spell) then
+    player:AddSpell(spell, false)
+    notify("Du hast einen neuen Zauber gelernt.")
+end
+```
 
 **Ein Skript, das eine andere Mod nutzt, wenn sie da ist**
 

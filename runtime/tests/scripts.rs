@@ -124,6 +124,39 @@ fn bounty_hunter_pays_only_for_own_kills() {
 }
 
 #[test]
+fn god_mode_refills_and_gives_the_spell_once() {
+    let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples/GodMode");
+    let read = |name: &str| std::fs::read_to_string(example.join(name)).unwrap();
+    let files = [("god-mode/mod.json", &*read("mod.json")), ("god-mode/main.lua", &*read("scripts/main.lua"))];
+    let spell = Value::Form(0xFE00_0801);
+    // Zauber neu, schon bekannt, Plugin nicht aktiv
+    for (found, known) in [(spell.clone(), false), (spell.clone(), true), (Value::None, false)] {
+        let mut setup = Setup::new("god", &files);
+        setup.host.start();
+        assert_eq!(("Debug.SetGodMode".to_string(), vec![Value::Bool(true)]), { let call = &setup.game.calls.borrow()[0]; (call.0.clone(), call.1.clone()) });
+        setup.answer(Value::None);
+        setup.answer(found.clone());
+        if found != Value::None {
+            assert_eq!("14.HasSpell", setup.names()[2]);
+            setup.answer(Value::Bool(known));
+        }
+        let given = found != Value::None && !known;
+        assert_eq!(given, setup.names().contains(&"14.AddSpell".to_string()));
+        if given {
+            assert_eq!(vec![spell.clone(), Value::Bool(false)], setup.game.calls.borrow()[3].1);
+            setup.answer(Value::None);
+        }
+
+        setup.host.tick(after(2));
+        for value in ["Health", "Stamina", "Magicka"] {
+            assert_eq!(vec![Value::Text(value.into()), Value::Int(100_000)], setup.game.calls.borrow().last().unwrap().1);
+            setup.answer(Value::None);
+        }
+        setup.assert_running();
+    }
+}
+
+#[test]
 fn time_functions_wait() {
     let mut setup = Setup::script("time", r#"
         after(5, function() print("after") end)
@@ -277,6 +310,7 @@ fn documented_examples_work() {
             let value = match name.split('.').next_back().unwrap() {
                 "GetFormFromFile" => Value::Form(0x800),
                 "IsInCombat" => Value::Bool(true),
+                "HasSpell" => Value::Bool(false),
                 "GetCurrentGameTime" => Value::Float(1.5),
                 "GetLevel" | "GetItemCount" => Value::Int(0),
                 _ => Value::None,
