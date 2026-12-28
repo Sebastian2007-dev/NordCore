@@ -1,4 +1,4 @@
--- Unendlich Leben, Ausdauer und Magicka, dazu ein Zauber, der mit einem Treffer tötet.
+-- Unendlich Leben, Ausdauer und Magicka, dazu ein Dauerblitz, der sofort tötet.
 
 -- Skyrims eigener Göttermodus. Er steht nicht im Spielstand: Ohne diese Mod ist er nach einem Neustart weg.
 papyrus.Debug.SetGodMode(true)

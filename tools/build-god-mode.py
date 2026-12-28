@@ -1,7 +1,7 @@
 """Baut examples/GodMode/data/GodMode.esp und packt examples/GodMode.skmod.
 
 Zeigt nebenbei, wie wenig ein Zauber in Skyrim braucht: einen Effekt (MGEF) und den Zauber selbst (SPEL).
-Aussehen und Klang sind Verweise auf Skyrims eigenen Blitz, kopiert wird nichts.
+Aussehen und Klang sind Verweise auf Skyrims eigene Funken, kopiert wird nichts.
 """
 import struct
 import zipfile
@@ -14,10 +14,11 @@ MOD = EXAMPLES / "GodMode"
 EFFECT, SPELL = 0x01000800, 0x01000801
 DAMAGE = 1_000_000.0
 
-HOSTILE, DETRIMENTAL, NO_DURATION, NO_AREA = 0x1, 0x4, 0x200, 0x800
+HOSTILE, DETRIMENTAL, NO_AREA, KEEPS_VISUALS = 0x1, 0x4, 0x800, 0x1000
 COST_IS_FIXED, NOT_ABSORBED, IGNORES_RESISTANCE = 0x1, 0x80000, 0x100000
 HEALTH, DESTRUCTION, NOTHING = 24, 20, -1
-FIRE_AND_FORGET, AIMED = 1, 2
+# Wirkt, solange man die Taste hält, ohne Aufladen.
+CONCENTRATION, AIMED = 2, 2
 
 
 def field(kind, data):
@@ -40,12 +41,12 @@ def group(kind, records):
 
 effect_data = struct.pack(
     "<IfIiiHHIfIIIIffffIiIIIIiIIIfIfIIIIIIIff",
-    HOSTILE | DETRIMENTAL | NO_DURATION | NO_AREA, 0, 0, DESTRUCTION, NOTHING,  # Art, Grundkosten, -, Schule, Widerstand
+    HOSTILE | DETRIMENTAL | NO_AREA | KEEPS_VISUALS, 0, 0, DESTRUCTION, NOTHING,  # Art, Grundkosten, -, Schule, Widerstand
     0, 0, 0x057C68, 0, 0x057C67, 0,             # Licht, Nachwirkung, Trefferschimmer, Verzauberung
-    0, 0, 0.5, 0, 0, 0,                         # Mindestfertigkeit, Fläche, Zauberzeit, Nachwirkung, zweiter Wert
-    0, HEALTH, 0x058E9C, 0,                     # Art: Wert ändern; welcher Wert; Geschoss, Explosion
-    FIRE_AND_FORGET, AIMED, NOTHING,
-    0x058E9B, 0, 0x059ED9, 0, 0, 1,             # Hand, Treffer, Einschlag, Übung, beidhändig, Größe
+    0, 0, 0, 0, 0, 0,                           # Mindestfertigkeit, Fläche, Zauberzeit, Nachwirkung, zweiter Wert
+    0, HEALTH, 0x034190, 0,                     # Art: Wert ändern; welcher Wert; Geschoss, Explosion
+    CONCENTRATION, AIMED, NOTHING,
+    0x058E9B, 0, 0x038B05, 1.4, 0, 1,           # Hand, Treffer, Einschlag, Übung, beidhändig, Größe
     0, 0, 0, 0, 0, 0, 0, 0, 0)
 assert len(effect_data) == 152
 
@@ -54,8 +55,8 @@ effect = record(b"MGEF", EFFECT, [
     text(b"FULL", "Todesblitz"),
     field(b"MDOB", struct.pack("<I", 0x0435A5)),
     field(b"DATA", effect_data),
-    field(b"SNDD", struct.pack("<8I", 0, 0x03F208, 1, 0x03F20C, 2, 0x03F1F0, 3, 0x03F206)),
-    text(b"DNAM", "Ein Treffer, und das Ziel ist tot."),
+    field(b"SNDD", struct.pack("<6I", 0, 0x03F208, 3, 0x03F206, 4, 0x03F205)),
+    text(b"DNAM", "Ein Blitz ohne Ende. Wen er trifft, der ist tot."),
 ])
 spell = record(b"SPEL", SPELL, [
     text(b"EDID", "NordCoreDeathBolt"),
@@ -64,9 +65,9 @@ spell = record(b"SPEL", SPELL, [
     field(b"MDOB", struct.pack("<I", 0x09FA64)),
     field(b"ETYP", struct.pack("<I", 0x013F44)),  # in jeder Hand
     text(b"DESC", ""),
-    field(b"SPIT", struct.pack("<IIIfIIffI", 0, COST_IS_FIXED | NOT_ABSORBED | IGNORES_RESISTANCE, 0, 0.5, FIRE_AND_FORGET, AIMED, 0, 0, 0)),
+    field(b"SPIT", struct.pack("<IIIfIIffI", 0, COST_IS_FIXED | NOT_ABSORBED | IGNORES_RESISTANCE, 0, 0, CONCENTRATION, AIMED, 0, 0, 0)),
     field(b"EFID", struct.pack("<I", EFFECT)),
-    field(b"EFIT", struct.pack("<fII", DAMAGE, 0, 0)),
+    field(b"EFIT", struct.pack("<fII", DAMAGE, 0, 1)),
 ])
 # 0x200: belegt keinen der 254 Plätze für gewöhnliche Plugins. Anzahl: zwei Gruppen mit je einem Eintrag.
 header = record(b"TES4", 0, [

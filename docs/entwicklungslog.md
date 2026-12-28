@@ -136,3 +136,8 @@ Nach jeder Sitzung kurz notieren: Was funktioniert, was ist offen, womit geht es
 - **Anlass:** „Unlimited Fast Travel“ 1.4.1 von 2023 passt trotz „1.6.629 and newer“ nicht zu 1.7.104. SKSE hielt den Start mit einem Windows-Fenster an.
 - **Funktioniert:** NordCore warnt schon beim Import und lässt solche DLLs beim Einsetzen weg. Geprüft mit Tests und dem echten Archiv in einem Probe-Ordner.
 - **Offen:** Noch nicht mit einem echten Spielstart bestätigt.
+
+## 2026-12-28: Todesblitz als Dauerzauber
+
+- **Geändert:** Der Todesblitz im [Göttermodus](../examples/GodMode) (1.1) muss nicht mehr aufgeladen werden. Er wirkt wie Skyrims „Funken“, solange man die Taste hält. Aufbau, Geschoss und Klang sind mit der echten `Skyrim.esm` abgeglichen.
+- **Offen:** Noch nicht im echten Spiel ausprobiert.
