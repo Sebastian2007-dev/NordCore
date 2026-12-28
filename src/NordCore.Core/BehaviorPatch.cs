@@ -10,20 +10,20 @@ internal sealed record Clip(string Event, string File, bool Loop, float Speed);
 /// </summary>
 internal static class BehaviorPatch
 {
-    private const string Folder = "meshes/actors/character/";
-    private const string Moves = Folder + "behaviors/mt_behavior.hkx";
+    internal const string Folder = "meshes/actors/character/";
+    internal const string Moves = Folder + "behaviors/mt_behavior.hkx";
     private const string Master = Folder + "behaviors/0_master.hkx";
 
     private const string Model = "IdleWave";
-    private const int OwnStates = 0x4000_0000;
+    internal const int OwnStates = 0x4000_0000;
 
     // So liegen die Angaben in den Objekten der Special Edition.
-    private const int StringSize = 8, ReferenceSize = 8, EventSize = 4, TransitionSize = 72, StateSize = 120, ClipSize = 272;
-    private const int FirstArray = 16, AnimationNames = 48, EventInfos = 64;
-    private const int MachineStates = 144;
-    private const int StateGenerator = 88, StateName = 96, StateId = 104;
-    private const int ClipName = 56, ClipFile = 72, ClipTriggers = 80, ClipSpeed = 100, ClipMode = 114;
-    private const int TransitionEvent = 48, TransitionState = 60;
+    internal const int StringSize = 8, ReferenceSize = 8, EventSize = 4, TransitionSize = 72, StateSize = 120, ClipSize = 272;
+    internal const int FirstArray = 16, AnimationNames = 48, EventInfos = 64;
+    internal const int MachineStates = 144;
+    internal const int StateGenerator = 88, StateName = 96, StateId = 104;
+    internal const int ClipName = 56, ClipFile = 72, ClipTriggers = 80, ClipSpeed = 100, ClipMode = 114;
+    internal const int TransitionEvent = 48, TransitionState = 60;
 
     /// <summary>Diese Dateien ändert <see cref="Apply"/>.</summary>
     public static IReadOnlyList<string> Files { get; } = [Moves, Master, Folder + "characters/defaultmale.hkx", Folder + "characters female/defaultfemale.hkx"];
@@ -38,7 +38,7 @@ internal static class BehaviorPatch
         }
         else if (file == Master)
         {
-            AddEvents(image, clips);
+            AddEvents(image, clips.Select(clip => clip.Event));
         }
         else
         {
@@ -48,12 +48,12 @@ internal static class BehaviorPatch
         return image.Write();
     }
 
-    private static InvalidDataException Unknown() => new("Eine Mod hat Skyrims Bewegungen so verändert, dass NordCore keine eigenen ergänzen kann.");
+    internal static InvalidDataException Unknown() => new("Eine Mod hat Skyrims Bewegungen so verändert, dass NordCore keine eigenen ergänzen kann.");
 
-    private static int Single(HavokImage image, string type) => image.Objects(type).ToList() is [var one] ? one : throw Unknown();
+    internal static int Single(HavokImage image, string type) => image.Objects(type).ToList() is [var one] ? one : throw Unknown();
 
     // Liefert zu jedem Namen seine Nummer in der Liste.
-    private static List<int> AddNames(HavokImage image, int array, IEnumerable<string> names)
+    internal static List<int> AddNames(HavokImage image, int array, IEnumerable<string> names)
     {
         var known = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         foreach (var (index, item) in image.Items(array, StringSize).Index())
@@ -73,7 +73,7 @@ internal static class BehaviorPatch
         return wanted.Select(name => known[name]).ToList();
     }
 
-    private static List<int> AddEvents(HavokImage image, IReadOnlyList<Clip> clips)
+    internal static List<int> AddEvents(HavokImage image, IEnumerable<string> events)
     {
         var names = Single(image, "hkbBehaviorGraphStringData") + FirstArray;
         var infos = Single(image, "hkbBehaviorGraphData") + EventInfos;
@@ -83,7 +83,7 @@ internal static class BehaviorPatch
             throw Unknown();
         }
 
-        var numbers = AddNames(image, names, clips.Select(clip => clip.Event));
+        var numbers = AddNames(image, names, events);
         image.Extend(infos, EventSize, image.Items(names, StringSize).Count - before);
         return numbers;
     }
@@ -101,18 +101,13 @@ internal static class BehaviorPatch
             .SelectMany(array => image.Items(array + FirstArray, TransitionSize).Select((item, index) => (Array: array, Index: index, Item: item)))
             .Where(entry => image.Int(entry.Item + TransitionEvent) == number && image.Int(entry.Item + TransitionState) == image.Int(state + StateId)).ToList() is [var one] ? one : throw Unknown();
 
-        var events = AddEvents(image, clips);
+        var events = AddEvents(image, clips.Select(clip => clip.Event));
         var states = image.Extend(machine + MachineStates, ReferenceSize, clips.Count);
         var transitions = image.Extend(way.Array + FirstArray, TransitionSize, clips.Count);
         var model = image.Items(way.Array + FirstArray, TransitionSize)[way.Index];
         foreach (var (index, clip) in clips.Index())
         {
-            var id = OwnStates | (int)(Hash(clip.Event) & (OwnStates - 1));
-            while (!used.Add(id))
-            {
-                id = OwnStates | ((id + 1) & (OwnStates - 1));
-            }
-
+            var id = NewId(used, clip.Event);
             var play = image.Clone(generator, ClipSize);
             image.SetText(play + ClipName, clip.Event);
             image.SetText(play + ClipFile, clip.File);
@@ -133,6 +128,17 @@ internal static class BehaviorPatch
             image.Set(transitions[index] + TransitionEvent, events[index]);
             image.Set(transitions[index] + TransitionState, id);
         }
+    }
+
+    internal static int NewId(HashSet<int> used, string name)
+    {
+        var id = OwnStates | (int)(Hash(name) & (OwnStates - 1));
+        while (!used.Add(id))
+        {
+            id = OwnStates | ((id + 1) & (OwnStates - 1));
+        }
+
+        return id;
     }
 
     // Bleibt für dieselbe Bewegung immer gleich, denn Spielstände merken sich die Nummer.

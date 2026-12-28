@@ -85,9 +85,18 @@ public sealed class ModManager
     public bool AnimationsOutdated =>
         NeedsAnimations && _animations is { } builder && builder.Find(_profiles.Active.Id, FilesOf(Mods)) is null;
 
-    /// <summary>Animationen, die Pandora nicht bauen konnte.</summary>
+    /// <summary>Mods, deren Animationen NordCore nicht oder nur teilweise einbauen konnte.</summary>
     public IReadOnlyList<string> FailedAnimations =>
-        NeedsAnimations && _animations is { } builder ? builder.MissingIn(_profiles.Active.Id, FilesOf(Mods)) : [];
+        Mods.Any(entry => entry.Enabled && entry.Mod.HasAnimations) && _behaviors is { } builder ? builder.Missing ?? Rebuilt(builder) : [];
+
+    private IReadOnlyList<string> Rebuilt(BehaviorBuilder builder)
+    {
+        lock (_deploying)
+        {
+            WantedFiles(Mods);
+            return builder.Missing ?? [];
+        }
+    }
 
     /// <summary>Eine aktive Mod bringt Körperformen für BodySlide mit.</summary>
     public bool HasBodies => _bodies is not null && Mods.Any(entry => entry.Enabled && BodyCatalog.HasPresets(entry.Mod.Files));
@@ -206,7 +215,7 @@ public sealed class ModManager
         }
     }
 
-    private bool NeedsAnimations => Mods.Any(entry => entry.Enabled && entry.Mod.HasAnimations);
+    private bool NeedsAnimations => Mods.Any(entry => entry.Enabled && entry.Mod.NeedsPandora);
 
     public Mod? ActiveEnb => Mods.LastOrDefault(entry => entry.Enabled && entry.Mod.IsEnb)?.Mod;
 

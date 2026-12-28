@@ -13,7 +13,7 @@ internal sealed class HavokImage
     private const int DataSection = 64 + (2 * 48) + 20;
     private const uint Fixed = 0x8000_0000;
 
-    private readonly byte[] _start;
+    private byte[] _start;
     private readonly List<byte> _data;
     private readonly Dictionary<int, int> _local = [];
     private readonly Dictionary<int, int> _global = [];
@@ -100,6 +100,13 @@ internal sealed class HavokImage
 
     public void SetText(int at, string value) => _local[at] = Append([.. Encoding.UTF8.GetBytes(value), 0]);
 
+    /// <summary>Alle Objekte, auf die eins der Objekte direkt verweist.</summary>
+    public ILookup<int, int> Links()
+    {
+        var starts = _classes.Keys.Order().ToList();
+        return _global.OrderBy(link => link.Key).ToLookup(link => starts.BinarySearch(link.Key) is var place && place >= 0 ? starts[place] : starts[Math.Max(0, ~place - 1)], link => link.Value);
+    }
+
     /// <summary>Das Objekt, auf das diese Stelle zeigt.</summary>
     public int? Target(int at) => _global.TryGetValue(at, out var target) ? target : null;
 
@@ -142,6 +149,59 @@ internal sealed class HavokImage
         Set(array + 8, old.Count + more);
         Set(array + 12, unchecked((int)(Fixed | (uint)(old.Count + more))));
         return Items(array, size)[old.Count..];
+    }
+
+    /// <summary>Leert eine Liste, ohne ihren bisherigen Inhalt anzutasten. Eine Kopie teilt ihn sich sonst mit dem Vorbild.</summary>
+    public void Clear(int array)
+    {
+        _local.Remove(array);
+        Set(array + 8, 0);
+        Set(array + 12, unchecked((int)Fixed));
+    }
+
+    /// <summary>Legt ein leeres Objekt an, auch wenn die Datei seine Klasse noch nicht kennt.</summary>
+    /// <param name="signature">Havoks Prüfzahl der Klasse.</param>
+    public int Create(string type, uint signature, int size)
+    {
+        var name = _names.FirstOrDefault(item => item.Value == type, new KeyValuePair<int, string>(-1, "")).Key;
+        if (name < 0)
+        {
+            name = AddClass(type, signature);
+        }
+
+        var at = Append(new byte[size]);
+        _classes.Add(at, name);
+        return at;
+    }
+
+    // Die Namen der Klassen stehen am Anfang der Datei. Dahinter rückt alles nach.
+    private int AddClass(string type, uint signature)
+    {
+        const int first = 64, second = first + 48, start = 20, end = 24;
+        int Read(int at) => BinaryPrimitives.ReadInt32LittleEndian(_start.AsSpan(at));
+        var (names, length) = (Read(first + start), Read(first + end));
+        var at = 0;
+        while (at + 5 < length && _start[names + at + 4] == 9)
+        {
+            at += 5 + Until0(_start.AsSpan(names + at + 5)).Length + 1;
+        }
+
+        List<byte> list = [.. _start.AsSpan(names, at), .. BitConverter.GetBytes(signature), 9, .. Encoding.ASCII.GetBytes(type), 0];
+        Align(list, 16, 0xFF);
+        byte[] result = [.. _start.AsSpan(0, names), .. list, .. _start.AsSpan(names + length)];
+        for (var offset = end; offset < 48; offset += 4)
+        {
+            BinaryPrimitives.WriteInt32LittleEndian(result.AsSpan(first + offset), list.Count);
+        }
+
+        foreach (var section in new[] { second + start, DataSection })
+        {
+            BinaryPrimitives.WriteInt32LittleEndian(result.AsSpan(section), Read(section) + list.Count - length);
+        }
+
+        _start = result;
+        _names.Add(at + 5, type);
+        return at + 5;
     }
 
     /// <summary>Legt ein gleiches Objekt an, das auf dieselben anderen verweist.</summary>

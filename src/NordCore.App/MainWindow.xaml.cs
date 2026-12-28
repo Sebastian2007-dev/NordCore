@@ -254,7 +254,7 @@ public partial class MainWindow : Window
             if (starting && manager.MissingAnimationTool is PandoraTool tool
                 && new PandoraDialog(tool) { Owner = this }.ShowDialog() != true)
             {
-                MessageText.Text = $"{failure}: Eine aktive Mod braucht Pandora für ihre Animationen.";
+                MessageText.Text = $"{failure}: Eine aktive Mod braucht Pandora für ihre Bewegungsabläufe.";
                 return false;
             }
 

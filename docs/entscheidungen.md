@@ -100,6 +100,7 @@ Die offenen Fragen stehen im [Entwicklungsplan](../NordCore_Entwicklungsplan.md)
 - **Nie im Spielordner:** Es sieht nur einen nachgebauten Ordner mit den Animationsdateien der aktiven Mods. Das Ergebnis liegt je Profil unter `%LOCALAPPDATA%\NordCore\generated` und wird wie eine Mod eingesetzt, mit Vorrang vor allen anderen.
 - **Zeitpunkt:** beim Klick auf Spielen und nur, wenn sich Animationen geändert haben. So bleibt das Umschalten von Mods schnell.
 - **Fehler:** Ohne Pandora oder nach einem Fehlschlag startet Skyrim nicht. Einzelne ausgelassene Animationen nennt das Fenster „Mods“.
+- **Eingeschränkt am 2026-12-28:** Pandora läuft nur noch für Nemesis- und Pandora-Mods, siehe „FNIS-Mods ohne Pandora“.
 
 ## 2026-12-27: Mods neu installieren
 
@@ -284,7 +285,15 @@ Braucht eine Mod andere, die schon importiert, aber aus sind, schaltet NordCore 
 
 - **Was:** `animations.json` beschreibt Bewegungen, NordCore trägt sie selbst in Skyrims Verhaltensdateien ein. Eine `.skmod` braucht dafür weder Pandora noch FNIS.
 - **Eigener Code:** Von Pandora stammt nur Wissen über das Dateiformat, kein Code. Pandora steht unter der GPL.
-- **Zusätzlich statt dazwischen:** Für fremde Mods mit FNIS- oder Nemesis-Dateien läuft weiterhin Pandora. NordCore setzt seine Einträge danach auf das Ergebnis. Pandora soll später schrittweise ganz entfallen.
+- **Zusätzlich statt dazwischen:** Für fremde Mods mit Nemesis- oder Pandora-Dateien läuft weiterhin Pandora, für FNIS seit demselben Tag nicht mehr (siehe unten). NordCore setzt seine Einträge danach auf das Ergebnis. Pandora soll später schrittweise ganz entfallen.
 - **Winken als Muster:** Jede Bewegung ist eine Kopie der Einträge von „IdleWave“ mit eigenem Namen und eigener Datei. Bestehende Einträge bleiben unverändert.
 - **Nummern hängen am Namen,** wie bei Gegenständen, damit eine Mod die Bewegungen einer anderen nicht verschiebt.
 - **Haltungen in Grad gegenüber dem ruhigen Stehen:** So lässt sich eine Geste ohne 3D-Programm schreiben.
+
+## 2026-12-28: FNIS-Mods ohne Pandora
+
+- **Was:** Mods mit `FNIS_*_List.txt` baut NordCore selbst ein, bei Menschen und Tieren. Pandora läuft nur noch für Nemesis- und Pandora-Mods.
+- **Verknüpfen statt nachbauen:** Einfache Bewegungen und Folgen liegen den Mods fertig als `FNIS_*_Behavior.hkx` bei. NordCore trägt nur den Verweis darauf, die Dateinamen und die Variablen ein.
+- **Skyrim als Vorbild:** Möbel und Armhaltungen fehlen in diesen Dateien. Sie entstehen als Kopie von Skyrims Anlehnen an die Wand und Korbtragen. Pandora hatte Pamas Möbel ohne Meldung ausgelassen.
+- **Eine kaputte Mod hält die anderen nicht auf:** Was nicht passt, bleibt draußen und steht im Fenster „Mods“.
+- **Noch nicht eingebaut,** aber gemeldet: Bewegungen zu zweit, Todesstöße und wechselnder Ersatz für Skyrims eigene Bewegungen (`AAset`).

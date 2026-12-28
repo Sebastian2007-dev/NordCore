@@ -168,16 +168,12 @@ public partial class ToolsDialog : ManagerDialog
         var hints = new List<string>();
         if (missing)
         {
-            hints.Add("Mindestens eine deiner aktiven Mods bringt eigene Animationen mit und braucht Pandora.");
-        }
-        else if (Manager.FailedAnimations is { Count: > 0 } failed)
-        {
-            hints.Add($"Diese Animationen ließen sich nicht bauen: {string.Join(", ", failed)}");
+            hints.Add("Mindestens eine deiner aktiven Mods ändert Skyrims Bewegungsabläufe und braucht Pandora.");
         }
 
         return new Tool(
             "Pandora", installed ? $"Version {tool!.Version}" : "Animationen",
-            "Macht Skyrim neue Animationen bekannt. Es ersetzt FNIS und Nemesis und läuft vor dem Start von selbst, wenn sich etwas geändert hat.",
+            "Baut Mods für Nemesis und Pandora ein, die Skyrims Bewegungsabläufe ändern. Es läuft vor dem Start von selbst, wenn sich etwas geändert hat. Mods für FNIS brauchen es nicht.",
             installed ? "Bereit" : missing ? "Nicht eingerichtet" : "Nicht nötig", hints.Count > 0, hints,
             installed || tool is null ? null : ("Einrichten", () =>
             {

@@ -177,3 +177,10 @@ Nach jeder Sitzung kurz notieren: Was funktioniert, was ist offen, womit geht es
 - **Geprüft:** Alle Tests, auch mit den echten Spieldateien. Die geänderten Verhaltensdateien hat ein zweites, unabhängiges Programm gelesen: Nur die neuen Einträge kamen dazu. Haltungen und Modelle wurden als Bild gezeichnet.
 - **Offen:** Nichts davon ist bisher im echten Spiel gelaufen.
 - **Nächste Quest:** Kristallwerkstatt im Spiel ausprobieren. Danach fremde FNIS-Mods ohne Pandora einbauen.
+
+## 2026-12-28: FNIS-Mods ohne Pandora
+
+- **Neu:** NordCore baut Mods für FNIS selbst ein, auch Möbel, Armhaltungen und Tiere.
+- **Geprüft:** Alle 361 Tests, auch mit den echten Spieldateien. Vier echte Mods in einem Probeordner: zusammen unter 2 Sekunden, ohne Änderung unter 0,1. Ein unabhängiges Programm liest alle 39 erzeugten Dateien. Es fand dabei ein fehlendes Kennzeichen an leeren Listen, das ist behoben.
+- **Offen:** Noch nicht im echten Spiel gelaufen. Bewegungen zu zweit und wechselnder Ersatz für Skyrims Bewegungen fehlen, Nemesis- und Pandora-Mods brauchen weiterhin Pandora.
+- **Nächste Quest:** Pamas Möbel im Spiel ausprobieren.

@@ -3,16 +3,12 @@ using System.Text.RegularExpressions;
 namespace NordCore.Core;
 
 /// <summary>
-/// Lässt aus den Animationsmods eines Profils neue Verhaltensdateien erzeugen. Das Programm sieht dabei nur
+/// Lässt Pandora die Änderungen von Nemesis- und Pandora-Mods einbauen. Mods für FNIS übernimmt danach <see cref="BehaviorBuilder"/>. Das Programm sieht dabei nur
 /// einen nachgebauten Spielordner. Das Ergebnis bleibt je Profil liegen, bis sich die Animationen ändern.
 /// </summary>
 public sealed class AnimationBuilder(string root, IAnimationTool tool)
 {
-    // Drei Formate: Listen für FNIS, Änderungen für Nemesis und die eigenen von Pandora.
-    private static readonly Regex Source = new(
-        @"^(meshes/.+/animations/(?<list>[^/]+)/FNIS_[^/]+_List\.txt"
-        + @"|(nemesis_engine|pandora_engine)/mod/(?<mod>[^/]+)/info\.(ini|xml))$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex Source = new(@"^(nemesis_engine|pandora_engine)/mod/(?<mod>[^/]+)/info\.(ini|xml)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private readonly GeneratedFiles _store = new(root, "animations");
 
@@ -23,16 +19,13 @@ public sealed class AnimationBuilder(string root, IAnimationTool tool)
     /// <summary>Das fertige Ergebnis für genau diese Dateien oder null, wenn erst gebaut werden muss.</summary>
     internal IReadOnlyList<DeployFile>? Find(string profile, IEnumerable<DeployFile> files) => _store.Find(profile, Fingerprint(files));
 
-    /// <summary>Namen der Animationen, die beim letzten Bau nicht übernommen wurden.</summary>
-    internal IReadOnlyList<string> MissingIn(string profile, IEnumerable<DeployFile> files) => _store.MissingIn(profile, Fingerprint(files));
-
     /// <param name="files">Alle Dateien der aktiven Mods, die wichtigste Mod zuletzt.</param>
     /// <exception cref="InvalidDataException">Der Bau ist fehlgeschlagen. Ein früheres Ergebnis bleibt dann erhalten.</exception>
     internal void Build(string profile, IReadOnlyCollection<DeployFile> files, CancellationToken cancel = default)
     {
         if (!Tool.IsInstalled)
         {
-            throw new InvalidDataException("Eine aktive Mod bringt eigene Animationen mit. Richte dafür unter „Werkzeuge“ Pandora ein.");
+            throw new InvalidDataException("Eine aktive Mod ändert Skyrims Bewegungsabläufe. Richte dafür unter „Werkzeuge“ Pandora ein.");
         }
 
         _store.Build(profile, Fingerprint(files), (work, output) =>
@@ -46,7 +39,7 @@ public sealed class AnimationBuilder(string root, IAnimationTool tool)
                 ModDeployer.Place(file.Source, Path.Combine(game, "Data", file.Target));
             }
 
-            var mods = Names(files, "mod");
+            var mods = Names(files);
             if (mods.Count > 0)
             {
                 JsonFile.Write(Path.Combine(output, "Pandora_Engine", "ActiveMods.json"),
@@ -54,12 +47,13 @@ public sealed class AnimationBuilder(string root, IAnimationTool tool)
             }
 
             Tool.Run(game, output, cancel);
-            return Check(output, mods, Names(files, "list"));
+            Check(output, mods);
+            return [];
         });
     }
 
     // Pandora endet auch nach einem Fehlschlag ganz normal. Erst sein Protokoll zeigt, was es übernommen hat.
-    private static List<string> Check(string output, List<string> mods, List<string> lists)
+    private static void Check(string output, List<string> mods)
     {
         var file = Path.Combine(output, "Engine.log");
         var log = File.Exists(file) ? File.ReadAllText(file) : "";
@@ -70,14 +64,10 @@ public sealed class AnimationBuilder(string root, IAnimationTool tool)
             throw new InvalidDataException("Pandora konnte die Animationen nicht bauen. Einzelheiten stehen im Protokoll von NordCore.");
         }
 
-        var listed = Regex.Matches(log, @"FNIS Mod \d+ : (.+)").Select(match => match.Groups[1].Value.Trim()).ToList();
-        var missing = lists.Where(name => !listed.Any(entry => entry.Contains(name, StringComparison.OrdinalIgnoreCase))).ToList();
-        if (missing.Count > 0 || log.Contains("FAILED") || log.Contains("ERROR"))
+        if (log.Contains("FAILED") || log.Contains("ERROR"))
         {
             Log.Write($"Pandora meldet Auffälligkeiten:\n{log}");
         }
-
-        return missing;
     }
 
     private string Fingerprint(IEnumerable<DeployFile> files) =>
@@ -87,10 +77,10 @@ public sealed class AnimationBuilder(string root, IAnimationTool tool)
         file.Target.StartsWith("nemesis_engine/", StringComparison.OrdinalIgnoreCase)
         || file.Target.StartsWith("pandora_engine/", StringComparison.OrdinalIgnoreCase)
         || (file.Target.StartsWith("meshes/", StringComparison.OrdinalIgnoreCase)
-            && Path.GetExtension(file.Target).ToLowerInvariant() is ".hkx" or ".txt"));
+            && Path.GetExtension(file.Target).ToLowerInvariant() is ".hkx" or ".txt" && !BehaviorBuilder.IsList(file.Target)));
 
     // Bei gleichem Namen zählt der Platz der wichtigsten Mod.
-    private static List<string> Names(IEnumerable<DeployFile> files, string group) => files
-        .Select(file => Source.Match(file.Target).Groups[group]).Where(match => match.Success).Select(match => match.Value)
+    private static List<string> Names(IEnumerable<DeployFile> files) => files
+        .Select(file => Source.Match(file.Target).Groups["mod"]).Where(match => match.Success).Select(match => match.Value)
         .Reverse().Distinct(StringComparer.OrdinalIgnoreCase).Reverse().ToList();
 }

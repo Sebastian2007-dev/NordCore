@@ -242,23 +242,23 @@ public partial class ModsDialog : ManagerDialog
             }
         }
 
-        if (!enabled || !mod.HasAnimations)
+        if (enabled && mod.NeedsPandora)
         {
-            yield break;
+            if (Manager.MissingAnimationTool is not null)
+            {
+                yield return "Diese Mod ändert Skyrims Bewegungsabläufe. Dafür braucht NordCore Pandora, siehe „Werkzeuge“.";
+            }
+            else if (Manager.AnimationsOutdated)
+            {
+                yield return "Die neuen Bewegungsabläufe baut NordCore beim nächsten Start.";
+            }
         }
 
-        if (Manager.MissingAnimationTool is not null)
+        // Hinter dem Namen kann in Klammern stehen, welcher Teil fehlt.
+        if (enabled && mod.HasAnimations
+            && Manager.FailedAnimations.Where(name => mod.Files.Any(file => file.Contains($"/{name.Split(" (")[0]}/", StringComparison.OrdinalIgnoreCase))).ToList() is { Count: > 0 } failed)
         {
-            yield return "Diese Mod bringt eigene Animationen mit. Dafür braucht NordCore Pandora, siehe „Werkzeuge“.";
-        }
-        else if (Manager.AnimationsOutdated)
-        {
-            yield return "Die Animationen baut NordCore beim nächsten Start.";
-        }
-        else if (Manager.FailedAnimations.Where(name => mod.Files.Any(file => file.Contains($"/{name}/", StringComparison.OrdinalIgnoreCase))).ToList()
-            is { Count: > 0 } failed)
-        {
-            yield return $"Diese Animationen ließen sich nicht bauen: {string.Join(", ", failed)}";
+            yield return $"Diese Animationen konnte NordCore nicht einbauen: {string.Join(", ", failed)}";
         }
     }
 

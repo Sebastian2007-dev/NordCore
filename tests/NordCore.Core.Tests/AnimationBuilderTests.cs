@@ -4,6 +4,7 @@ namespace NordCore.Core.Tests;
 
 public sealed class AnimationBuilderTests : IDisposable
 {
+    private const string Patch = "nemesis_engine/mod/aaa/info.ini";
     private const string List = "meshes/actors/character/animations/Moebel/FNIS_Moebel_List.txt";
     private const string Master = "meshes/actors/character/behaviors/0_Master.hkx";
 
@@ -29,7 +30,7 @@ public sealed class AnimationBuilderTests : IDisposable
         public string Version => "1";
         public bool IsInstalled { get; set; } = true;
         public int Runs { get; private set; }
-        public string Log { get; set; } = "INFO : Pandora Mod 1 : Pandora Base\nINFO : FNIS Mod 1 : Moebel\n";
+        public string Log { get; set; } = "INFO : Pandora Mod 1 : Pandora Base\nINFO : Pandora Mod 2 : A\n";
         public List<string> Seen { get; private set; } = [];
         public string? ActiveMods { get; private set; }
 
@@ -74,13 +75,14 @@ public sealed class AnimationBuilderTests : IDisposable
     public void Baut_nur_bei_Aenderungen_und_setzt_das_Ergebnis_ein()
     {
         var manager = Open();
-        var mod = Add(manager, "A", List, Master, "textures/a.dds", "A.ini");
+        var mod = Add(manager, "A", Patch, List, Master, "textures/a.dds", "A.ini");
         Assert.True(manager.AnimationsOutdated);
         manager.Sync();
         Assert.Equal(0, _tool.Runs);
 
         manager.Sync(build: true);
-        Assert.Equal([List, Master], _tool.Seen);
+        // Listen für FNIS baut NordCore selbst ein.
+        Assert.Equal([Master, Patch], _tool.Seen);
         Assert.Equal("erzeugt 1", File.ReadAllText(DataFile(Master)));
         Assert.False(File.Exists(DataFile("Engine.log")));
         Assert.False(Directory.Exists(DataFile("Pandora_Engine")));
@@ -101,12 +103,12 @@ public sealed class AnimationBuilderTests : IDisposable
     public void Veraltetes_Ergebnis_wird_nicht_eingesetzt()
     {
         var manager = Open();
-        Add(manager, "A", List);
+        Add(manager, "A", Patch);
         manager.Sync(build: true);
         Add(manager, "B", "nemesis_engine/mod/bbb/info.ini");
         Assert.False(File.Exists(DataFile(Master)));
 
-        _tool.Log = "Pandora Mod 1 : Pandora Base\nPandora Mod 2 : B\nFNIS Mod 1 : Moebel";
+        _tool.Log = "Pandora Mod 1 : Pandora Base\nPandora Mod 2 : A\nPandora Mod 3 : B";
         manager.Sync(build: true);
         Assert.Equal("erzeugt 2", File.ReadAllText(DataFile(Master)));
     }
@@ -138,22 +140,15 @@ public sealed class AnimationBuilderTests : IDisposable
     }
 
     [Fact]
-    public void Ausgelassene_Animationen_werden_genannt()
-    {
-        var manager = Open();
-        Add(manager, "A", List);
-        _tool.Log = "Pandora Mod 1 : Pandora Base";
-        manager.Sync(build: true);
-        Assert.Equal(["Moebel"], manager.FailedAnimations);
-    }
-
-    [Fact]
     public void Fehlendes_Werkzeug_wird_gemeldet()
     {
         _tool.IsInstalled = false;
         var manager = Open();
         Assert.Null(manager.MissingAnimationTool);
+        // Eine Mod für FNIS allein braucht kein Programm.
         Add(manager, "A", List);
+        Assert.Null(manager.MissingAnimationTool);
+        Add(manager, "B", Patch);
         Assert.Same(_tool, manager.MissingAnimationTool);
         Assert.Contains("Pandora", Assert.Throws<InvalidDataException>(() => manager.Sync(build: true)).Message);
         manager.Sync();
