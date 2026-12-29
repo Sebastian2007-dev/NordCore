@@ -11,7 +11,7 @@ namespace NordCore.Core;
 internal sealed partial class BehaviorBuilder(string root, string data)
 {
     // Steigt, wenn dieselben Mods andere Dateien ergeben sollen.
-    private const int Edition = 5;
+    private const int Edition = 6;
     private const int CharacterFiles = 48, CharacterBehavior = 184;
 
     private readonly GeneratedFiles _store = new(root, "behaviors");
@@ -117,6 +117,11 @@ internal sealed partial class BehaviorBuilder(string root, string data)
         private readonly List<(string Mod, string Project, string Clip, FnisMove Move)> _paths = [];
         private readonly List<FnisAlternatives> _alternatives = [];
         private readonly List<(string Mod, List<FnisPair> Pairs)> _pairs = [];
+        private static readonly string[] Humans = ["DefaultMale", "DefaultFemale"];
+
+        // Welche Dateien Skyrim bei welchen Ereignissen laden soll.
+        private readonly List<(string Mod, List<string> Events, List<string> Files)> _loads = [];
+
         private bool _hasLists;
 
         public List<string> Missing { get; } = [];
@@ -142,14 +147,9 @@ internal sealed partial class BehaviorBuilder(string root, string data)
             _hasLists = true;
             var characters = CharactersOf(actor);
             var isHuman = $"{actor}/".Equals(BehaviorPatch.Folder, StringComparison.OrdinalIgnoreCase);
-            if (list.HasChairs)
-            {
-                Miss(mod, "Bewegungen auf Stühlen");
-            }
-
             if (isHuman)
             {
-                var made = list.Furniture.SelectMany(sequence => sequence.Moves).Concat(list.Arms).Select(move => (Clip: FnisPatch.NameOf(mod, move), Move: move))
+                var made = list.Furniture.Concat(list.Chairs).SelectMany(sequence => sequence.Moves).Concat(list.Arms).Select(move => (Clip: FnisPatch.NameOf(mod, move), Move: move))
                     .Concat(list.Pairs.SelectMany(pair => PairedMoves.ClipsOf(pair).Select(clip => (Clip: clip, pair.Move))));
                 _paths.AddRange(made.Where(item => list.Moving.Contains(item.Move)).SelectMany(item => characters.Select(owner => (mod, owner.Project, item.Clip, item.Move))));
             }
@@ -178,7 +178,7 @@ internal sealed partial class BehaviorBuilder(string root, string data)
                 }
             }
 
-            if (list.Furniture.Count + list.Arms.Count > 0)
+            if (list.Furniture.Count + list.Chairs.Count + list.Arms.Count > 0)
             {
                 if (isHuman)
                 {
@@ -273,14 +273,21 @@ internal sealed partial class BehaviorBuilder(string root, string data)
                     Change(BehaviorPatch.Moves, mod, "Möbel", image => FnisPatch.AddFurniture(image, mod, list.Furniture));
                 }
 
+                if (list.Chairs.Count > 0)
+                {
+                    ChangeAll(BehaviorPatch.Moves, mod, "Bewegungen auf Stühlen", content => ChairMoves.Apply(content, mod, list.Chairs));
+                }
+
                 if (list.Arms.Count > 0)
                 {
                     Change(BehaviorPatch.Moves, mod, "Armhaltungen", image => FnisPatch.AddArms(image, mod, list.Arms));
                 }
 
+                _loads.AddRange(list.Furniture.Concat(list.Chairs).Select(sequence => sequence.Moves).Concat(list.Arms.Select(move => new List<FnisMove> { move }))
+                    .Select(moves => (mod, moves.Select(move => move.Event).ToList(), moves.Select(move => move.File).Distinct(StringComparer.OrdinalIgnoreCase).ToList())));
                 foreach (var character in CharactersOf(BehaviorPatch.Folder.TrimEnd('/')))
                 {
-                    To(_names, character.File).AddRange(list.Furniture.SelectMany(sequence => sequence.Moves).Concat(list.Arms).Select(move => move.File));
+                    To(_names, character.File).AddRange(list.Furniture.Concat(list.Chairs).SelectMany(sequence => sequence.Moves).Concat(list.Arms).Select(move => move.File));
                 }
             }
 
@@ -297,32 +304,31 @@ internal sealed partial class BehaviorBuilder(string root, string data)
                 if (own.Count > 0 && ChangeAll(BehaviorPatch.Master, mod, Together, content => PairedMoves.Apply(content, own)))
                 {
                     added.AddRange(own);
+                    _loads.AddRange(own.SelectMany(pair => PairedMoves.EventsOf(pair).Select(name => (mod, new List<string> { name }, new List<string> { pair.Move.File }))));
                 }
             }
 
-            if (added.Count > 0)
+            foreach (var character in added.Count > 0 ? CharactersOf(BehaviorPatch.Folder.TrimEnd('/')) : [])
             {
-                // Paare lädt Skyrim erst, wenn eines der beiden Ereignisse kommt. Dafür braucht jedes einen eigenen Satz.
-                var isKnown = ChangeAll(BehaviorMods.Sets, _pairs[0].Mod, Together, content =>
+                To(_names, character.File).AddRange(added.Select(pair => pair.Move.File));
+            }
+
+            // Skyrim lädt Bewegungen erst, wenn ein Ereignis aus ihrem Satz kommt. Ohne Satz lässt sich ein Möbelstück nicht benutzen und ein Paar nicht spielen.
+            foreach (var group in _loads.GroupBy(load => load.Mod))
+            {
+                ChangeAll(BehaviorMods.Sets, group.Key, "Bewegungssätze", content =>
                 {
                     var sets = new MotionSets(Encoding.UTF8.GetString(content));
-                    foreach (var pair in added)
+                    foreach (var (_, events, files) in group)
                     {
-                        foreach (var project in new[] { "DefaultMale", "DefaultFemale" })
+                        foreach (var project in Humans)
                         {
-                            foreach (var trigger in PairedMoves.EventsOf(pair))
-                            {
-                                sets.AddSet(project, trigger + ".txt", [trigger], [BehaviorPatch.Folder.Replace('/', '\\') + pair.Move.File]);
-                            }
+                            sets.AddSet(project, events[0] + ".txt", events, files.Select(file => BehaviorPatch.Folder.Replace('/', '\\') + file));
                         }
                     }
 
                     return Encoding.UTF8.GetBytes(sets.Write());
                 });
-                foreach (var character in isKnown ? CharactersOf(BehaviorPatch.Folder.TrimEnd('/')) : [])
-                {
-                    To(_names, character.File).AddRange(added.Select(pair => pair.Move.File));
-                }
             }
 
             foreach (var group in _paths.GroupBy(path => path.Mod))
@@ -333,6 +339,22 @@ internal sealed partial class BehaviorBuilder(string root, string data)
                     foreach (var (_, project, clip, move) in group.DistinctBy(path => (path.Project, path.Clip)))
                     {
                         motions.AddPath(project, clip, move.Shifts, move.Turns);
+                    }
+
+                    return Encoding.UTF8.GetBytes(motions.Write());
+                });
+            }
+
+            // Ohne Eintrag in den Bewegungsdaten lehnt Skyrim ein Möbelstück ab, auch wenn die Figur dabei stehen bleibt.
+            foreach (var (mod, list) in _moves)
+            {
+                ChangeAll(BehaviorMods.Motions, mod, "Bewegungsdaten", content =>
+                {
+                    var motions = new MotionData(Encoding.UTF8.GetString(content));
+                    var clips = list.Furniture.Concat(list.Chairs).SelectMany(sequence => sequence.Moves).Concat(list.Arms).Select(move => FnisPatch.NameOf(mod, move)).ToList();
+                    foreach (var project in Humans)
+                    {
+                        motions.AddClips(project, clips);
                     }
 
                     return Encoding.UTF8.GetBytes(motions.Write());

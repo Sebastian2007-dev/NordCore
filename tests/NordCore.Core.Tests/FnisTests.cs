@@ -7,6 +7,7 @@ public sealed class FnisTests : IDisposable
     private const string Human = "meshes/actors/character/", Dog = "meshes/actors/canine/";
     private const string Moves = Human + "behaviors/mt_behavior.hkx", Master = Human + "behaviors/0_master.hkx";
     private const string Folder = Human + "animations/Demo/";
+    private const string Motions = "meshes/animationdatasinglefile.txt", Sets = "meshes/animationsetdatasinglefile.txt";
 
     private readonly string _temp = Directory.CreateTempSubdirectory("nordcore-").FullName;
     private readonly string _data;
@@ -19,6 +20,8 @@ public sealed class FnisTests : IDisposable
             (Human + "characters/defaultmale.hkx", Character("Behaviors\\0_Master.hkx")),
             (Master, Root()),
             (Moves, Rooms()),
+            (Motions, Text("2\nDefaultMale.txt\nDefaultFemale.txt\n3\n1\n0\n1\n0\n3\n1\n0\n1\n0\n")),
+            (Sets, Text("2\nDefaultMaleData\\DefaultMale.txt\nDefaultFemaleData\\DefaultFemale.txt\n0\n0\n")),
             // Hund und Wolf teilen sich einen Ordner, haben aber eigene Verhaltensdateien.
             (Dog + "dogproject.hkx", Project("Characters Dog\\Dog.hkx")),
             (Dog + "wolfproject.hkx", Project("Characters Wolf\\Wolf.hkx")),
@@ -227,11 +230,12 @@ public sealed class FnisTests : IDisposable
             MD 1 0 0 5
             b Wave wave.hkx
             """), "Demo");
-        var walk = Assert.Single(list.Moving);
+        var walk = list.Moving.First();
+        Assert.Equal(["Walk", "Drink"], list.Moving.Select(move => move.Event));
         Assert.Equal(["1.25 0 60 0"], walk.Shifts);
         Assert.Equal(["1.25 0 0 0.707107 0.707107", "2 0 0 0 1"], walk.Turns);
         Assert.Equal(["Walk", "Wave"], list.Simple.Select(move => move.Event));
-        Assert.True(list.HasChairs);
+        Assert.Equal(["Eat", "Drink"], Assert.Single(list.Chairs).Moves.Select(move => move.Event));
     }
 
     [Fact]
@@ -323,6 +327,25 @@ public sealed class FnisTests : IDisposable
         // Was NordCore selbst ergänzt, zählt vom Ende der Bewegung.
         Assert.All(Of("Demo_Leave")[1..], trigger => Assert.Equal(1, trigger.Item3));
         Assert.Equal([("Click", 0.5f, 0)], Of("Demo_Hold"));
+    }
+
+    [Fact]
+    public void Skyrim_erfaehrt_welche_Dateien_ein_Moebelstueck_braucht()
+    {
+        var (_, missing) = Build((Folder + "FNIS_Demo_List.txt", Text("fu -a Enter e.hkx\n+ Sit s.hkx\n+ -a Leave l.hkx\nMD 2 0 60 0\nofa Hold h.hkx")));
+        Assert.Empty(missing);
+        string Read(string file) => File.ReadAllText(Directory.GetFiles(Path.Combine(_temp, "generated"), Path.GetFileName(file), SearchOption.AllDirectories).Single()).ReplaceLineEndings("\n");
+        var folder = MotionSets.Checksum(Folder.TrimEnd('/'));
+        string Files(params string[] names) => string.Concat(names.Select(name => $"{folder}\n{MotionSets.Checksum(name)}\n7891816\n"));
+
+        // Ein Satz für das ganze Möbelstück, bei Mann und Frau.
+        var sets = Read(Sets);
+        Assert.Equal(3, sets.Split($"V3\n3\nEnter\nSit\nLeave\n0\n0\n3\n{Files("e", "s", "l")}").Length);
+        Assert.Equal(3, sets.Split($"V3\n1\nHold\n0\n0\n1\n{Files("h")}").Length);
+        // Auch wer stehen bleibt, braucht einen Eintrag. Genannte Strecken bleiben erhalten, im nachgebauten Spiel gibt es dafür nur den Mann.
+        var motions = Read(Motions);
+        Assert.All(["Enter", "Sit", "Leave", "Hold"], name => Assert.Equal(3, motions.Split($"\nDemo_{name}\n").Length));
+        Assert.Equal(2, motions.Split("\n2\n1\n2 0 60 0\n1\n2 0 0 0 1\n").Length);
     }
 
     [Fact]

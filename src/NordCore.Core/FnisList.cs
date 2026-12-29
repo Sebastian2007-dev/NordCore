@@ -53,7 +53,7 @@ internal sealed record FnisAlternatives(string Mod, string Prefix)
 
 /// <summary>
 /// Die Liste der Bewegungen einer Mod im Format von FNIS. Einfache Bewegungen und Folgen liegen den Mods fertig bei.
-/// Nur was dort fehlt, steht hier einzeln: Möbel, Armhaltungen, Paare, Variablen und Ersatz für Skyrims Bewegungen.
+/// Nur was dort fehlt, steht hier einzeln: Möbel, Stühle, Armhaltungen, Paare, Variablen und Ersatz für Skyrims Bewegungen.
 /// </summary>
 internal sealed class FnisList
 {
@@ -71,11 +71,11 @@ internal sealed class FnisList
     /// <summary>Bewegungen zu zweit und Todesstöße.</summary>
     public List<FnisPair> Pairs { get; } = [];
 
-    /// <summary>Bewegungen auf Stühlen, zwischen denen Skyrim zufällig wechselt. Das baut NordCore noch nicht ein.</summary>
-    public bool HasChairs { get; private set; }
+    /// <summary>Bewegungen auf Stühlen: nach der ersten wechselt Skyrim zufällig zwischen den übrigen.</summary>
+    public List<FnisSequence> Chairs { get; } = [];
 
     /// <summary>Alle Bewegungen, die etwas zurücklegen.</summary>
-    public IEnumerable<FnisMove> Moving => Simple.Concat(Furniture.SelectMany(sequence => sequence.Moves)).Concat(Arms).Concat(Pairs.Select(pair => pair.Move))
+    public IEnumerable<FnisMove> Moving => Simple.Concat(Furniture.Concat(Chairs).SelectMany(sequence => sequence.Moves)).Concat(Arms).Concat(Pairs.Select(pair => pair.Move))
         .Where(move => move.Shifts.Count + move.Turns.Count > 0);
 
     public FnisAlternatives Alternatives { get; private set; } = new("", "");
@@ -86,7 +86,6 @@ internal sealed class FnisList
         var list = new FnisList { Alternatives = new FnisAlternatives(mod, "") };
         FnisSequence? sequence = null;
         FnisMove? last = null;
-        var isOnChair = false;
         var triggers = new Dictionary<string, List<(string, float)>>(StringComparer.OrdinalIgnoreCase);
         // Die Listen stammen oft aus alten Windows-Programmen. Namen bestehen trotzdem fast nur aus einfachen Buchstaben.
         foreach (var line in Encoding.Latin1.GetString(content).Split('\n'))
@@ -127,17 +126,10 @@ internal sealed class FnisList
             }
 
             last = move;
-            isOnChair = kind == "ch" || (kind == "+" && isOnChair);
-            if (isOnChair)
-            {
-                list.HasChairs = true;
-                continue;
-            }
-
-            if (kind is "fu" or "fuo")
+            if (kind is "fu" or "fuo" or "ch")
             {
                 sequence = new FnisSequence(kind == "fuo", []);
-                list.Furniture.Add(sequence);
+                (kind == "ch" ? list.Chairs : list.Furniture).Add(sequence);
             }
             else if (kind != "+")
             {

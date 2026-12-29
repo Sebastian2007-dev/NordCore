@@ -204,3 +204,13 @@ Nach jeder Sitzung kurz notieren: Was funktioniert, was ist offen, womit geht es
 - **Offen:** Die Test-Mod wertet Paare trotzdem als fehlgeschlagen, weil die Meldung über das Ende ausbleibt. Ob das am Einbau oder am Testaufbau liegt, ist noch unklar. Beim Draugr-Paar aus Nemesis blieb der Partner danach verbunden. Drehungen (`RD`) sind im Spiel nicht nachgemessen. Es fehlen weiter Stühle und Bewegungen zu zweit für Tiere aus FNIS-Listen.
 - **Für Tests im Spiel:** Skyrim spielt Bewegungen nur ab, wenn die Kamera hinschaut. „Alternate Start“ holt die Figur zurück, bis eine Wahl getroffen ist, und wird dafür durch eine leere Datei gleichen Namens ersetzt. Schaltet man es nur ab, fragt Skyrim beim Laden nach.
 - **Nächste Quest:** Klären, warum Paare kein Ende melden, danach Bewegungen auf Stühlen.
+
+## 2026-12-29: Paare, Möbel und Stühle laufen im Spiel
+
+- **Paare:** Die fehlende Meldung über das Ende ist geklärt. Skyrim gibt Ereignisse aus Paaren nur mit der Vorsilbe `NPC` oder `2_` weiter. NordCore ergänzt sie bei FNIS-Listen, `pa` und `km` melden jetzt „OK“.
+- **Möbel:** Niemand konnte sie wirklich benutzen, Bewegungen kamen nur per Skript. Es fehlten der eigene Bewegungssatz und der Eintrag in den Bewegungsdaten. Jetzt setzen sich Spieler und Figuren selbst hin.
+- **Stühle (`ch`):** neu, nach dem Vorbild vom Essen am Tisch. Nach der ersten Bewegung wechselt Skyrim zufällig zwischen den übrigen, „IdleStop“ beendet sie. Reden während des Sitzens ist eingebaut, aber im Spiel nicht geprüft.
+- **Drehungen (`RD`):** im Spiel nachgemessen, 90 Grad hin und zurück wie in der Liste.
+- **Verworfen:** Möbel-Ereignisse zusätzlich in `0_master` einzutragen. Im Spiel änderte das nichts.
+- **Offen:** Paare für Tiere aus FNIS-Listen, das kennt sonst nur d-merge. Nach dem Draugr-Paar aus dem Nemesis-Patch bleibt der Partner verbunden. Bisher ist keine echte Möbel-Mod im Spiel geprüft, nur die Test-Mod.
+- **Nächste Quest:** Pamas Möbel im Spiel ausprobieren.

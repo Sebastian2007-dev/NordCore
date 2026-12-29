@@ -336,7 +336,7 @@ public sealed class BehaviorTests : IDisposable
         }
 
         Assert.Equal([("NPCpairedStop", -0.05f, true), ("NPCPairEnd", -0.05f, true)], Sent("pa_Hold"));
-        Assert.Equal([("NPCKillMoveStart", 0, false), ("Bam", 2.5f, false), ("NPCpairedStop", 4, false), ("NPCKillMoveEnd", 4, false), ("NPCPairEnd", 4, false)], Sent("pa_Slay"));
+        Assert.Equal([("NPCKillMoveStart", 0, false), ("Bam", 2.5f, false), ("NPCBam", 2.5f, false), ("NPCpairedStop", 4, false), ("NPCKillMoveEnd", 4, false), ("NPCPairEnd", 4, false)], Sent("pa_Slay"));
         // Den Zeitpunkt des Todes nennt die Mod selbst, er kommt nicht noch einmal am Ende.
         Assert.Equal([("2_KillMoveStart", 0, false), ("2_KillActor", 3, false), ("2_KillMoveEnd", 4, false), ("2_PairEnd", 4, false)], Sent("Slay"));
         Assert.Equal(("", "2_"), (Name(Sync("pa_Slay")["SyncAnimPrefix"]), Name(Sync("Slay")["SyncAnimPrefix"])));
@@ -356,6 +356,80 @@ public sealed class BehaviorTests : IDisposable
         Assert.Equal(3, motions.Split("\n4\n1\n4 0 50 0\n1\n4 0 0 0 1\n").Length);
         // Wie bei Skyrims eigenen Paaren hat jedes Ereignis seinen Satz.
         Assert.All(["Slay", "pa_Slay"], trigger => Assert.Equal(3, sets.Split($"V3\n1\n{trigger}\n0\n0\n1\n{file}\n").Length));
+    }
+
+    // Der Tisch aus Skyrim im Kleinen: sitzen, Anfang, zufälliger Wechsel, Reden.
+    private static byte[] Table()
+    {
+        string[] events = ["ChairEatingStart", "ChairNextClip", "IdleStop"];
+        var texts = New("hkbBehaviorGraphStringData", ("eventNames", events.Select(object? (name) => Text(name)).ToArray()));
+        var data = New("hkbBehaviorGraphData", ("stringData", texts));
+        data["eventInfos"] = events.Select(object? (_) => Part(data, "eventInfos", ("flags", Int(0)))).ToArray();
+        HavokObject Ways(params (int Event, int To)[] ways)
+        {
+            var list = New("hkbStateMachineTransitionInfoArray");
+            list["transitions"] = ways.Select(object? (way) => Part(list, "transitions", ("eventId", Int(way.Event)), ("toStateId", Int(way.To)))).ToArray();
+            return list;
+        }
+
+        HavokObject Bite(string name)
+        {
+            var clip = Clip(name);
+            clip["triggers"] = New("hkbClipTriggerArray");
+            ((HavokObject)clip["triggers"]!)["triggers"] = new object?[] { PairedMoves.Trigger("ChairNextClip", -0.2f, true, new() { ["ChairNextClip"] = 1 }), PairedMoves.Trigger("IdleStop", 1, false, new() { ["IdleStop"] = 2 }) };
+            return clip;
+        }
+
+        var choice = Machine("ChairEatingIdlesBehavior", State("Base", 0, Bite("Base")), State("Var", 1, Bite("Var")));
+        choice["startStateMode"] = new byte[] { 2 };
+        choice["wildcardTransitions"] = Ways((1, 0), (1, 1));
+        var eating = State("ChairEatingState", 16, Machine("ChairEatingBehavior", State("First", 0, Bite("First")), State("Idles", 1, choice), State("Talk", 2, New("hkbModifierGenerator", ("generator", Bite("Base"))))));
+        eating["transitions"] = Ways((2, 65));
+        var seated = State("ChairIdleState", 65, Clip("Sit"));
+        seated["transitions"] = Ways((0, 16));
+        var graph = New("hkbBehaviorGraph", ("name", Text("mt")), ("data", data), ("rootGenerator", Machine("ChairRoot_Behavior", eating, seated)));
+        var root = New("hkRootLevelContainer");
+        root["namedVariants"] = new object?[] { Part(root, "namedVariants", ("name", Text("hkbBehaviorGraph")), ("className", Text("hkbBehaviorGraph")), ("variant", graph)) };
+        return HavokPackfile.Write(root);
+    }
+
+    [Fact]
+    public void Auf_Stuehlen_wechseln_die_Bewegungen_zufaellig()
+    {
+        var list = FnisList.Read(Text("ch -o Soup start.hkx Bowl\n+ Soup2 a.hkx\n+ -TSlurp/1.5 Soup3 b.hkx\n+ Soup4 c.hkx\nch Nap nap.hkx"), "Demo");
+        CheckChairs(Objects(ChairMoves.Apply(Table(), "Demo", list.Chairs)));
+        Assert.Throws<InvalidDataException>(() => ChairMoves.Apply(_master, "Demo", list.Chairs));
+    }
+
+    private static void CheckChairs(List<HavokObject> all)
+    {
+        var events = Names(all.Single(item => item.Type.Name == "hkbBehaviorGraphStringData")["eventNames"]);
+        HavokObject Room(string name) => all.Single(item => item.Type.Name == "hkbStateMachineStateInfo" && Name(item["name"]) == name && item["transitions"] is not null);
+        string[] Sent(object? list) => Items((list as HavokObject)?["events"]).Select(item => events[Number(item["id"])] + ":" + Name((item["payload"] as HavokObject)?["data"])).ToArray();
+        string[] After(HavokObject clip) => Items(((HavokObject)clip["triggers"]!)["triggers"]).Select(item => events[Number(((HavokObject)item["event"]!)["id"])]).ToArray();
+
+        // Vom Sitzen aus geht es hinein, mit „IdleStop“ wieder heraus.
+        var (soup, nap) = (Room("Soup"), Room("Nap"));
+        var ways = Items(((HavokObject)Room("ChairIdleState")["transitions"]!)["transitions"]);
+        Assert.Equal([("Soup", Number(soup["stateId"])), ("Nap", Number(nap["stateId"]))], ways.TakeLast(2).Select(way => (events[Number(way["eventId"])], Number(way["toStateId"]))));
+        Assert.Same(Room("ChairEatingState")["transitions"], soup["transitions"]);
+        Assert.Equal(["AnimObjLoad:Bowl", "AnimObjDraw:Bowl"], Sent(soup["enterNotifyEvents"]));
+        Assert.Equal(["AnimObjectUnequip:"], Sent(soup["exitNotifyEvents"]));
+        Assert.Null(nap["enterNotifyEvents"]);
+
+        var parts = Items(((HavokObject)soup["generator"]!)["states"]);
+        Assert.Equal([0, 1, 2], parts.Select(state => Number(state["stateId"])));
+        Assert.Equal("Animations\\Demo\\start.hkx", Name(((HavokObject)parts[0]["generator"]!)["animationName"]));
+        var choice = (HavokObject)parts[1]["generator"]!;
+        Assert.Equal(2, ((byte[])choice["startStateMode"]!)[0]);
+        var clips = Items(choice["states"]).Select(state => (HavokObject)state["generator"]!).ToList();
+        Assert.Equal(["a", "b", "c"], clips.Select(clip => Path.GetFileNameWithoutExtension(Name(clip["animationName"]))));
+        Assert.Equal([0, 1, 2], Items(((HavokObject)choice["wildcardTransitions"]!)["transitions"]).Select(way => Number(way["toStateId"])));
+        Assert.Equal(["ChairNextClip"], After(clips[0]));
+        Assert.Equal(["ChairNextClip", "Slurp"], After(clips[1]));
+        Assert.Equal("Animations\\Demo\\a.hkx", Name(((HavokObject)((HavokObject)parts[2]["generator"]!)["generator"]!)["animationName"]));
+        // Nur eine Bewegung: Sie wiederholt sich.
+        Assert.Equal("Animations\\Demo\\nap.hkx", Name(((HavokObject)Items(((HavokObject)Items(((HavokObject)nap["generator"]!)["states"])[1]["generator"]!)["states"]).Single()["generator"]!)["animationName"]));
     }
 
     [Fact]
@@ -409,6 +483,9 @@ public sealed class BehaviorTests : IDisposable
         var (root, all) = HavokPackfile.ReadAll(archives.Read(Master)!);
         var order = BehaviorMerge.Numbered(root, all);
         Assert.Equal(("KillMove_Behavior", "MT_PairedAnimationsBehavior"), (Name(order[788 - First]["name"]), Name(order[724 - First]["name"])));
+
+        var chairs = FnisList.Read(Text("ch -o Soup start.hkx Bowl\n+ Soup2 a.hkx\n+ -TSlurp/1.5 Soup3 b.hkx\n+ Soup4 c.hkx\nch Nap nap.hkx"), "Demo").Chairs;
+        CheckChairs(Objects(ChairMoves.Apply(archives.Read(Human + "behaviors/mt_behavior.hkx")!, "Demo", chairs)));
 
         var list = FnisList.Read(Text("pa -D3 Hold hold.hkx\nkm Slay slay.hkx Sword"), "Demo");
         var paired = PairedMoves.Apply(archives.Read(Master)!, list.Pairs);

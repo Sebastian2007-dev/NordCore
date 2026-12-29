@@ -8,7 +8,12 @@ namespace NordCore.Core;
 /// </summary>
 internal static class PairedMoves
 {
-    private const string Lead = "pa_", LookOff = "HeadTrackingOff", LookOn = "HeadTrackingOn", Load = "AnimObjLoad", Draw = "AnimObjDraw", Unequip = "AnimObjectUnequip";
+    // Aus einem Paar gibt Skyrim nur Ereignisse weiter, die seine Hälfte vorne tragen: „NPC“ oder beim Gegenüber „2_“. Im Spiel kommen sie ohne die Vorsilbe an.
+    private const string Heard = "NPC";
+
+    private const string Lead = "pa_", LookOff = "HeadTrackingOff", LookOn = "HeadTrackingOn";
+
+    internal const string Load = "AnimObjLoad", Draw = "AnimObjDraw", Unequip = "AnimObjectUnequip";
 
     // Ohne genannte Dauer kurz vor Schluss, damit das Ereignis sicher noch in die Bewegung fällt.
     private const float BeforeEnd = -0.05f;
@@ -30,20 +35,20 @@ internal static class PairedMoves
 
     private static string NameOf(FnisPair pair, bool isLead) => $"{(isLead ? "" : "NPC")}Paired_{pair.Move.Event}";
 
+    /// <summary>Was eine Hälfte auslöst. Nennt die Liste ein Ereignis ohne Vorsilbe, kommt es auch mit ihr, sonst bliebe es im Spiel stumm.</summary>
+    private static List<(string Event, float Time)> TriggersOf(FnisPair pair, bool isLead) => (isLead ? pair.Lead : pair.Other)
+        .SelectMany(trigger => isLead && !trigger.Event.StartsWith(Heard, StringComparison.OrdinalIgnoreCase) ? (IEnumerable<(string Event, float Time)>)[trigger, (Heard + trigger.Event, trigger.Time)] : [trigger])
+        .Distinct().OrderBy(trigger => trigger.Time).ToList();
+
     /// <exception cref="InvalidDataException">Die Datei ist beschädigt oder zu stark verändert.</exception>
     public static byte[] Apply(byte[] content, IReadOnlyList<FnisPair> pairs)
     {
         var image = new HavokImage(content);
-        BehaviorPatch.AddEvents(image, pairs.SelectMany(pair => EventsOf(pair).Concat(pair.Lead.Concat(pair.Other).Select(trigger => trigger.Event)))
+        BehaviorPatch.AddEvents(image, pairs.SelectMany(pair => EventsOf(pair).Concat(TriggersOf(pair, true).Concat(TriggersOf(pair, false)).Select(trigger => trigger.Event)))
             .Concat(new[] { Pair, Kill }.SelectMany(kind => (string[])[.. kind.LeadStart, .. kind.LeadEnd, .. kind.OtherStart, .. kind.OtherEnd]))
             .Concat([LookOff, LookOn, Load, Draw, Unequip]));
         var (root, objects) = HavokPackfile.ReadAll(image.Write());
-        var events = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (index, name) in List(objects.Single(item => item.Type.Name == "hkbBehaviorGraphStringData"), "eventNames").Index())
-        {
-            events.TryAdd(Text(name), index);
-        }
-
+        var events = EventsIn(objects);
         foreach (var group in pairs.GroupBy(pair => pair.IsKill ? Kill : Pair))
         {
             var kind = group.Key;
@@ -131,19 +136,22 @@ internal static class PairedMoves
 
     private static HavokObject Triggers(FnisPair pair, bool isLead, Kind kind, Dictionary<string, int> events)
     {
-        var own = (isLead ? pair.Lead : pair.Other).OrderBy(trigger => trigger.Time).ToList();
+        var own = TriggersOf(pair, isLead);
         var (start, end) = isLead ? (kind.LeadStart, kind.LeadEnd) : (kind.OtherStart, kind.OtherEnd);
         // Nennt die Mod selbst einen Zeitpunkt, etwa für den Tod, gilt nur der.
         bool IsFree(string name) => !own.Exists(trigger => trigger.Event.Equals(name, StringComparison.OrdinalIgnoreCase));
         var list = new HavokObject(HavokClasses.All["hkbClipTriggerArray"]);
-        var type = list.Type.Members.Single(member => member.Name == "triggers").Struct!;
         list["triggers"] = (object?[])[
-            .. start.Where(IsFree).Select(name => One(name, 0, false)),
-            .. own.Select(trigger => One(trigger.Event, trigger.Time, false)),
-            .. end.Where(IsFree).Select(name => One(name, pair.Duration ?? BeforeEnd, pair.Duration is null))];
+            .. start.Where(IsFree).Select(name => Trigger(name, 0, false, events)),
+            .. own.Select(trigger => Trigger(trigger.Event, trigger.Time, false, events)),
+            .. end.Where(IsFree).Select(name => Trigger(name, pair.Duration ?? BeforeEnd, pair.Duration is null, events))];
         return list;
+    }
 
-        HavokObject One(string name, float time, bool isFromEnd) => new(type)
+    internal static HavokObject Trigger(string name, float time, bool isFromEnd, Dictionary<string, int> events)
+    {
+        var type = HavokClasses.All["hkbClipTriggerArray"].Members.Single(member => member.Name == "triggers").Struct!;
+        return new(type)
         {
             ["localTime"] = BitConverter.GetBytes(time),
             ["event"] = new HavokObject(type.Members.Single(member => member.Name == "event").Struct!) { ["id"] = BitConverter.GetBytes(events[name]) },
@@ -151,7 +159,19 @@ internal static class PairedMoves
         };
     }
 
-    private static HavokObject? Notify(IReadOnlyList<(string Event, string? Text)> entries, Dictionary<string, int> events)
+    /// <summary>Alle Ereignisse einer Verhaltensdatei mit ihren Nummern.</summary>
+    internal static Dictionary<string, int> EventsIn(IReadOnlyList<HavokObject> objects)
+    {
+        var events = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (index, name) in List(objects.Single(item => item.Type.Name == "hkbBehaviorGraphStringData"), "eventNames").Index())
+        {
+            events.TryAdd(Text(name), index);
+        }
+
+        return events;
+    }
+
+    internal static HavokObject? Notify(IReadOnlyList<(string Event, string? Text)> entries, Dictionary<string, int> events)
     {
         if (entries.Count == 0)
         {
@@ -168,16 +188,16 @@ internal static class PairedMoves
         return list;
     }
 
-    private static HavokObject Shallow(HavokObject source)
+    internal static HavokObject Shallow(HavokObject source)
     {
         var copy = new HavokObject(source.Type);
         source.Values.CopyTo(copy.Values, 0);
         return copy;
     }
 
-    private static object?[] List(HavokObject item, string member) => item[member] as object?[] ?? [];
+    internal static object?[] List(HavokObject item, string member) => item[member] as object?[] ?? [];
 
-    private static string Text(object? value) => value is byte[] text ? Encoding.UTF8.GetString(text) : "";
+    internal static string Text(object? value) => value is byte[] text ? Encoding.UTF8.GetString(text) : "";
 
-    private static int Number(object? value) => value is byte[] { Length: 4 } bytes ? BitConverter.ToInt32(bytes) : -1;
+    internal static int Number(object? value) => value is byte[] { Length: 4 } bytes ? BitConverter.ToInt32(bytes) : -1;
 }

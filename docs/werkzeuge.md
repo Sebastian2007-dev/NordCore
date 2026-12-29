@@ -52,17 +52,20 @@ Skyrim kennt nur Animationen, die in seinen Verhaltensdateien (`.hkx`) stehen. D
 
 | Was die Mod mitbringt | Stand |
 |---|---|
-| FNIS: Bewegungen, Folgen, Möbel, Armhaltungen, Tiere, Variablen | eingebaut |
-| FNIS: Bewegungen zu zweit und Todesstöße für Menschen (`pa`, `km`) | eingebaut, laufen im Spiel, melden aber kein Ende (Ursache offen) |
+| FNIS: Bewegungen, Folgen, Möbel, Stühle (`ch`), Armhaltungen, Tiere, Variablen | eingebaut, mit der Test-Mod unten geprüft |
+| FNIS: Bewegungen zu zweit und Todesstöße für Menschen (`pa`, `km`) | eingebaut, mit der Test-Mod unten geprüft |
 | FNIS: dasselbe für Tiere und Monster | fehlt, wird gemeldet |
-| FNIS: Bewegungen auf Stühlen (`ch`) | fehlt, wird gemeldet |
 | FNIS: wechselnder Ersatz für Skyrims Bewegungen (`AAset`), samt den Skripten `FNIS` und `FNIS_aa` | eingebaut |
 | FNIS: Strecken (`MD`, `RD`) | eingebaut, mit der Test-Mod unten geprüft |
 | Nemesis: Patches, Bewegungsdaten und Bewegungssätze | eingebaut, mit 16 echten Mods geprüft |
 | Pandora: Patches, Bewegungsdaten und Bewegungssätze | eingebaut, mit der Test-Mod unten geprüft |
 | Pandora: Mods mit eigenem Programmcode (`native`) | nicht möglich, wird gemeldet |
 
-**Prüfstein:** [Patching Tool Test Status](https://github.com/SARDONYX-sard/patching_tool_test_status) enthält alle diese Fälle und zeigt im Spiel für jeden an, ob er klappt. NordCore baut sie ohne Fehlermeldung ein, bis auf Stühle und Tierpaare. Im Spiel klappen alle einzelnen Bewegungen. Paare laufen sichtbar ab, die Test-Mod wertet sie aber als fehlgeschlagen, weil die Meldung über das Ende ausbleibt. Das gilt auch für Paare aus Nemesis-Mods.
+**Prüfstein:** [Patching Tool Test Status](https://github.com/SARDONYX-sard/patching_tool_test_status) enthält alle diese Fälle und zeigt im Spiel für jeden an, ob er klappt. NordCore baut sie ohne Fehlermeldung ein, bis auf FNIS-Paare für Tiere. Im Spiel klappt alles, was aus FNIS-Listen kommt. Paare aus Nemesis-Patches laufen ebenfalls, die Test-Mod wertet sie aber als fehlgeschlagen: Ihre eigene Meldung über das Ende trägt keine Vorsilbe (siehe unten), und Patches übernimmt NordCore unverändert.
+
+**Was Skyrim verlangt,** damit es Bewegungen annimmt (im Spiel gemessen):
+- **Paare** geben ein Ereignis nur weiter, wenn `NPC` (wer beginnt) oder `2_` (Gegenüber) davor steht. Skripte bekommen es ohne die Vorsilbe. Nennt eine FNIS-Liste ein Ereignis ohne, ergänzt NordCore es mit `NPC`.
+- **Möbel** brauchen einen eigenen Bewegungssatz und einen Eintrag in den Bewegungsdaten, auch wenn die Figur stehen bleibt. Fehlt eins davon, startet die Bewegung nur per Skript, aber nicht beim Benutzen.
 
 **So funktionieren Patches:** Sie nennen Objekte einer Verhaltensdatei nach Nummern wie `#0085`. Das Programm hkxcmd vergibt sie beim Umwandeln in Text, in den Dateien selbst stehen sie nicht. NordCore zählt deshalb genauso wie hkxcmd. Ändern mehrere Mods dieselbe Liste, bleiben alle Einträge erhalten. Eine Mod, die nicht passt, bleibt ganz weg.
 
