@@ -323,3 +323,11 @@ Braucht eine Mod andere, die schon importiert, aber aus sind, schaltet NordCore 
 - **Eigene Datei neben dem Spielstand:** `saved` liegt jetzt in `<Spielstand>.nordcore`, mit und ohne SKSE. So geht beim Wechsel nichts verloren. Die Datei nennt die Plugins mit, damit FormIDs auch nach geänderter Ladereihenfolge stimmen. Daten aus `.skse`-Dateien früherer Entwicklungsstände liest NordCore nicht mehr.
 - **Lieber kein Start als ein halber:** Lässt sich der Spielteil nicht laden, startet Skyrim nicht. Sonst fehlte beim nächsten Speichern, was sich die Mods gemerkt haben.
 - **Eigener Code:** Von SKSE stammt nur Wissen über die Stellen im Programm.
+
+## 2026-12-29: Mods dürfen den Renderer austauschen
+
+- **Was:** Eine `.skmod` kann im Ordner `renderer` eine eigene `d3d11.dll` und `dxgi.dll` mitbringen. NordCore legt sie neben `SkyrimSE.exe`, dort nimmt Windows sie statt der eigenen.
+- **NordCore bringt selbst keinen mit:** Es schafft nur den Platz dafür. DXVK war die Probe und gehört nicht zum Projekt.
+- **Dateien statt Umleitung im Spiel:** Ein Umbau über NordCores Spielteil wäre auch möglich. Dann fände der neue Renderer aber die schon geladene `dxgi.dll` von Windows statt seiner eigenen. So geht es außerdem auch mit SKSE.
+- **Immer nur einer:** Ein neuer Renderer schaltet den vorigen aus, auch ENB. Beide säßen an derselben Stelle.
+- **Verständliche Fehler:** 32-Bit-DLLs lehnt NordCore beim Import ab. Endet Skyrim sofort wieder, nennt der Spielbericht den Renderer als mögliche Ursache.

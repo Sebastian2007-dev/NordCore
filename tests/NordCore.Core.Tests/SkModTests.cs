@@ -38,6 +38,71 @@ public sealed class SkModTests : IDisposable
         return manager.Import(archive, analysis);
     }
 
+    private static readonly byte[] Dll = File.ReadAllBytes(Path.Combine(Environment.SystemDirectory, "version.dll"));
+
+    private string Renderer(string id, params (string, byte[])[] files)
+    {
+        Zip(_temp, id + ".skmod", [("mod.json", Text($$"""{ "skmod": 1, "id": "{{id}}", "name": "{{id}}" }""")), .. files]);
+        return Path.Combine(_temp, id + ".skmod");
+    }
+
+    [Fact]
+    public void Renderer_liegt_neben_dem_Spiel_und_es_gibt_nur_einen()
+    {
+        var manager = Manager("renderer");
+        var game = Path.Combine(_temp, "renderer", "game");
+        var first = Import(manager, Renderer("erster", ("renderer/d3d11.dll", Dll), ("renderer/dxgi.dll", Dll), ("renderer/erster.conf", Text("a = 1"))));
+        Assert.Equal((true, false, false), (first.IsRenderer, first.IsEnb, first.IsTool));
+        Assert.Contains("Quelle vertraust", Assert.Single(first.Hints));
+        manager.SetEnabled(first, true);
+        Assert.Equal(["d3d11.dll", "dxgi.dll", "erster.conf"], Directory.GetFiles(game).Select(Path.GetFileName).Order());
+
+        var start = DateTime.UtcNow.AddHours(-1);
+        var report = manager.EndPlay(start, start.AddSeconds(3), Path.Combine(_temp, "leer"));
+        Assert.Equal((first.Id, true), (Assert.Single(report.Findings).ModId, report.Findings[0].Text.Contains("Grafikkarte")));
+        Assert.Empty(manager.EndPlay(start, start.AddMinutes(10), Path.Combine(_temp, "leer")).Findings);
+
+        var second = Import(manager, Renderer("zweiter", ("renderer/dxgi.dll", Dll)));
+        manager.SetEnabled(second, true);
+        Assert.Equal(["dxgi.dll"], Directory.GetFiles(game).Select(Path.GetFileName));
+
+        // ENB sitzt an derselben Stelle.
+        var enb = Import(manager, Zip(_temp, "enbseries_skyrimse_v0503.zip", ("WrapperVersion/d3d11.dll", Text("a")), ("WrapperVersion/d3dcompiler_46e.dll", Text("b"))));
+        manager.SetEnabled(enb, true);
+        Assert.Equal(["d3d11.dll", "d3dcompiler_46e.dll"], Directory.GetFiles(game).Select(Path.GetFileName).Order());
+        manager.SetEnabled(second, true);
+        manager.SetEnabled(second, false);
+        Assert.Empty(Directory.GetFiles(game));
+        Assert.DoesNotContain(manager.Mods, entry => entry.Enabled);
+
+        // Weitergeben ergibt wieder dieselbe Mod.
+        var copy = Path.Combine(_temp, "kopie.skmod");
+        manager.CreatePackage(first, copy);
+        using var zip = ZipFile.OpenRead(copy);
+        Assert.Equal(["mod.json", "renderer/d3d11.dll", "renderer/dxgi.dll", "renderer/erster.conf"], zip.Entries.Select(entry => entry.FullName).Order());
+    }
+
+    [Fact]
+    public void Falsche_Renderer_werden_erklaert()
+    {
+        ModAnalysis Of(params (string, byte[])[] files)
+        {
+            File.Delete(Path.Combine(_temp, "r.skmod"));
+            using var archive = ModArchive.Open(Renderer("r", files));
+            return ModAnalysis.Of(archive);
+        }
+
+        Assert.Contains("fehlt eine d3d11.dll", Of(("renderer/x64/d3d11.dll", Dll)).Problem);
+        var small = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.SystemX86), "version.dll");
+        Assert.Contains("64 Bit", Of(("renderer/d3d11.dll", File.ReadAllBytes(small))).Problem);
+        Assert.Contains("64 Bit", Of(("renderer/d3d11.dll", Text("keine DLL"))).Problem);
+
+        var result = Of(("renderer/dxgi.dll", Dll), ("renderer/SkyrimSE.exe", Dll), ("renderer/Data/a.dll", Dll), ("renderer/skse64_1_7_104.dll", Dll), ("renderer/shader/a.hlsl", Text("a")));
+        Assert.Null(result.Problem);
+        Assert.Equal(["NordCore/Mods/r/mod.json", "@game/dxgi.dll", "@game/shader/a.hlsl"], result.Files.Select(file => file.Target));
+        Assert.Equal(3, result.Skipped.Count);
+    }
+
     [Theory]
     [InlineData("a.skmod")]
     [InlineData("a.zip")]

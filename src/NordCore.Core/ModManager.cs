@@ -369,7 +369,7 @@ public sealed class ModManager
     private Mod Reinstall(Mod mod, ModAnalysis analysis, Func<Action, Mod> replace)
     {
         var targets = analysis.Files.Select(file => file.Target).ToList();
-        if (mod.IsSkse != Skse.IsSkse(targets) || mod.IsEnb != Enb.IsEnb(targets) || mod.IsAddressLibrary != AddressLibrary.IsAddressLibrary(targets))
+        if (mod.IsSkse != Skse.IsSkse(targets) || mod.IsEnb != (analysis.Package is null && Enb.IsEnb(targets)) || mod.IsAddressLibrary != AddressLibrary.IsAddressLibrary(targets))
         {
             throw new InvalidDataException($"Dieses Archiv gehört nicht zu „{mod.Name}“.");
         }
@@ -428,11 +428,11 @@ public sealed class ModManager
     public IReadOnlyList<Mod> SetEnabled(Mod mod, bool enabled)
     {
         var needed = enabled ? NeededBy(mod) : [];
-        // Jedes Werkzeug kann es nur einmal geben, ein neues löst das alte ab.
+        // Jedes Werkzeug kann es nur einmal geben, ein neues löst das alte ab. ENB sitzt an derselben Stelle wie ein Renderer.
         Change(Mods.Select(entry =>
             entry.Mod.Id == mod.Id ? entry with { Enabled = enabled }
             : needed.Contains(entry.Mod) ? entry with { Enabled = true }
-            : enabled && ((mod.IsSkse && entry.Mod.IsSkse) || (mod.IsEnb && entry.Mod.IsEnb) || (mod.IsAddressLibrary && entry.Mod.IsAddressLibrary)) ? entry with { Enabled = false }
+            : enabled && ((mod.IsSkse && entry.Mod.IsSkse) || ((mod.IsEnb || mod.IsRenderer) && (entry.Mod.IsEnb || entry.Mod.IsRenderer)) || (mod.IsAddressLibrary && entry.Mod.IsAddressLibrary)) ? entry with { Enabled = false }
             : entry).ToList());
         Log.Write($"Mod {(enabled ? "aktiviert" : "deaktiviert")}: {mod.Name}, Profil {_profiles.Active.Name}{(needed.Count == 0 ? "" : $", dafür auch {string.Join(", ", needed.Select(other => other.Name))}")}");
         return needed;

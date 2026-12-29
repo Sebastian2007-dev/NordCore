@@ -30,7 +30,11 @@ public sealed record Mod(
     public bool IsBodyBase => HasBodyTemplates && BodyCatalog.HasPresets(Files);
 
     [JsonIgnore]
-    public bool IsEnb => Enb.IsEnb(Files);
+    public bool IsEnb => !IsRenderer && Enb.IsEnb(Files);
+
+    /// <summary>Eine .skmod mit eigenem Renderer.</summary>
+    [JsonIgnore]
+    public bool IsRenderer => Package is not null && Renderer.IsRenderer(Files);
 
     /// <summary>Kein Inhalt für Skyrim, sondern ein Programm, das andere Mods erst möglich macht.</summary>
     [JsonIgnore]

@@ -15,7 +15,7 @@ public sealed record SkModInfo(string Id, string? Description, List<string> Need
 }
 
 /// <summary>
-/// NordCores eigenes Mod-Format: ein ZIP-Archiv mit mod.json, icon.png, data/ für Skyrim, scripts/ und assets/ für NordCore.
+/// NordCores eigenes Mod-Format: ein ZIP-Archiv mit mod.json, icon.png, data/ für Skyrim, scripts/ und assets/ für NordCore, renderer/ für den Spielordner.
 /// Aufbau und Beispiele stehen in docs/skmod.md.
 /// </summary>
 public static class SkMod
@@ -141,7 +141,7 @@ public static class SkMod
 
         if (files.All(file => file.Source.Equals(Manifest, StringComparison.OrdinalIgnoreCase) || file.Source.Equals(Icon, StringComparison.OrdinalIgnoreCase)))
         {
-            return Refuse("Die Mod ist leer. Dateien für Skyrim gehören in den Ordner „data“, Skripte in „scripts“, eigene Gegenstände in die items.json, eigene Bewegungen in die animations.json.");
+            return Refuse("Die Mod ist leer. Dateien für Skyrim gehören in den Ordner „data“, Skripte in „scripts“, eigene Gegenstände in die items.json, eigene Bewegungen in die animations.json, ein eigener Renderer in „renderer“.");
         }
 
         if (files.Find(file => file.Source.Equals(CustomItems.FileName, StringComparison.OrdinalIgnoreCase)) is { } items)
@@ -183,9 +183,20 @@ public static class SkMod
             }
         }
 
+        var renderer = files.Where(file => file.Source.StartsWith(Renderer.Folder, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (renderer.Count > 0 && Renderer.ProblemOf(renderer.ConvertAll<(string, Func<byte[]>)>(file => (file.Target, () => archive.Read(file.Source)))) is { } wrong)
+        {
+            return Refuse(wrong);
+        }
+
         var hints = files.Any(file => file.Source.StartsWith(ScriptFolder, StringComparison.OrdinalIgnoreCase))
             && !files.Any(file => file.Source.Equals(ScriptFolder + "main.lua", StringComparison.OrdinalIgnoreCase))
             ? new List<string> { "Die Mod hat Skripte, aber keine scripts/main.lua. Damit beginnt NordCore, die Skripte laufen also nicht." } : [];
+        if (renderer.Count > 0)
+        {
+            hints.Add("Diese Mod ersetzt den Renderer von Skyrim durch eigenen Programmcode. Importiere sie nur, wenn du der Quelle vertraust.");
+        }
+
         return new ModAnalysis(name, Text("version", 50), Text("author", 200), null, files, skipped, hints)
         {
             Package = new SkModInfo(id, Text("description", 2000), needs),
@@ -233,6 +244,11 @@ public static class SkMod
             return Path.GetExtension(path).Equals(".lua", StringComparison.OrdinalIgnoreCase) ? $"{Installed}{id}/{path[ScriptFolder.Length..]}" : null;
         }
 
+        if (path.StartsWith(Renderer.Folder, StringComparison.OrdinalIgnoreCase))
+        {
+            return Renderer.TargetOf(path[Renderer.Folder.Length..]);
+        }
+
         return path.Equals(Manifest, StringComparison.OrdinalIgnoreCase) ? $"{Installed}{id}/{Manifest}"
             : path.Equals(Icon, StringComparison.OrdinalIgnoreCase) ? $"{Installed}{id}/{Icon}"
             : path.Equals(CustomItems.FileName, StringComparison.OrdinalIgnoreCase) ? ItemsOf(id)
@@ -242,7 +258,7 @@ public static class SkMod
     /// <summary>Warum sich diese Mod nicht als .skmod speichern lässt, sonst null.</summary>
     public static string? CannotCreate(Mod mod) =>
         mod.IsTool ? "Werkzeuge wie SKSE und ENB lassen sich nicht umwandeln."
-        : mod.Files.Any(file => file.StartsWith(Skse.GameFolderPrefix, StringComparison.OrdinalIgnoreCase))
+        : !mod.IsRenderer && mod.Files.Any(file => file.StartsWith(Skse.GameFolderPrefix, StringComparison.OrdinalIgnoreCase))
             ? "Diese Mod legt Dateien neben SkyrimSE.exe ab, das kann eine .skmod nicht." : null;
 
     /// <summary>Packt eine importierte Mod als .skmod. Bei einem Fehler bleibt eine vorhandene Datei unverändert.</summary>
@@ -285,7 +301,8 @@ public static class SkMod
                 var built = mod.Package is { } info && mod.Files.Contains(ItemsOf(info.Id), StringComparer.OrdinalIgnoreCase) ? CustomItems.PluginOf(info.Id) : null;
                 foreach (var file in mod.Files.Where(file => !file.Equals(built, StringComparison.OrdinalIgnoreCase) && !IsBuilt(file)))
                 {
-                    var path = own is null || !file.StartsWith(own, StringComparison.OrdinalIgnoreCase) ? DataFolder + file
+                    var path = mod.IsRenderer && file.StartsWith(Skse.GameFolderPrefix, StringComparison.OrdinalIgnoreCase) ? Renderer.Folder + file[Skse.GameFolderPrefix.Length..]
+                        : own is null || !file.StartsWith(own, StringComparison.OrdinalIgnoreCase) ? DataFolder + file
                         : file[own.Length..] is var name && (name.Equals(Manifest, StringComparison.OrdinalIgnoreCase) || name.Equals(Icon, StringComparison.OrdinalIgnoreCase)
                             || name.Equals(CustomItems.FileName, StringComparison.OrdinalIgnoreCase)
                             || name.Equals(CustomAnimations.FileName, StringComparison.OrdinalIgnoreCase) || name.StartsWith(AssetFolder, StringComparison.OrdinalIgnoreCase))

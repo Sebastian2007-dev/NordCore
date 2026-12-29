@@ -6,7 +6,7 @@ Hinein darf alles, was Skyrim-Mods heute können: Plugins, Texturen, Modelle, Pa
 
 > **Stand:** Skripte brauchen Skyrim **1.7.104** oder neuer, aber kein SKSE. Dafür musst du das Spiel mit NordCore starten. Geprüft ist nur 1.7.104 von Steam. Nach einem Update von Skyrim schaut NordCore beim Start nach, ob es sich noch zurechtfindet, und sagt es sonst im Spielbericht. Dafür braucht es die passende Address Library. Mods ohne Skripte laufen mit jeder Version. Der Spielteil ist neu und noch wenig im echten Spiel erprobt.
 
-**Inhalt:** [Deine erste Mod](#deine-erste-mod) · [Aufbau](#aufbau) · [mod.json](#modjson) · [Eigene Gegenstände](#eigene-gegenstände) · [Eigene Bewegungen](#eigene-bewegungen) · [Skripte](#skripte) · [Ereignisse](#auf-etwas-reagieren) · [Namen](#dinge-beim-namen-nennen) · [Papyrus](#alles-aus-papyrus-benutzen) · [Rezepte](#rezepte) · [Fehler finden](#fehler-finden) · [Mit anderen Mods vertragen](#mit-anderen-mods-vertragen) · [Grenzen](#grenzen)
+**Inhalt:** [Deine erste Mod](#deine-erste-mod) · [Aufbau](#aufbau) · [mod.json](#modjson) · [Eigene Gegenstände](#eigene-gegenstände) · [Eigene Bewegungen](#eigene-bewegungen) · [Skripte](#skripte) · [Ereignisse](#auf-etwas-reagieren) · [Namen](#dinge-beim-namen-nennen) · [Papyrus](#alles-aus-papyrus-benutzen) · [Rezepte](#rezepte) · [Renderer](#einen-anderen-renderer-mitbringen) · [Fehler finden](#fehler-finden) · [Mit anderen Mods vertragen](#mit-anderen-mods-vertragen) · [Grenzen](#grenzen)
 
 ## Deine erste Mod
 
@@ -45,6 +45,7 @@ Meine Mod.skmod
 ├── items.json      eigene Gegenstände und Objekte
 ├── animations.json eigene Bewegungen
 ├── assets/         eigene Bilder, Modelle und Bewegungen dafür
+├── renderer/       ein eigener Renderer (für Fortgeschrittene)
 ├── data/           alles, was in Skyrims Data-Ordner gehört
 │   ├── MeineMod.esp
 │   └── textures/…
@@ -52,7 +53,7 @@ Meine Mod.skmod
     └── main.lua    hier geht es los
 ```
 
-Außer `mod.json` ist alles freiwillig, aber `items.json`, `animations.json`, `data` oder `scripts` muss etwas enthalten.
+Außer `mod.json` ist alles freiwillig, aber `items.json`, `animations.json`, `data`, `scripts` oder `renderer` muss etwas enthalten.
 
 Bilder (`.png`, `.jpg`) in `data/textures` wandelt NordCore beim Importieren in Skyrims Format `.dds` um.
 
@@ -578,6 +579,26 @@ else
     print("AndereMod.esp ist nicht aktiv, das ist in Ordnung.")
 end
 ```
+
+## Einen anderen Renderer mitbringen
+
+Skyrim zeichnet mit DirectX 11 über zwei Dateien: `d3d11.dll` und `dxgi.dll`. Legst du eigene in den Ordner `renderer`, nimmt Skyrim deine. Damit kann eine Mod das Zeichnen ganz übernehmen, zum Beispiel mit Vulkan, oder sich nur dazwischenschalten.
+
+```
+Mein Renderer.skmod
+├── mod.json
+└── renderer/
+    ├── d3d11.dll
+    ├── dxgi.dll        nur, wenn dein Renderer sie braucht
+    └── dxvk.conf       eigene Einstellungen, falls es welche gibt
+```
+
+Programmieren musst du dafür nichts, wenn es den Renderer schon gibt. [DXVK](https://github.com/doitsujin/dxvk/releases) zum Beispiel übersetzt DirectX 11 nach Vulkan: Nimm `d3d11.dll` und `dxgi.dll` aus seinem Ordner `x64`, dazu eine `mod.json`, fertig. Die neueste Fassung braucht auch einen neuen Grafiktreiber. Findet sie keine passende Karte, beendet sich Skyrim sofort, dann hilft oft eine ältere wie 2.6.2. Achte bei fremden Dateien auf ihre Lizenz, bevor du sie weitergibst.
+
+- NordCore legt den Inhalt von `renderer` neben `SkyrimSE.exe` und räumt ihn beim Ausschalten wieder weg.
+- Es braucht 64-Bit-DLLs. Mindestens eine der beiden muss direkt in `renderer` liegen.
+- Immer nur ein Renderer ist eingeschaltet. ENB sitzt an derselben Stelle und zählt deshalb mit.
+- Ein Renderer ist Programmcode und darf alles. NordCore weist beim Import darauf hin.
 
 ## Fehler finden
 

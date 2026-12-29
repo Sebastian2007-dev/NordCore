@@ -221,3 +221,9 @@ Nach jeder Sitzung kurz notieren: Was funktioniert, was ist offen, womit geht es
 - **Abgesichert:** Die acht Stellen sind mit dem installierten Programm verglichen. Ein nachgebautes Update mit verschobenen Stellen wird gefunden, eine geänderte Stelle abgelehnt.
 - **Offen:** GOG und andere Versionen sind nicht im Spiel geprüft. Das Löschen von Spielständen ist nur außerhalb des Spiels getestet. Virenschutzprogramme könnten den eigenen Start beanstanden, wie sie es bei SKSE manchmal tun.
 - **Nächste Quest:** Eigene Bildeffekte aus `.skmod`-Mods, der erste Schritt zum änderbaren Renderer. Danach eigene Karten.
+
+## 2026-12-29: Platz für fremde Renderer
+
+- **Neu:** Der Ordner `renderer` in einer `.skmod`, beschrieben in [skmod.md](skmod.md#einen-anderen-renderer-mitbringen).
+- **Im echten Spiel geprüft:** Skyrim zeichnete mit DXVK 2.6.2 über Vulkan, zugleich liefen Skripte, Speichern und Laden. DXVK 3.2.1 fand auf dieser Grafikkarte keinen passenden Treiber, und Skyrim beendete sich sofort. Den Hinweis dazu im Spielbericht prüft ein Test.
+- **Offen:** Ob Vulkan schneller ist, wurde nicht gemessen.

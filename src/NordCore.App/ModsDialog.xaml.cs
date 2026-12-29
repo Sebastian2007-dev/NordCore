@@ -187,6 +187,11 @@ public partial class ModsDialog : ManagerDialog
             yield return "Das ist ein Preset für ENB. Es wirkt erst, wenn ENB unter „Werkzeuge“ eingeschaltet ist.";
         }
 
+        if (mod.IsRenderer)
+        {
+            yield return "Diese Mod ersetzt den Renderer von Skyrim. Davon ist immer nur einer eingeschaltet, auch ENB zählt dazu. Startet das Spiel damit nicht, schalte sie wieder aus.";
+        }
+
         foreach (var hint in mod.Hints.Concat(mod.Legacy?.Open ?? []))
         {
             yield return hint;

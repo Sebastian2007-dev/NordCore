@@ -52,6 +52,13 @@ public sealed record PlayReport(DateTime Started, DateTime Ended, bool Crashed, 
             AddChanges(findings, active.Select(item => item.Mod).ToList(), lastGood);
         }
 
+        // Findet ein Renderer keine passende Grafikkarte, beendet sich Skyrim schon vor dem Hauptmenü.
+        if (ended - started < GameSession.ShortRun && active.Select(item => item.Mod).LastOrDefault(mod => mod.IsRenderer) is { } renderer)
+        {
+            findings.Add(new($"Skyrim war sofort wieder zu Ende. Vielleicht passt der Renderer aus „{renderer.Name}“ nicht zu deiner Grafikkarte oder ihrem Treiber. Schalte die Mod aus und versuche es noch einmal.", true, renderer.Id));
+            return new PlayReport(started, ended, crashed, findings);
+        }
+
         // Beendet sich das Spiel sofort wieder, sagt das leere Protokoll nichts über SKSE oder die Mods aus.
         if (!crashed && expectsSkse && ended - started < GameSession.ShortRun && (skse is null || skse.Plugins.Count == 0))
         {
