@@ -63,31 +63,43 @@ static HANDLERS: [fn() -> usize; CALL_COUNT] = [
     || load as *const () as usize, || new_game as *const () as usize, || delete::<6> as *const () as usize, || delete::<7> as *const () as usize,
 ];
 
+const FAILED: &str = "NordCore konnte sich nicht in Skyrim einklinken. Skripte laufen deshalb nicht.";
+
 /// # Safety
 /// Die Stellen müssen geprüfte Aufrufe sein, die gerade niemand ausführt.
 unsafe fn install(sites: &[CallSite; CALL_COUNT]) -> Result<(), String> {
     unsafe {
-        let failed = || "NordCore konnte sich nicht in Skyrim einklinken. Skripte laufen deshalb nicht.".to_string();
-        let jumps = near(sites[0].at).ok_or_else(failed)?;
-        for (index, site) in sites.iter().enumerate() {
-            TARGETS[index].store(site.target, Ordering::Release);
-            // Ein Aufruf reicht nur 2 GB weit, die DLL liegt oft weiter weg. Dazwischen steht deshalb ein Sprung: jmp [rip+0].
-            let jump = jumps + index * JUMP;
-            (jump as *mut [u8; 6]).write([0xFF, 0x25, 0, 0, 0, 0]);
-            ((jump + 6) as *mut usize).write_unaligned(HANDLERS[index]());
-        }
-        let mut before = 0;
-        if VirtualProtect(jumps as *mut c_void, JUMP * CALL_COUNT, EXECUTE_READ, &mut before) == 0 {
-            return Err(failed());
-        }
+        sites.iter().zip(&TARGETS).for_each(|(site, target)| target.store(site.target, Ordering::Release));
+        let jumps = jumps(sites[0].at, &HANDLERS.map(|handler| handler())).ok_or(FAILED)?;
         for (index, site) in sites.iter().enumerate() {
             if !redirect(site.at, jumps + index * JUMP) {
                 // Alles oder nichts: Was schon umgeleitet ist, zeigt wieder auf das Original.
                 sites[..index].iter().for_each(|site| _ = redirect(site.at, site.target));
-                return Err(failed());
+                return Err(FAILED.into());
             }
         }
         Ok(())
+    }
+}
+
+/// Leitet einen einzelnen Aufruf um, auch während das Spiel läuft.
+///
+/// # Safety
+/// `site` muss ein geprüfter Aufruf sein und `handler` zu ihm passen. Der Abstand darin darf keine 8-Byte-Grenze überschreiten.
+pub unsafe fn hook(site: CallSite, handler: usize) -> bool {
+    unsafe { jumps(site.at, &[handler]).is_some_and(|jump| redirect(site.at, jump)) }
+}
+
+/// Ein Aufruf reicht nur 2 GB weit, die DLL liegt oft weiter weg. Dazwischen steht deshalb je ein Sprung: jmp [rip+0].
+unsafe fn jumps(place: usize, handlers: &[usize]) -> Option<usize> {
+    unsafe {
+        let jumps = near(place)?;
+        for (index, handler) in handlers.iter().enumerate() {
+            let jump = jumps + index * JUMP;
+            (jump as *mut [u8; 6]).write([0xFF, 0x25, 0, 0, 0, 0]);
+            ((jump + 6) as *mut usize).write_unaligned(*handler);
+        }
+        (VirtualProtect(jumps as *mut c_void, JUMP * handlers.len(), EXECUTE_READ, &mut 0) != 0).then_some(jumps)
     }
 }
 
@@ -95,7 +107,17 @@ const JUMP: usize = 16;
 
 unsafe fn redirect(at: usize, target: usize) -> bool {
     let Ok(distance) = i32::try_from(target as isize - (at as isize + 5)) else { return false };
-    unsafe { write(at + 1, &distance.to_le_bytes()) }
+    unsafe {
+        let (place, mut before) = ((at + 1) as *mut i32, 0);
+        if VirtualProtect(place.cast(), 4, EXECUTE_READ_WRITE, &mut before) == 0 {
+            return false;
+        }
+        // In einem Zug, damit ein anderer Thread nie einen halben Abstand sieht.
+        place.write_unaligned(distance);
+        VirtualProtect(place.cast(), 4, before, &mut before);
+        FlushInstructionCache(GetCurrentProcess(), place.cast(), 4);
+        true
+    }
 }
 
 unsafe fn write(at: usize, bytes: &[u8]) -> bool {
@@ -234,11 +256,7 @@ mod tests {
             assert_eq!(Some(target), crate::mapping::call_target(call));
 
             TARGETS[0].store(target, Ordering::Release);
-            let jump = near(code).unwrap();
-            (jump as *mut [u8; 6]).write([0xFF, 0x25, 0, 0, 0, 0]);
-            ((jump + 6) as *mut usize).write_unaligned(own as *const () as usize);
-            assert_ne!(0, VirtualProtect(jump as *mut c_void, JUMP, EXECUTE_READ, &mut before));
-            assert!(redirect(call, jump));
+            assert!(hook(CallSite { at: call, target }, own as *const () as usize));
             assert_eq!(43, run(1));
             assert!(redirect(call, target));
             assert_eq!(41, run(1));

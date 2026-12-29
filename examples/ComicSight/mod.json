@@ -1,0 +1,14 @@
+{
+  "skmod": 1,
+  "id": "comic-sight",
+  "name": "Comic Sight",
+  "version": "1.0",
+  "author": "NordCore",
+  "description": "Skyrim als Comic: kräftige Farbflächen und Umrisse aus Tinte. Eine Taste schaltet es ein und aus.",
+  "settings": {
+    "key": { "value": "O", "name": "Ein und aus", "key": true },
+    "ink": { "value": 0.8, "name": "Umrisse", "hint": "Wie dunkel die Linien sind.", "min": 0.0, "max": 1.0, "step": 0.1 },
+    "steps": { "value": 6, "name": "Farbstufen", "hint": "Weniger Stufen sehen stärker gemalt aus.", "min": 3, "max": 16, "step": 1 },
+    "warmth": { "value": 0.1, "name": "Wärme", "min": 0.0, "max": 0.5, "step": 0.05 }
+  }
+}

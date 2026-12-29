@@ -2,11 +2,12 @@
 
 use crate::engine;
 use crate::events::{self, EVENTS, Fields, Raw};
-use crate::mapping::{Addresses, CALL_COUNT, CallSite, KNOWN_GAME};
+use crate::mapping::{Addresses, CALL_COUNT, CallSite, KNOWN_GAME, Picture};
 use crate::memory::Memory;
 use crate::names::{Found, Names};
 use crate::mods::{Game, Host, ModStatus, Target, Value};
 use crate::papyrus::Papyrus;
+use crate::picture;
 use crate::report::Report;
 use crate::saves::{self, Plugins};
 use std::ffi::{c_char, c_void};
@@ -213,6 +214,11 @@ fn push(item: Incoming) {
     }
 }
 
+/// Meldet etwas, das der Spielbericht nennen soll.
+pub fn warn(problem: String) {
+    push(Incoming::Problem(problem));
+}
+
 /// Alles, was noch aus dem bisherigen Spielstand wartet, gilt nicht mehr.
 fn restart(item: impl FnOnce(u64) -> Incoming) {
     WANTED.store(0, Ordering::Release);
@@ -416,6 +422,17 @@ fn prepare() {
                 game.log(&format!("Ereignis nicht verfügbar: {}", event.name));
                 problem = Some("Einige Ereignisse kann NordCore in diesem Spiel nicht erkennen.".into());
             }
+        }
+    }
+    let effects = host.effects();
+    if can_run && !effects.is_empty() {
+        // SAFETY: Das Programm ist geladen, `find` prüft die Stelle.
+        let shown = unsafe {
+            Picture::find(base, GAME_VERSION.load(Ordering::Acquire), &plugin_folder(&program)).and_then(|places| picture::show(places, effects))
+        };
+        if let Err(text) = shown {
+            game.log(&text);
+            problem = Some(text);
         }
     }
     let mut runtime = Runtime { host, game, playing: false, round: 0, memory: Arc::new([]), problem, saved: Vec::new() };

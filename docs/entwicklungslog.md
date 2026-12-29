@@ -227,3 +227,11 @@ Nach jeder Sitzung kurz notieren: Was funktioniert, was ist offen, womit geht es
 - **Neu:** Der Ordner `renderer` in einer `.skmod`, beschrieben in [skmod.md](skmod.md#einen-anderen-renderer-mitbringen).
 - **Im echten Spiel geprüft:** Skyrim zeichnete mit DXVK 2.6.2 über Vulkan, zugleich liefen Skripte, Speichern und Laden. DXVK 3.2.1 fand auf dieser Grafikkarte keinen passenden Treiber, und Skyrim beendete sich sofort. Den Hinweis dazu im Spielbericht prüft ein Test.
 - **Offen:** Ob Vulkan schneller ist, wurde nicht gemessen.
+
+## 2026-12-29: Bildeffekte aus Mods
+
+- **Neu:** Der Ordner `effects`, beschrieben in [skmod.md](skmod.md#eigene-bildeffekte), und die Beispiel-Mod [Comic Sight](../examples/ComicSight).
+- **Geprüft:** Bild, Reihenfolge, Abstand und unveränderte Einstellungen auf einer von Windows nur berechneten Grafikkarte. Jeder Effekt der Anleitung wird bei den Tests übersetzt.
+- **Im echten Spiel geprüft:** Comic-Look und eine Anzeige der Abstände in Flusswald, ein- und ausgeschaltet aus Lua, ohne und mit SKSE. Menüs blieben unverändert.
+- **Offen:** Nicht erprobt sind ENB, andere Grafikkarten und wie viel Bildrate Effekte kosten.
+- **Nächste Quest:** Eigene Karten: aus einem Höhenbild wird eine begehbare Welt.

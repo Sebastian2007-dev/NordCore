@@ -379,7 +379,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== windows-link-0.2.1 ===
+=== windows-0.62.2, windows-core-0.62.2, windows-link-0.2.1, windows-result-0.4.1, windows-strings-0.5.1 ===
 
 MIT License
 

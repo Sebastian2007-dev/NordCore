@@ -204,7 +204,7 @@ public partial class ModsDialog : ManagerDialog
 
         if (SkMod.HasScripts(mod.Files) && !Manager.CanRunScripts)
         {
-            yield return "Diese Mod hat Skripte für NordCore. In deiner Skyrim-Version kann NordCore sie nicht ausführen, das geht erst ab 1.7.104.";
+            yield return "Diese Mod hat Skripte oder Bildeffekte für NordCore. In deiner Skyrim-Version kann NordCore sie nicht ausführen, das geht erst ab 1.7.104.";
         }
 
         if (Manager.MissingPackagesFor(mod.Package).Where(need => !ModAnalysis.IsPlugin(need)).ToList() is { Count: > 0 } missing)

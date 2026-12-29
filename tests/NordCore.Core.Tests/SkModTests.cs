@@ -103,6 +103,20 @@ public sealed class SkModTests : IDisposable
         Assert.Equal(3, result.Skipped.Count);
     }
 
+    [Fact]
+    public void Bildeffekte_brauchen_kein_Skript_und_ueberstehen_das_Umwandeln()
+    {
+        var file = Zip(_temp, "effekt.skmod", ("mod.json", Text("""{ "skmod": 1, "id": "e", "name": "E", "settings": { "strength": 0.5 } }""")),
+            ("effects/warm.hlsl", Text("float4 effect(float2 uv) { return color(uv); }")), ("effects/teile/x.hlsl", Text("")), ("effects/bild.png", Text("")));
+        var manager = Manager("eins");
+        var mod = Import(manager, file);
+        Assert.Equal(["NordCore/Mods/e/mod.json", "NordCore/Mods/e/effects/warm.hlsl"], mod.Files);
+        Assert.True(SkMod.HasScripts(mod.Files));
+        var saved = Path.Combine(_temp, "gespeichert.skmod");
+        manager.CreatePackage(mod, saved);
+        Assert.Equal(mod.Files.Order(), Import(Manager("zwei"), saved).Files.Order());
+    }
+
     [Theory]
     [InlineData("a.skmod")]
     [InlineData("a.zip")]

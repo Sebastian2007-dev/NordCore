@@ -6,7 +6,7 @@ Hinein darf alles, was Skyrim-Mods heute können: Plugins, Texturen, Modelle, Pa
 
 > **Stand:** Skripte brauchen Skyrim **1.7.104** oder neuer, aber kein SKSE. Dafür musst du das Spiel mit NordCore starten. Geprüft ist nur 1.7.104 von Steam. Nach einem Update von Skyrim schaut NordCore beim Start nach, ob es sich noch zurechtfindet, und sagt es sonst im Spielbericht. Dafür braucht es die passende Address Library. Mods ohne Skripte laufen mit jeder Version. Der Spielteil ist neu und noch wenig im echten Spiel erprobt.
 
-**Inhalt:** [Deine erste Mod](#deine-erste-mod) · [Aufbau](#aufbau) · [mod.json](#modjson) · [Eigene Gegenstände](#eigene-gegenstände) · [Eigene Bewegungen](#eigene-bewegungen) · [Skripte](#skripte) · [Ereignisse](#auf-etwas-reagieren) · [Namen](#dinge-beim-namen-nennen) · [Papyrus](#alles-aus-papyrus-benutzen) · [Rezepte](#rezepte) · [Renderer](#einen-anderen-renderer-mitbringen) · [Fehler finden](#fehler-finden) · [Mit anderen Mods vertragen](#mit-anderen-mods-vertragen) · [Grenzen](#grenzen)
+**Inhalt:** [Deine erste Mod](#deine-erste-mod) · [Aufbau](#aufbau) · [mod.json](#modjson) · [Eigene Gegenstände](#eigene-gegenstände) · [Eigene Bewegungen](#eigene-bewegungen) · [Skripte](#skripte) · [Ereignisse](#auf-etwas-reagieren) · [Namen](#dinge-beim-namen-nennen) · [Papyrus](#alles-aus-papyrus-benutzen) · [Rezepte](#rezepte) · [Bildeffekte](#eigene-bildeffekte) · [Renderer](#einen-anderen-renderer-mitbringen) · [Fehler finden](#fehler-finden) · [Mit anderen Mods vertragen](#mit-anderen-mods-vertragen) · [Grenzen](#grenzen)
 
 ## Deine erste Mod
 
@@ -34,6 +34,8 @@ Ein vollständiges Beispiel ist [Bounty Hunter](../examples/BountyHunter): Es za
 
 Das zweite Beispiel, [Göttermodus](../examples/GodMode) ([fertige Datei](../examples/GodMode.skmod)), verbindet ein Skript mit einem Plugin: Du bist unverwundbar und bekommst einen eigenen Zauber.
 
+[Comic Sight](../examples/ComicSight) ([fertige Datei](../examples/ComicSight.skmod)) zeigt [eigene Bildeffekte](#eigene-bildeffekte): Skyrim sieht damit aus wie ein Comic.
+
 Mit der [API-Prüfung](../examples/ApiCheck) ([fertige Datei](../examples/ApiCheck.skmod)) siehst du beim Spielen, wann welches Ereignis kommt und was darin steht.
 
 ## Aufbau
@@ -45,6 +47,7 @@ Meine Mod.skmod
 ├── items.json      eigene Gegenstände und Objekte
 ├── animations.json eigene Bewegungen
 ├── assets/         eigene Bilder, Modelle und Bewegungen dafür
+├── effects/        eigene Bildeffekte
 ├── renderer/       ein eigener Renderer (für Fortgeschrittene)
 ├── data/           alles, was in Skyrims Data-Ordner gehört
 │   ├── MeineMod.esp
@@ -53,7 +56,7 @@ Meine Mod.skmod
     └── main.lua    hier geht es los
 ```
 
-Außer `mod.json` ist alles freiwillig, aber `items.json`, `animations.json`, `data`, `scripts` oder `renderer` muss etwas enthalten.
+Außer `mod.json` ist alles freiwillig, aber `items.json`, `animations.json`, `data`, `scripts`, `effects` oder `renderer` muss etwas enthalten.
 
 Bilder (`.png`, `.jpg`) in `data/textures` wandelt NordCore beim Importieren in Skyrims Format `.dds` um.
 
@@ -70,7 +73,7 @@ Eine vorhandene Mod wandelst du im Fenster „Mods“ mit **Als .skmod speichern
 | `author` | Dein Name. |
 | `description` | Ein, zwei Sätze, was die Mod tut. |
 | `needs` | Was die Mod braucht: `"skse"`, ein Plugin wie `"SkyUI_SE.esp"` oder die `id` einer anderen `.skmod`. NordCore weist darauf hin, wenn etwas fehlt. |
-| `settings` | Werte für deine Skripte, die Spieler in NordCore ändern können, siehe [Einstellungen](#einstellungen). |
+| `settings` | Werte für deine Skripte und Bildeffekte, die Spieler in NordCore ändern können, siehe [Einstellungen](#einstellungen). |
 
 ```json
 {
@@ -403,6 +406,7 @@ end)
 | `form(0xF)` | Dasselbe über die FormID. |
 | `form(0x800, "MeineMod.esp")` | Etwas aus einem Plugin. Fehlt das Plugin, kommt `nil`. |
 | `settings.name` | Ein Wert aus der `mod.json`. |
+| `effects.name.on` | Schaltet einen eigenen [Bildeffekt](#eigene-bildeffekte) ein oder aus. |
 | `saved.name` | Ein Wert, der [im Spielstand bleibt](#sich-etwas-merken). |
 | `on_key("K", function() … end)` | Reagiert auf eine [Taste](#auf-tasten-reagieren). |
 | `send("name", { … })` | Schickt eine [Nachricht an andere Mods](#mit-anderen-mods-reden). |
@@ -580,6 +584,67 @@ else
 end
 ```
 
+## Eigene Bildeffekte
+
+Ein Bildeffekt verändert Skyrims fertiges Bild, bevor die Menüs darüberkommen: andere Farben, Nebel, ein Comic-Look, ein Blick wie durch Wasser. Er ist eine einzige Datei im Ordner `effects`, zum Beispiel `effects/warm.hlsl`:
+
+```hlsl
+float4 effect(float2 uv)
+{
+    return color(uv) * float4(1.2, 1.0, 0.8, 1);
+}
+```
+
+Das ist schon der ganze Effekt. Zusammen mit einer `mod.json` ist es eine fertige Mod, ein Skript brauchst du nicht. Die Sprache heißt [HLSL](https://learn.microsoft.com/windows/win32/direct3dhlsl/dx-graphics-hlsl). Sie sieht aus wie einfaches C und läuft auf der Grafikkarte.
+
+Skyrim ruft `effect` für jeden Bildpunkt einmal auf. `uv` sagt, für welchen: `uv.x` geht von 0 (links) bis 1 (rechts), `uv.y` von 0 (oben) bis 1 (unten). Zurück gibst du die neue Farbe, also Rot, Grün und Blau von 0 bis 1. Der vierte Wert zählt nicht.
+
+| Was du benutzen kannst | Bedeutung |
+|---|---|
+| `color(uv)` | Die Farbe des Bildes an dieser Stelle. Du darfst auch neben dir nachsehen. |
+| `depth(uv)` | Wie weit weg ist, was man dort sieht, in Skyrims Einheiten. 70 Einheiten sind etwa ein Meter, der Himmel ist sehr weit weg. |
+| `time` | Sekunden, die fortlaufend zählen. Damit bewegt sich etwas. |
+| `size` | Breite und Höhe des Bildes in Bildpunkten |
+| `pixel` | Die Größe eines Bildpunkts. `uv + pixel` ist der Nachbar schräg rechts unten. |
+| deine Einstellungen | Jede Zahl und jedes `true`/`false` aus `settings` in der `mod.json`, unter demselben Namen. |
+
+**Mit Einstellung:** Steht in der `mod.json` `"settings": { "strength": { "value": 0.5, "name": "Stärke", "min": 0.0, "max": 1.0, "step": 0.1 } }`, bekommt der Spieler dafür einen Regler, und im Effekt ist es einfach `strength`:
+
+```hlsl
+// Nebel, der mit der Entfernung dichter wird.
+float4 effect(float2 uv)
+{
+    float fog = saturate(depth(uv) / 10000) * strength;
+    return lerp(color(uv), float4(0.6, 0.7, 0.8, 1), fog);
+}
+```
+
+**Aus dem Skript steuern:** Von selbst sind alle Effekte an, sobald ein Spielstand geladen ist. `effects.fog.on = false` schaltet `effects/fog.hlsl` aus. Auch die Werte kannst du beim Spielen ändern, jeden Effekt für sich: `effects.fog.strength = 0.9`. Das gilt ab dem nächsten Bild und bis zum nächsten Laden. Hier wird die Welt grau, wenn du fast tot bist:
+
+```hlsl
+// effects/fading.hlsl, dazu in der mod.json: "settings": { "amount": 0.0 }
+float4 effect(float2 uv)
+{
+    float4 here = color(uv);
+    float gray = dot(here.rgb, float3(0.3, 0.6, 0.1));
+    return lerp(here, gray, amount);
+}
+```
+
+```lua
+-- scripts/main.lua
+every(0.5, function()
+    local health = player:GetActorValuePercentage("Health")
+    effects.fading.amount = math.max(0, 1 - health * 2)
+end)
+```
+
+- Hat eine Mod mehrere Effekte, kommen sie der Reihe nach dran, nach Dateinamen geordnet. Jeder sieht, was der vorige daraus gemacht hat. Danach kommen die der nächsten Mod.
+- Eigene Funktionen schreibst du vor `effect`. Nenne sie und deine Variablen anders als alles aus der Tabelle oben.
+- Bei einem Fehler nennt der Spielbericht Datei und Zeile, die Meldung selbst ist auf Englisch.
+- Namen mit Umlauten oder Bindestrichen kennt HLSL nicht. Solche Einstellungen gibt es nur im Skript.
+- Mehr als 100 Mal je Bildpunkt solltest du `color` oder `depth` nicht aufrufen, sonst ruckelt es auf schwächeren Karten.
+
 ## Einen anderen Renderer mitbringen
 
 Skyrim zeichnet mit DirectX 11 über zwei Dateien: `d3d11.dll` und `dxgi.dll`. Legst du eigene in den Ordner `renderer`, nimmt Skyrim deine. Damit kann eine Mod das Zeichnen ganz übernehmen, zum Beispiel mit Vulkan, oder sich nur dazwischenschalten.
@@ -632,6 +697,7 @@ Programmieren musst du dafür nichts, wenn es den Renderer schon gibt. [DXVK](ht
 - Eigene Gegenstände und Objekte gehen nur über [items.json](#eigene-gegenstände). Neue Zauber, Figuren, Orte und Quests brauchen weiterhin ein Plugin in `data`.
 - Eigene Bewegungen gibt es nur für Figuren mit menschlichem Körper. Kämpfen, Gehen und andere eingebaute Bewegungen ersetzen sie nicht.
 - Alles aus `items.json` und `animations.json` ist im echten Spiel noch nicht erprobt.
+- Bildeffekte verändern nur das fertige Bild. Schatten, Licht und einzelne Gegenstände neu zu zeichnen geht damit nicht. Zusammen mit ENB sind sie nicht erprobt.
 - Es gibt noch keine eigenen Menüs. Dafür brauchst du weiterhin eine SKSE-Erweiterung oder Papyrus, beides darf in `data` liegen.
 - Listen (Arrays) von Papyrus kann ein Skript weder übergeben noch lesen.
 - Skripte haben keinen Zugriff auf Dateien, Internet oder andere Programme. Für SKSE-Erweiterungen in `data` gilt das nicht, sie dürfen alles.

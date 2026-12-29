@@ -59,6 +59,14 @@ struct Call {
     target: (usize, usize),
 }
 
+impl Call {
+    unsafe fn find(&self, base: usize, module: &Module, place: &dyn Fn((usize, usize)) -> Option<usize>) -> Option<CallSite> {
+        let (at, target) = (place(self.caller)? + self.at, place(self.target)?);
+        // SAFETY: `contains` hält das Lesen innerhalb des Programms.
+        (module.contains(at, 5) && unsafe { call_target(base + at) } == Some(base + target)).then_some(CallSite { at: base + at, target: base + target })
+    }
+}
+
 /// In der Reihenfolge von `engine::HANDLERS`.
 const CALLS: [Call; 8] = [
     // Aufträge des Hauptthreads, einmal je Bild und einmal im Ladebildschirm.
@@ -95,13 +103,44 @@ impl CallSite {
         let place = |(id, known)| library.as_ref().map_or(Some(known), |library| library.offset(id));
         let mut sites = [Self { at: 0, target: 0 }; CALL_COUNT];
         for (call, site) in CALLS.iter().zip(&mut sites) {
-            let found = place(call.caller).zip(place(call.target)).map(|(caller, target)| (caller + call.at, target));
-            // SAFETY: `contains` hält das Lesen innerhalb des Programms.
-            let (at, target) = found.filter(|&(at, target)| module.contains(at, 5) && unsafe { call_target(base + at) } == Some(base + target))
-                .ok_or_else(|| unknown(&format!("Aufruf {}", call.caller.0)))?;
-            *site = Self { at: base + at, target: base + target };
+            // SAFETY: `module` ist das Programm bei `base`.
+            *site = unsafe { call.find(base, &module, &place) }.ok_or_else(|| unknown(&format!("Aufruf {}", call.caller.0)))?;
         }
         Ok(sites)
+    }
+}
+
+/// Der letzte Schritt am 3D-Bild. Danach zeichnet Skyrim nur noch Menüs und Anzeigen darüber.
+const PICTURE_CALL: Call = Call { caller: (36559, 0x656E60), at: 0xA71, target: (107148, 0x153AC00) };
+const RENDERER: (usize, usize) = (411347, 0x3330188);
+const CONTEXT: (usize, usize) = (411391, 0x3331F30);
+const CAMERA: (usize, usize) = (403513, 0x3230740);
+
+/// Was Bildeffekte vom Spiel brauchen.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Picture {
+    pub site: CallSite,
+    /// Hier stehen Zeiger auf Skyrims Zeichendaten, auf den ID3D11DeviceContext und auf die Kamera der Welt.
+    pub renderer: usize,
+    pub context: usize,
+    pub camera: usize,
+}
+
+impl Picture {
+    /// # Safety
+    /// `base` muss das geladene SkyrimSE.exe in dieser Version sein.
+    pub unsafe fn find(base: usize, game: u32, plugins: &Path) -> Result<Self, String> {
+        // SAFETY: wie oben.
+        let module = unsafe { Module::read(base) }.ok_or(UNREADABLE)?;
+        let bytes = if game == KNOWN_GAME { Vec::new() } else { read_library(game, plugins)? };
+        let library = if game == KNOWN_GAME { None } else { Some(Library::read(&bytes, game).ok_or(WRONG_LIBRARY)?) };
+        let place = |(id, known)| library.as_ref().map_or(Some(known), |library| library.offset(id));
+        let data = |found| place(found).filter(|&offset| module.contains(offset, 8)).map(|offset| base + offset);
+        // SAFETY: `module` ist das Programm bei `base`.
+        let site = unsafe { PICTURE_CALL.find(base, &module, &place) };
+        site.zip(data(RENDERER)).zip(data(CONTEXT)).zip(data(CAMERA))
+            .map(|(((site, renderer), context), camera)| Self { site, renderer, context, camera })
+            .ok_or_else(|| "NordCore kennt diese Skyrim-Version noch nicht und zeigt deshalb keine Bildeffekte.".into())
     }
 }
 
@@ -383,7 +422,10 @@ mod tests {
             let module = Module { base: program.as_ptr() as usize, size: program.len() };
             assert!(mapping.code.is_empty() || unsafe { module.has_code(mapping.known - 0xC00, mapping.code) }, "{}", mapping.name);
         }
-        for Call { caller, at, target } in CALLS {
+        for (id, known) in [RENDERER, CONTEXT, CAMERA] {
+            assert_eq!(Some(known), library.offset(id));
+        }
+        for Call { caller, at, target } in CALLS.into_iter().chain([PICTURE_CALL]) {
             assert_eq!((Some(caller.1), Some(target.1)), (library.offset(caller.0), library.offset(target.0)));
             let found = unsafe { call_target(program.as_ptr() as usize + caller.1 + at - 0xC00) };
             assert_eq!(Some(program.as_ptr() as usize + target.1 - 0xC00), found, "{}", caller.0);

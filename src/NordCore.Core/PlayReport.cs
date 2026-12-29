@@ -112,7 +112,7 @@ public sealed record PlayReport(DateTime Started, DateTime Ended, bool Crashed, 
         {
             if (isMissing)
             {
-                findings.Add(new($"NordCores Teil im Spiel hat sich nicht gemeldet. Mods mit Skripten haben deshalb nicht funktioniert.{(startsItself ? " Sie laufen nur, wenn du Skyrim mit NordCore startest." : "")}", true));
+                findings.Add(new($"NordCores Teil im Spiel hat sich nicht gemeldet. Mods mit Skripten oder Bildeffekten haben deshalb nicht funktioniert.{(startsItself ? " Sie laufen nur, wenn du Skyrim mit NordCore startest." : "")}", true));
             }
 
             return;
@@ -125,7 +125,7 @@ public sealed record PlayReport(DateTime Started, DateTime Ended, bool Crashed, 
 
         foreach (var script in scripts.Mods.Where(script => script.State == "failed"))
         {
-            findings.Add(new($"„{script.Name}“ wurde nach einem Fehler im Skript angehalten. {script.Error}", true,
+            findings.Add(new($"„{script.Name}“ wurde nach einem Fehler angehalten. {script.Error}", true,
                 mods.FirstOrDefault(mod => script.Id.Equals(mod.Package?.Id, StringComparison.OrdinalIgnoreCase))?.Id));
         }
 

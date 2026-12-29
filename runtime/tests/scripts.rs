@@ -545,6 +545,62 @@ fn moves_have_own_and_original_names() {
     setup.assert_running();
 }
 
+/// Jeder Bildeffekt der Anleitung und der mitgelieferten Mod lässt sich übersetzen.
+#[test]
+fn documented_effects_work() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let guide = std::fs::read_to_string(root.join("docs/skmod.md")).unwrap().replace("\r\n", "\n");
+    let examples: Vec<_> = guide.split("```hlsl\n").skip(1).map(|rest| rest.split("```").next().unwrap()).collect();
+    assert_eq!(3, examples.len());
+    for example in examples {
+        let setup = Setup::new("effect-guide", &[("a/mod.json", r#"{"skmod":1,"id":"a","name":"A","settings":{"strength":{"value":0.5},"amount":0.0}}"#), ("a/effects/x.hlsl", example)]);
+        assert_eq!(None, setup.host.status()[0].error, "{example}");
+    }
+    let example = |file: &str| std::fs::read_to_string(root.join("examples/ComicSight").join(file)).unwrap();
+    let files = [("a/mod.json", example("mod.json")), ("a/main.lua", example("scripts/main.lua")),
+        ("a/effects/colors.hlsl", example("effects/colors.hlsl")), ("a/effects/ink.hlsl", example("effects/ink.hlsl"))];
+    let mut setup = Setup::new("comic", &files.each_ref().map(|(name, text)| (*name, text.as_str())));
+    setup.host.start();
+    setup.assert_running();
+    let on = |setup: &Setup| setup.host.effects().iter().map(|effect| effect.is_on()).collect::<Vec<_>>();
+    assert_eq!(vec![true, true], on(&setup));
+    setup.host.key(setup.host.keys()[0], Instant::now());
+    setup.answer(Value::Bool(false));
+    assert_eq!(vec![false, false], on(&setup));
+}
+
+#[test]
+fn effects_need_no_script_and_follow_the_game() {
+    let mut setup = Setup::new("effects", &[
+        ("a/mod.json", r#"{"skmod":1,"id":"a","name":"A","settings":{"strength":{"value":0.5,"min":0.0,"max":1.0},"größe":3,"art":"x"}}"#),
+        ("a/effects/b.hlsl", "float4 effect(float2 uv) { return color(uv) * strength; }"), ("a/effects/liesmich.txt", "nichts"),
+        ("b/mod.json", r#"{"skmod":1,"id":"b","name":"B","settings":{"level":1,"lit":true}}"#),
+        ("b/effects/x.hlsl", "float4 effect(float2 uv) { return lit ? level : 0; }"),
+        ("b/main.lua", r#"print(effects.x.on, effects.x.level) effects.x.level = 3 effects.x.lit = false after(1, function() effects.x.levl = 1 end)"#),
+        ("c/mod.json", r#"{"skmod":1,"id":"c","name":"C"}"#), ("c/effects/x.hlsl", "float4 effect(float2 uv)\n{ return x; }"),
+        ("settings.json", r#"{"a":{"strength":0.75}}"#)]);
+    let effects = setup.host.effects();
+    assert_eq!(2, effects.len());
+    assert!(!effects[0].is_on());
+    setup.host.start();
+    assert_eq!(None, setup.host.status()[1].error);
+    assert_eq!((true, Some(0.75), Some(3.0), Some(0.0)), (effects[0].is_on(), effects[0].get("strength"), effects[1].get("level"), effects[1].get("lit")));
+    assert!(setup.game.lines.borrow().iter().any(|line| line == "b: true\t1.0" || line == "b: true 1.0"));
+    let status = setup.host.status();
+    assert_eq!(["running", "running", "failed"], [status[0].state, status[1].state, status[2].state]);
+    assert!(status[2].error.as_ref().unwrap().starts_with("effects/x.hlsl:2: "));
+
+    setup.host.tick(after(2));
+    let error = setup.host.status()[1].error.clone().unwrap();
+    assert!(error.starts_with("main.lua:1: ") && error.contains("on, level, lit"), "{error}");
+    // Eine angehaltene Mod lässt keinen Effekt zurück, die andere läuft weiter.
+    assert!(effects[0].is_on() && !effects[1].is_on());
+    setup.host.stop();
+    assert!(!effects[0].is_on());
+    setup.host.start();
+    assert_eq!(Some(3.0), effects[1].get("level"));
+}
+
 /// Jedes Lua-Beispiel der Anleitung läuft an und reagiert auf alle Ereignisse, ohne einen Fehler zu melden.
 #[test]
 fn documented_examples_work() {
@@ -554,7 +610,8 @@ fn documented_examples_work() {
     for (index, example) in examples.iter().enumerate() {
         // Eine zweite Mod hört zu und antwortet, so wirken auch Beispiele, die nur Nachrichten verschicken oder erwarten.
         let mut setup = Setup::new(&format!("guide{index}"), &[
-            ("a/mod.json", r#"{"skmod":1,"id":"a","name":"A","settings":{"gold":10}}"#), ("a/main.lua", example),
+            ("a/mod.json", r#"{"skmod":1,"id":"a","name":"A","settings":{"gold":10,"strength":0.5,"amount":0.0}}"#), ("a/main.lua", example),
+            ("a/effects/fading.hlsl", "float4 effect(float2 uv) { return amount; }"),
             ("meine-erste-mod/mod.json", r#"{"skmod":1,"id":"meine-erste-mod","name":"B"}"#),
             ("meine-erste-mod/main.lua", r#"on("a:level", function(data) papyrus.Game.Received(data.level) end) after(1, function() send("level", { level = 5 }) end)"#)]);
         setup.host.start();
@@ -573,6 +630,7 @@ fn documented_examples_work() {
             let (name, _, reply) = setup.game.calls.borrow()[answered].clone();
             let value = match name.split('.').next_back().unwrap() {
                 "GetFormFromFile" => Value::Form(0x800),
+                "GetActorValuePercentage" => Value::Float(0.25),
                 "IsInCombat" => Value::Bool(true),
                 "IsInMenuMode" => Value::Bool(false),
                 "HasSpell" => Value::Bool(false),

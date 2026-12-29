@@ -331,3 +331,13 @@ Braucht eine Mod andere, die schon importiert, aber aus sind, schaltet NordCore 
 - **Dateien statt Umleitung im Spiel:** Ein Umbau über NordCores Spielteil wäre auch möglich. Dann fände der neue Renderer aber die schon geladene `dxgi.dll` von Windows statt seiner eigenen. So geht es außerdem auch mit SKSE.
 - **Immer nur einer:** Ein neuer Renderer schaltet den vorigen aus, auch ENB. Beide säßen an derselben Stelle.
 - **Verständliche Fehler:** 32-Bit-DLLs lehnt NordCore beim Import ab. Endet Skyrim sofort wieder, nennt der Spielbericht den Renderer als mögliche Ursache.
+
+## 2026-12-29: Eigene Bildeffekte für Mods
+
+- **Was:** Jede Datei `effects/*.hlsl` in einer `.skmod` ist ein Bildeffekt. Der Modder schreibt nur die Funktion `effect`, alles andere bringt NordCore mit: Bild, Abstand zur Kamera, Zeit und die Einstellungen aus der `mod.json`.
+- **Keine eigene Beschreibungsdatei:** Die Einstellungen gibt es schon, mit Reglern für den Spieler. Im Effekt heißen sie genauso. Mods ohne Skript sind möglich.
+- **NordCore selbst hat keinen eigenen Look.** „Comic Sight“ ist nur ein Beispiel.
+- **Nur eine Stelle im Spiel:** Der Aufruf, mit dem Skyrim das 3D-Bild fertigstellt, gleich vor den Menüs. NordCore schaltet sich nur ein, wenn eine Mod Effekte hat. Passt die Stelle nicht, fehlen die Effekte, Skripte laufen trotzdem.
+- **Skyrims Einstellungen bleiben unberührt:** NordCore zeichnet mit einem eigenen Zustand der Grafikkarte (`SwapDeviceContextState`) und stellt danach den von Skyrim wieder her.
+- **Fehler vor dem Spielen:** Übersetzt wird beim Start mit dem Compiler von Windows. Ein Tippfehler steht deshalb sofort im Bericht, mit Datei und Zeile. Andere Dateien kann ein Effekt nicht einlesen.
+- **Neue Abhängigkeit:** `windows` von Microsoft (MIT) für Direct3D, statt die Schnittstellen selbst abzuschreiben.

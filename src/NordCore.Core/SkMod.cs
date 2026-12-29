@@ -15,7 +15,7 @@ public sealed record SkModInfo(string Id, string? Description, List<string> Need
 }
 
 /// <summary>
-/// NordCores eigenes Mod-Format: ein ZIP-Archiv mit mod.json, icon.png, data/ für Skyrim, scripts/ und assets/ für NordCore, renderer/ für den Spielordner.
+/// NordCores eigenes Mod-Format: ein ZIP-Archiv mit mod.json, icon.png, data/ für Skyrim, scripts/, effects/ und assets/ für NordCore, renderer/ für den Spielordner.
 /// Aufbau und Beispiele stehen in docs/skmod.md.
 /// </summary>
 public static class SkMod
@@ -28,6 +28,8 @@ public static class SkMod
     private const string Icon = "icon.png";
     private const string DataFolder = "data/";
     private const string ScriptFolder = "scripts/";
+    private const string EffectFolder = "effects/";
+    private const string EffectType = ".hlsl";
     private const string AssetFolder = "assets/";
     private const string Installed = "NordCore/Mods/";
     private const int MaxManifest = 1024 * 1024;
@@ -39,9 +41,9 @@ public static class SkMod
 
     public static bool IsPackage(string file) => Path.GetExtension(file).Equals(Extension, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Enthält Skripte, die NordCore im Spiel ausführt.</summary>
-    public static bool HasScripts(IEnumerable<string> targets) =>
-        targets.Any(file => file.StartsWith(Installed, StringComparison.OrdinalIgnoreCase) && file.EndsWith(".lua", StringComparison.OrdinalIgnoreCase));
+    /// <summary>Enthält Skripte oder Bildeffekte und braucht deshalb NordCores Teil im Spiel.</summary>
+    public static bool HasScripts(IEnumerable<string> targets) => targets.Any(file => file.StartsWith(Installed, StringComparison.OrdinalIgnoreCase)
+        && (file.EndsWith(".lua", StringComparison.OrdinalIgnoreCase) || file.EndsWith(EffectType, StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>Der Ort des Bildes unter Data oder null.</summary>
     public static string? IconOf(Mod mod) => mod.Package is { } package
@@ -141,7 +143,7 @@ public static class SkMod
 
         if (files.All(file => file.Source.Equals(Manifest, StringComparison.OrdinalIgnoreCase) || file.Source.Equals(Icon, StringComparison.OrdinalIgnoreCase)))
         {
-            return Refuse("Die Mod ist leer. Dateien für Skyrim gehören in den Ordner „data“, Skripte in „scripts“, eigene Gegenstände in die items.json, eigene Bewegungen in die animations.json, ein eigener Renderer in „renderer“.");
+            return Refuse("Die Mod ist leer. Dateien für Skyrim gehören in den Ordner „data“, Skripte in „scripts“, Bildeffekte in „effects“, eigene Gegenstände in die items.json, eigene Bewegungen in die animations.json, ein eigener Renderer in „renderer“.");
         }
 
         if (files.Find(file => file.Source.Equals(CustomItems.FileName, StringComparison.OrdinalIgnoreCase)) is { } items)
@@ -244,6 +246,13 @@ public static class SkMod
             return Path.GetExtension(path).Equals(".lua", StringComparison.OrdinalIgnoreCase) ? $"{Installed}{id}/{path[ScriptFolder.Length..]}" : null;
         }
 
+        if (path.StartsWith(EffectFolder, StringComparison.OrdinalIgnoreCase))
+        {
+            // Unterordner beachtet der Spielteil nicht.
+            var name = path[EffectFolder.Length..];
+            return !name.Contains('/') && Path.GetExtension(name).Equals(EffectType, StringComparison.OrdinalIgnoreCase) ? $"{Installed}{id}/{EffectFolder}{name}" : null;
+        }
+
         if (path.StartsWith(Renderer.Folder, StringComparison.OrdinalIgnoreCase))
         {
             return Renderer.TargetOf(path[Renderer.Folder.Length..]);
@@ -305,7 +314,8 @@ public static class SkMod
                         : own is null || !file.StartsWith(own, StringComparison.OrdinalIgnoreCase) ? DataFolder + file
                         : file[own.Length..] is var name && (name.Equals(Manifest, StringComparison.OrdinalIgnoreCase) || name.Equals(Icon, StringComparison.OrdinalIgnoreCase)
                             || name.Equals(CustomItems.FileName, StringComparison.OrdinalIgnoreCase)
-                            || name.Equals(CustomAnimations.FileName, StringComparison.OrdinalIgnoreCase) || name.StartsWith(AssetFolder, StringComparison.OrdinalIgnoreCase))
+                            || name.Equals(CustomAnimations.FileName, StringComparison.OrdinalIgnoreCase) || name.StartsWith(AssetFolder, StringComparison.OrdinalIgnoreCase)
+                            || name.EndsWith(EffectType, StringComparison.OrdinalIgnoreCase))
                             ? name : ScriptFolder + name;
                     archive.CreateEntryFromFile(fileOf(file), path);
                 }

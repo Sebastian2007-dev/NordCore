@@ -144,7 +144,7 @@ public partial class ImportDialog : Window
 
         if (SkMod.HasScripts(analysis.Files.Select(file => file.Target)) && !_manager.CanRunScripts)
         {
-            yield return "Diese Mod hat Skripte für NordCore. In deiner Skyrim-Version kann NordCore sie nicht ausführen, das geht erst ab 1.7.104.";
+            yield return "Diese Mod hat Skripte oder Bildeffekte für NordCore. In deiner Skyrim-Version kann NordCore sie nicht ausführen, das geht erst ab 1.7.104.";
         }
 
         if (_manager.MissingPackagesFor(analysis.Package) is { Count: > 0 } missing)

@@ -1,5 +1,6 @@
 //! Lädt Skript-Mods und führt sie aus. Kennt Skyrim nur über `Game` und lässt sich deshalb ohne Spiel testen.
 
+use crate::effects::{self, Effect};
 use crate::events;
 use crate::keys;
 use crate::memory::{self, Memory, Saved};
@@ -11,6 +12,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 /// Neueste Fassung des Formats, die dieser Spielteil versteht. Steht als "skmod" in der mod.json.
@@ -148,6 +150,7 @@ struct LoadedMod {
     /// Seit dem letzten Blick auf `saved` ist etwas gelaufen.
     ran: bool,
     script: Option<Script>,
+    effects: Vec<Arc<Effect>>,
 }
 
 pub struct Host {
@@ -160,10 +163,10 @@ pub struct Host {
 }
 
 impl Host {
-    /// Liest alle Mods mit Skripten aus diesem Ordner und prüft ihre Schreibweise. Ausgeführt wird noch nichts.
+    /// Liest alle Mods mit Skripten oder Bildeffekten aus diesem Ordner und prüft ihre Schreibweise. Ausgeführt wird noch nichts.
     pub fn load(folder: &Path, game: Rc<dyn Game>) -> Self {
         let mut folders: Vec<_> = std::fs::read_dir(folder)
-            .map(|entries| entries.flatten().map(|entry| entry.path()).filter(|path| path.join("main.lua").is_file()).collect())
+            .map(|entries| entries.flatten().map(|entry| entry.path()).filter(|path| path.join("main.lua").is_file() || effects::exist(path)).collect())
             .unwrap_or_default();
         folders.sort();
         let file = folder.join(SETTINGS_FILE);
@@ -180,6 +183,12 @@ impl Host {
             for name in settings::apply(&mut item.settings, changed.get(&item.status.id)) {
                 game.log(&format!("{}: Der geänderte Wert für „{name}“ passt nicht mehr, es gilt der Standardwert.", item.status.id));
             }
+            if !item.broken {
+                match effects::load(&item.folder, item.settings.iter()) {
+                    Ok(effects) => item.effects = effects,
+                    Err(error) => refuse(&mut item, &game, error),
+                }
+            }
             item
         }).collect();
         Self { game, mods, next_reply: Rc::new(Cell::new(1)), memory: Memory::new(), pressed: HashMap::new() }
@@ -187,6 +196,11 @@ impl Host {
 
     pub fn status(&self) -> Vec<ModStatus> {
         self.mods.iter().map(|item| item.status.clone()).collect()
+    }
+
+    /// Alle Bildeffekte in der Reihenfolge, in der sie gezeichnet werden.
+    pub fn effects(&self) -> Vec<Arc<Effect>> {
+        self.mods.iter().flat_map(|item| item.effects.iter().cloned()).collect()
     }
 
     /// Setzt ein, was sich die Mods in diesem Spielstand gemerkt haben. Gilt ab dem nächsten `start`.
@@ -224,6 +238,10 @@ impl Host {
         self.stop();
         for item in self.mods.iter_mut().filter(|item| !item.broken) {
             item.status.state = "running";
+            item.effects.iter().for_each(|effect| effect.reset(true));
+            if !item.folder.join("main.lua").is_file() {
+                continue;
+            }
             let result = create_script(item, &self.game, &self.next_reply, &self.memory).and_then(|(script, main)| {
                 let thread = script.lua.create_thread(main)?;
                 item.script = Some(script);
@@ -424,6 +442,7 @@ fn fail(item: &mut LoadedMod, game: &Rc<dyn Game>, error: &mlua::Error) {
 
 // Funktionen in `pending` verweisen auf Lua und umgekehrt. Ohne das Leeren würde beides nie frei.
 fn release(item: &mut LoadedMod) {
+    item.effects.iter().for_each(|effect| effect.reset(false));
     if let Some(script) = item.script.take() {
         drop(script.pending.take());
     }
@@ -449,7 +468,7 @@ fn load_mod(folder: PathBuf, game: &Rc<dyn Game>) -> LoadedMod {
     let id = folder.file_name().unwrap_or_default().to_string_lossy().into_owned();
     let mut item = LoadedMod {
         status: ModStatus { name: id.clone(), id, version: String::new(), state: "ready", error: None },
-        folder, settings: Settings::new(), broken: false, ran: false, script: None,
+        folder, settings: Settings::new(), broken: false, ran: false, script: None, effects: Vec::new(),
     };
     let checked = read(&item.folder.join("mod.json"))
         .and_then(|text| serde_json::from_str::<Manifest>(&text).map_err(|error| format!("mod.json ist fehlerhaft: {error}")))
@@ -460,18 +479,21 @@ fn load_mod(folder: PathBuf, game: &Rc<dyn Game>) -> LoadedMod {
             if manifest.skmod == 0 || manifest.skmod > FORMAT {
                 return Err("Die Mod braucht eine neuere Ausgabe von NordCore.".into());
             }
-            check_syntax(&item.folder.join("main.lua"))
+            let main = item.folder.join("main.lua");
+            if main.is_file() { check_syntax(&main) } else { Ok(()) }
         });
     match checked {
         Ok(()) => game.log(&format!("{}: bereit", item.status.id)),
-        Err(error) => {
-            game.log(&format!("{}: {error}", item.status.id));
-            item.broken = true;
-            item.status.state = "failed";
-            item.status.error = Some(error);
-        }
+        Err(error) => refuse(&mut item, game, error),
     }
     item
+}
+
+fn refuse(item: &mut LoadedMod, game: &Rc<dyn Game>, error: String) {
+    game.log(&format!("{}: {error}", item.status.id));
+    item.broken = true;
+    item.status.state = "failed";
+    item.status.error = Some(error);
 }
 
 fn check_syntax(file: &Path) -> Result<(), String> {
@@ -484,7 +506,7 @@ fn compile(lua: &Lua, text: &str, name: &str) -> mlua::Result<Function> {
     lua.load(text).set_name(format!("@{name}")).set_mode(mlua::ChunkMode::Text).into_function()
 }
 
-fn read(file: &Path) -> Result<String, String> {
+pub fn read(file: &Path) -> Result<String, String> {
     let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
     let size = std::fs::metadata(file).map_err(|_| format!("{name} fehlt."))?.len();
     if size > MAX_FILE {
@@ -521,6 +543,7 @@ fn create_script(item: &LoadedMod, game: &Rc<dyn Game>, next_reply: &Rc<Cell<u64
         Ok(())
     })?)?;
     globals.set("settings", settings_table(&lua, &item.settings)?)?;
+    globals.set("effects", effects_table(&lua, &item.effects)?)?;
 
     let shared = pending.clone();
     globals.set("on", lua.create_function(move |_, (event, handler): (String, Function)| {
@@ -652,6 +675,44 @@ fn settings_table(lua: &Lua, settings: &Settings) -> mlua::Result<Table> {
     let guard = lua.create_table()?;
     guard.set("__index", lua.create_function(|_, (_, name): (Table, String)| -> mlua::Result<()> {
         Err(problem(&format!("In mod.json fehlt unter „settings“ die Einstellung „{name}“.")))
+    })?)?;
+    table.set_metatable(Some(guard))?;
+    Ok(table)
+}
+
+/// `effects.regen.on = false` und `effects.regen.dichte = 0.5` wirken ab dem nächsten Bild.
+fn effects_table(lua: &Lua, effects: &[Arc<Effect>]) -> mlua::Result<Table> {
+    let table = lua.create_table()?;
+    for effect in effects {
+        let missing = |effect: &Effect, name: &str| problem(&format!("Der Bildeffekt „{}“ kennt kein „{name}“. Möglich sind: {}.",
+            effect.name, ["on"].into_iter().chain(effect.names()).collect::<Vec<_>>().join(", ")));
+        let guard = lua.create_table()?;
+        let own = effect.clone();
+        guard.set("__index", lua.create_function(move |_, (_, name): (Table, String)| {
+            if name == "on" { Ok(LuaValue::Boolean(own.is_on())) } else { own.get(&name).map(|value| LuaValue::Number(value.into())).ok_or_else(|| missing(&own, &name)) }
+        })?)?;
+        let own = effect.clone();
+        guard.set("__newindex", lua.create_function(move |_, (_, name, value): (Table, String, LuaValue)| {
+            let number = match value {
+                LuaValue::Boolean(on) if name == "on" => {
+                    own.switch(on);
+                    return Ok(());
+                }
+                LuaValue::Boolean(flag) => Some(f32::from(u8::from(flag))),
+                LuaValue::Integer(number) => Some(number as f32),
+                LuaValue::Number(number) => Some(number as f32),
+                _ => None,
+            };
+            let number = number.filter(|number| number.is_finite() && name != "on").ok_or_else(|| problem(&format!("„{name}“ braucht {}.", if name == "on" { "true oder false" } else { "eine Zahl" })))?;
+            if own.set(&name, number) { Ok(()) } else { Err(missing(&own, &name)) }
+        })?)?;
+        let entry = lua.create_table()?;
+        entry.set_metatable(Some(guard))?;
+        table.set(effect.name.as_str(), entry)?;
+    }
+    let guard = lua.create_table()?;
+    guard.set("__index", lua.create_function(|_, (_, name): (Table, String)| -> mlua::Result<()> {
+        Err(problem(&format!("Den Bildeffekt „{name}“ gibt es nicht. Dafür braucht die Mod die Datei effects/{name}.hlsl.")))
     })?)?;
     table.set_metatable(Some(guard))?;
     Ok(table)
