@@ -337,6 +337,16 @@ Punkte wie `[131, 122]` zählst du so, wie dein Malprogramm sie anzeigt: zuerst 
 
 **Wege und Felder malen:** Lege ein zweites Bild an, zum Beispiel eine Kopie des ersten, und male mit kräftigen Farben darauf. `"paint": { "image": "paths.png", "colors": { "#FF0000": "LDirtPath01" } }` macht aus allem Roten einen Weg. Was keine der genannten Farben hat, bleibt, wie es ist.
 
+**Ein Portal statt einer Taste:** Stelle etwas zum Benutzen in die Welt, zum Beispiel die Bank `CommonBench01`, und reagiere darauf. Wer sie benutzt, kommt hier zurück nach Himmelsrand:
+
+```lua
+on("activate", function(e)
+    if e.actor == player and e.target:GetBaseObject() == form("CommonBench01") and player:GetWorldSpace() == form("MistIsle", "mist-isle.esp") then
+        travel()
+    end
+end)
+```
+
 **Welche Namen es gibt:** Für `what` gilt jedes Objekt, jeder Gegenstand und jede Figur mit ihrem Namen aus dem Creation Kit, auch deine eigenen aus der [items.json](#eigene-gegenstände). Böden beginnen mit `L`, zum Beispiel `LFieldGrass01`, `LTundra01`, `LSnow01`, `LRocks01`, `LDirt02`, `LPineForest01` und `LCoastBeach01`. Vertippst du dich, schlägt NordCore den ähnlichsten Namen vor.
 
 - NordCore baut auch die Fernsicht, damit Berge, Wälder und Meer bis zum Horizont zu sehen sind. Bei Bäumen geht das mit Skyrims Kiefern (`TreePineForest…`) und Espen (`TreeAspen…`). Alles andere taucht erst in der Nähe auf.

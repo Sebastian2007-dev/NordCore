@@ -245,4 +245,4 @@ Nach jeder Sitzung kurz notieren: Was funktioniert, was ist offen, womit geht es
 - **Verworfen:** Welten in ein Plugin mit Master-Kennzeichen zu legen. Skyrim fragt dann bei jedem alten Spielstand nach der Ladereihenfolge, und die Wege gehen auch so.
 - **Ferne Wälder:** Kiefern und Espen sind von weitem zu sehen und gehen beim Näherkommen in die echten über. Die Bilder kommen aus dem Skyrim des Spielers.
 - **Fehler gefunden:** NordCore las die Archive mit Texturen nicht, ferner Boden war deshalb überall grau. Ein Test prüft jetzt die Farben.
-- **Offen:** Gebäude und andere Objekte in der Fernsicht, Türen in eigene Welten. Sehr große Karten sind nicht im Spiel geprüft.
+- **Offen:** Gebäude und andere Objekte in der Fernsicht. Ob Wege auch nach Speichern und Laden halten, ist nicht geprüft. Sehr große Karten sind nicht im Spiel geprüft.
