@@ -245,4 +245,25 @@ Nach jeder Sitzung kurz notieren: Was funktioniert, was ist offen, womit geht es
 - **Verworfen:** Welten in ein Plugin mit Master-Kennzeichen zu legen. Skyrim fragt dann bei jedem alten Spielstand nach der Ladereihenfolge, und die Wege gehen auch so.
 - **Ferne Wälder:** Kiefern und Espen sind von weitem zu sehen und gehen beim Näherkommen in die echten über. Die Bilder kommen aus dem Skyrim des Spielers.
 - **Fehler gefunden:** NordCore las die Archive mit Texturen nicht, ferner Boden war deshalb überall grau. Ein Test prüft jetzt die Farben.
-- **Offen:** Gebäude und andere Objekte in der Fernsicht. Ob Wege auch nach Speichern und Laden halten, ist nicht geprüft. Sehr große Karten sind nicht im Spiel geprüft.
+- **Offen:** Sehr große Karten sind nicht im Spiel geprüft.
+
+## 2026-12-29: Mehr Bilder pro Sekunde
+
+- **Neu:** Der Ordner `shaders`, beschrieben in [skmod.md](skmod.md#shader-von-skyrim-ersetzen), und die Mod [Swift Skyrim](../examples/SwiftSkyrim) mit drei schnelleren Shadern: Spiegelungen, Tiefenunschärfe, Kantenglättung.
+- **Im Spiel gemessen** (integrierte Radeon-Grafik, 1920 × 1200, Bilder pro Sekunde, je Ort 7 Sekunden, ohne die Mod drei Läufe, mit ihr zwei):
+
+  | Ort | ohne | mit | mehr |
+  |---|---|---|---|
+  | Flusswald | 30,1 | 31,7 | 5 % |
+  | Flusswald, Blick zum Fluss (ohne: ein Lauf) | 26,1 | 27,4 | 5 % |
+  | Wald bei Falkenring | 29,5 | 32,1 | 9 % |
+  | Drachenfeste | 40,7 | 44,9 | 10 % |
+
+- **Gleiches Bild:** In vier Szenen nachgerechnet. Die Spiegelungen sind auf den Bildpunkt gleich, bei den anderen beiden weichen höchstens 135 von 2,3 Millionen Bildpunkten um eine von 255 Stufen ab.
+- **Zum Vergleich SPS 1.0.79** (Skyrim Performance Solution, Grundeinstellung, ein Lauf an denselben Orten): 29,9 / 25,8 / 29,9 / 39,0. Draußen kein messbarer Unterschied zum Spiel ohne Mod, in der Drachenfeste etwas langsamer. SPS spart Objekte, Schatten und Grafikspeicher, vor allem für stark gemoddete Spiele. In der Drachenfeste zeichnete es 31 % weniger, aber daran liegt es hier nicht. Beide zusammen sind nicht gemessen.
+- **Offen:** Nur auf dieser einen Grafikkarte gemessen. Bremst der Prozessor statt der Grafikkarte, hilft die Mod nicht. ENB und Community Shaders sind nicht erprobt.
+
+## 2026-12-29: Eigene Welten, zwei offene Punkte erledigt
+
+- **Gebäude in der Fernsicht:** Turm, Gasthaus, Hof und Ruine waren im Spiel vom Berggipfel aus zu sehen und stehen dort, wo sie von nahem auch stehen. Mist Isle hat jetzt einen Wachturm.
+- **Laufwege nach Speichern und Laden:** Acht Wölfe liefen dem Spieler vor dem Speichern und nach dem Laden gleich gut nach, jeweils 7 und 8 von 8 waren nach neun Sekunden da oder fast da.

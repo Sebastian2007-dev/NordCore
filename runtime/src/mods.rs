@@ -6,6 +6,7 @@ use crate::keys;
 use crate::memory::{self, Memory, Saved};
 use crate::names::Found;
 use crate::settings::{self, Settings};
+use crate::shaders;
 use mlua::{Function, HookTriggers, IntoLuaMulti, Lua, LuaOptions, MultiValue, StdLib, Table, Thread, ThreadStatus, Value as LuaValue, Variadic, VmState};
 use serde::{Deserialize, Serialize};
 use std::cell::{Cell, RefCell};
@@ -164,10 +165,10 @@ pub struct Host {
 }
 
 impl Host {
-    /// Liest alle Mods mit Skripten oder Bildeffekten aus diesem Ordner und prüft ihre Schreibweise. Ausgeführt wird noch nichts.
+    /// Liest alle Mods mit Skripten, Bildeffekten oder Shadern aus diesem Ordner und prüft ihre Schreibweise. Ausgeführt wird noch nichts.
     pub fn load(folder: &Path, game: Rc<dyn Game>) -> Self {
         let mut folders: Vec<_> = std::fs::read_dir(folder)
-            .map(|entries| entries.flatten().map(|entry| entry.path()).filter(|path| path.join("main.lua").is_file() || effects::exist(path)).collect())
+            .map(|entries| entries.flatten().map(|entry| entry.path()).filter(|path| path.join("main.lua").is_file() || effects::exist(path) || shaders::exist(path)).collect())
             .unwrap_or_default();
         folders.sort();
         let file = folder.join(SETTINGS_FILE);
@@ -185,7 +186,7 @@ impl Host {
                 game.log(&format!("{}: Der geänderte Wert für „{name}“ passt nicht mehr, es gilt der Standardwert.", item.status.id));
             }
             if !item.broken {
-                match effects::load(&item.folder, item.settings.iter()) {
+                match shaders::check(&item.folder).and_then(|()| effects::load(&item.folder, item.settings.iter())) {
                     Ok(effects) => item.effects = effects,
                     Err(error) => refuse(&mut item, &game, error),
                 }

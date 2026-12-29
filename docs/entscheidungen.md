@@ -350,3 +350,19 @@ Braucht eine Mod andere, die schon importiert, aber aus sind, schaltet NordCore 
 - **Fernsicht gleich mitgebaut:** Sonst endet die Welt hinter den fünf mal fünf geladenen Zellen, oder jeder Modder bräuchte ein weiteres Werkzeug. Das Meer reicht über das Bild hinaus. Die Farben kommen aus Skyrims Bodentexturen auf dem PC des Spielers, weitergegeben wird davon nichts.
 - **`travel` statt Türen:** Ein Befehl für hin und zurück reicht für den Anfang. Den Rückweg merkt sich eine unsichtbare Marke in der Welt.
 - **Laufwege aus dem Raster:** Je zwei Punkte im Gelände ein Feld. Ausgespart sind steile Hänge, tiefes Wasser und Großes, das im Weg steht. Gröber als von Hand gemacht, dafür ohne Zutun.
+
+## 2026-12-29: Mods dürfen einzelne Shader von Skyrim ersetzen
+
+- **Was:** Jede Datei `shaders/<Name>.<Prüfsumme>.hlsl` in einer `.skmod` tritt an die Stelle des Shaders mit dieser Prüfsumme.
+- **Warum:** Beim Messen war immer die Grafikkarte die Bremse, und davon ging etwa die Hälfte in Schritte über das ganze Bild: Spiegelungen, Kantenglättung, Unschärfe. Weniger Objekte zu zeichnen, wie es übliche Performance-Mods tun, ändert daran nichts.
+- **Prüfsumme statt Liste von Spielversionen:** Es kann nie der falsche Shader getroffen werden. Kennt Skyrim ihn nicht, bleibt alles beim Alten.
+- **So früh wie möglich:** NordCore schaltet sich vor `D3D11CreateDeviceAndSwapChain`, mit und ohne SKSE, aber nur, wenn eine Mod Shader mitbringt.
+- **„Swift Skyrim“ ist eine Mod, kein Teil von NordCore.** Wer sie nicht will, lässt sie weg.
+- **Gleiches Aussehen wird nachgerechnet:** Alter und neuer Shader liefen außerhalb des Spiels mit denselben, im Spiel mitgeschnittenen Eingaben. Eine Abweichung um eine von 255 Helligkeitsstufen an wenigen Bildpunkten ist erlaubt, mehr nicht.
+- **Verworfen, weil langsamer oder ohne Wirkung:** eigene Weichzeichner für Spiegelungen, Licht und Umgebungsschatten, dazu die neuere Art, Bilder an Windows zu übergeben (Flip-Modell).
+
+## 2026-12-29: Gebäude in der Fernsicht eigener Welten
+
+- **Was:** NordCore setzt Gebäude, Mauern und Felsen aus Skyrims eigenen Fernmodellen zusammen, für alle drei Entfernungen.
+- **Beim Import, aus dem Skyrim des Spielers:** Weitergegeben wird davon nichts, genau wie bei Böden und Wäldern.
+- **Nur was Skyrim selbst von weitem zeigt:** Eigene Modelle aus der `items.json` haben keine vereinfachte Fassung und erscheinen erst in der Nähe.

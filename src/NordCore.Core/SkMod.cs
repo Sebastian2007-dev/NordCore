@@ -15,7 +15,7 @@ public sealed record SkModInfo(string Id, string? Description, List<string> Need
 }
 
 /// <summary>
-/// NordCores eigenes Mod-Format: ein ZIP-Archiv mit mod.json, icon.png, data/ für Skyrim, scripts/, effects/ und assets/ für NordCore, renderer/ für den Spielordner.
+/// NordCores eigenes Mod-Format: ein ZIP-Archiv mit mod.json, icon.png, data/ für Skyrim, scripts/, effects/, shaders/ und assets/ für NordCore, renderer/ für den Spielordner.
 /// Aufbau und Beispiele stehen in docs/skmod.md.
 /// </summary>
 public static class SkMod
@@ -29,6 +29,7 @@ public static class SkMod
     private const string DataFolder = "data/";
     private const string ScriptFolder = "scripts/";
     private const string EffectFolder = "effects/";
+    private const string ShaderFolder = "shaders/";
     private const string EffectType = ".hlsl";
     private const string AssetFolder = "assets/";
     private const string Installed = "NordCore/Mods/";
@@ -41,7 +42,7 @@ public static class SkMod
 
     public static bool IsPackage(string file) => Path.GetExtension(file).Equals(Extension, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Enthält Skripte oder Bildeffekte und braucht deshalb NordCores Teil im Spiel.</summary>
+    /// <summary>Enthält Skripte, Bildeffekte oder Shader und braucht deshalb NordCores Teil im Spiel.</summary>
     public static bool HasScripts(IEnumerable<string> targets) => targets.Any(file => file.StartsWith(Installed, StringComparison.OrdinalIgnoreCase)
         && (file.EndsWith(".lua", StringComparison.OrdinalIgnoreCase) || file.EndsWith(EffectType, StringComparison.OrdinalIgnoreCase)));
 
@@ -143,7 +144,7 @@ public static class SkMod
 
         if (files.All(file => file.Source.Equals(Manifest, StringComparison.OrdinalIgnoreCase) || file.Source.Equals(Icon, StringComparison.OrdinalIgnoreCase)))
         {
-            return Refuse("Die Mod ist leer. Dateien für Skyrim gehören in den Ordner „data“, Skripte in „scripts“, Bildeffekte in „effects“, eigene Gegenstände in die items.json, eigene Bewegungen in die animations.json, eigene Welten in die worlds.json, ein eigener Renderer in „renderer“.");
+            return Refuse("Die Mod ist leer. Dateien für Skyrim gehören in den Ordner „data“, Skripte in „scripts“, Bildeffekte in „effects“, Shader in „shaders“, eigene Gegenstände in die items.json, eigene Bewegungen in die animations.json, eigene Welten in die worlds.json, ein eigener Renderer in „renderer“.");
         }
 
         foreach (var (list, check) in new (string, Action<byte[]>)[] { (CustomItems.FileName, CustomItems.Check), (CustomWorlds.FileName, CustomWorlds.Check) })
@@ -254,11 +255,14 @@ public static class SkMod
             return Path.GetExtension(path).Equals(".lua", StringComparison.OrdinalIgnoreCase) ? $"{Installed}{id}/{path[ScriptFolder.Length..]}" : null;
         }
 
-        if (path.StartsWith(EffectFolder, StringComparison.OrdinalIgnoreCase))
+        foreach (var folder in new[] { EffectFolder, ShaderFolder })
         {
-            // Unterordner beachtet der Spielteil nicht.
-            var name = path[EffectFolder.Length..];
-            return !name.Contains('/') && Path.GetExtension(name).Equals(EffectType, StringComparison.OrdinalIgnoreCase) ? $"{Installed}{id}/{EffectFolder}{name}" : null;
+            if (path.StartsWith(folder, StringComparison.OrdinalIgnoreCase))
+            {
+                // Unterordner beachtet der Spielteil nicht.
+                var name = path[folder.Length..];
+                return !name.Contains('/') && Path.GetExtension(name).Equals(EffectType, StringComparison.OrdinalIgnoreCase) ? $"{Installed}{id}/{folder}{name}" : null;
+            }
         }
 
         if (path.StartsWith(Renderer.Folder, StringComparison.OrdinalIgnoreCase))

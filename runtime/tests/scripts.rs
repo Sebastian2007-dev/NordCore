@@ -591,6 +591,22 @@ fn documented_effects_work() {
 }
 
 #[test]
+fn delivered_shaders_work_and_mistakes_are_reported() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples/SwiftSkyrim");
+    let mut files = vec![("a/mod.json".to_string(), std::fs::read_to_string(folder.join("mod.json")).unwrap())];
+    for file in std::fs::read_dir(folder.join("shaders")).unwrap().flatten() {
+        files.push((format!("a/shaders/{}", file.file_name().to_string_lossy()), std::fs::read_to_string(file.path()).unwrap()));
+    }
+    files.push(("b/mod.json".into(), r#"{"skmod":1,"id":"b","name":"B"}"#.into()));
+    files.push(("b/shaders/0123456789abcdef.hlsl".into(), "float4 main() : SV_Target\n{ return x; }".into()));
+    let mut setup = Setup::new("shaders", &files.iter().map(|(name, text)| (name.as_str(), text.as_str())).collect::<Vec<_>>());
+    setup.host.start();
+    let status = setup.host.status();
+    assert_eq!(("running", None), (status[0].state, status[0].error.clone()));
+    assert!(status[1].error.as_ref().unwrap().starts_with("shaders/0123456789abcdef.hlsl:2: "));
+}
+
+#[test]
 fn effects_need_no_script_and_follow_the_game() {
     let mut setup = Setup::new("effects", &[
         ("a/mod.json", r#"{"skmod":1,"id":"a","name":"A","settings":{"strength":{"value":0.5,"min":0.0,"max":1.0},"größe":3,"art":"x"}}"#),

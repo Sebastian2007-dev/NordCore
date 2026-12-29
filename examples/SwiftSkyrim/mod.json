@@ -1,0 +1,8 @@
+{
+  "skmod": 1,
+  "id": "swift-skyrim",
+  "name": "Swift Skyrim",
+  "version": "1.0",
+  "author": "NordCore",
+  "description": "Mehr Bilder pro Sekunde bei gleichem Aussehen: Spiegelungen, Kantenglättung und Tiefenunschärfe werden schneller berechnet. Hilft, wenn die Grafikkarte bremst."
+}

@@ -110,7 +110,7 @@ fn compile(file: &str, text: &str, values: &[(String, f32)]) -> Result<Vec<u8>, 
     translate(&source, s!("nc_main"), s!("ps_5_0")).map_err(|text| explain(&text, file))
 }
 
-fn translate(source: &str, entry: PCSTR, target: PCSTR) -> Result<Vec<u8>, String> {
+pub fn translate(source: &str, entry: PCSTR, target: PCSTR) -> Result<Vec<u8>, String> {
     let (mut code, mut errors) = (None, None);
     // SAFETY: Quelle und Ausgaben sind gültig. Ohne Include-Handler kann eine Mod keine anderen Dateien einlesen.
     let result = unsafe {
@@ -129,7 +129,7 @@ fn content(blob: &ID3DBlob) -> &[u8] {
 }
 
 /// Aus „C:\...\effects/a.hlsl(3,8-12): error X3004: undeclared identifier 'x'“ wird „effects/a.hlsl:3: undeclared identifier 'x'“.
-fn explain(errors: &str, file: &str) -> String {
+pub fn explain(errors: &str, file: &str) -> String {
     let line = errors.lines().find(|line| line.contains(": error")).or(errors.lines().next()).unwrap_or_default();
     let Some((place, text)) = line.split_once(": error") else { return format!("{file}: {line}") };
     let text = text.split_once(": ").map_or(text, |(_, text)| text).trim();

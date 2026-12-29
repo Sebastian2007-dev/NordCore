@@ -34,7 +34,7 @@ Ein vollständiges Beispiel ist [Bounty Hunter](../examples/BountyHunter): Es za
 
 Das zweite Beispiel, [Göttermodus](../examples/GodMode) ([fertige Datei](../examples/GodMode.skmod)), verbindet ein Skript mit einem Plugin: Du bist unverwundbar und bekommst einen eigenen Zauber.
 
-[Comic Sight](../examples/ComicSight) ([fertige Datei](../examples/ComicSight.skmod)) zeigt [eigene Bildeffekte](#eigene-bildeffekte): Skyrim sieht damit aus wie ein Comic. [Mist Isle](../examples/MistIsle) ([fertige Datei](../examples/MistIsle.skmod)) ist eine [eigene Welt](#eigene-welten): eine kleine Insel mit Berg und Wald.
+[Comic Sight](../examples/ComicSight) ([fertige Datei](../examples/ComicSight.skmod)) zeigt [eigene Bildeffekte](#eigene-bildeffekte): Skyrim sieht damit aus wie ein Comic. [Mist Isle](../examples/MistIsle) ([fertige Datei](../examples/MistIsle.skmod)) ist eine [eigene Welt](#eigene-welten): eine kleine Insel mit Berg, Wald und Wachturm. [Swift Skyrim](../examples/SwiftSkyrim) ([fertige Datei](../examples/SwiftSkyrim.skmod)) [ersetzt drei Shader](#shader-von-skyrim-ersetzen) durch schnellere, das Bild bleibt gleich.
 
 Mit der [API-Prüfung](../examples/ApiCheck) ([fertige Datei](../examples/ApiCheck.skmod)) siehst du beim Spielen, wann welches Ereignis kommt und was darin steht.
 
@@ -49,6 +49,7 @@ Meine Mod.skmod
 ├── worlds.json     eigene Welten
 ├── assets/         eigene Bilder, Modelle und Bewegungen dafür
 ├── effects/        eigene Bildeffekte
+├── shaders/        Ersatz für Shader von Skyrim (für Fortgeschrittene)
 ├── renderer/       ein eigener Renderer (für Fortgeschrittene)
 ├── data/           alles, was in Skyrims Data-Ordner gehört
 │   ├── MeineMod.esp
@@ -57,7 +58,7 @@ Meine Mod.skmod
     └── main.lua    hier geht es los
 ```
 
-Außer `mod.json` ist alles freiwillig, aber `items.json`, `animations.json`, `worlds.json`, `data`, `scripts`, `effects` oder `renderer` muss etwas enthalten.
+Außer `mod.json` ist alles freiwillig, aber `items.json`, `animations.json`, `worlds.json`, `data`, `scripts`, `effects`, `shaders` oder `renderer` muss etwas enthalten.
 
 Bilder (`.png`, `.jpg`) in `data/textures` wandelt NordCore beim Importieren in Skyrims Format `.dds` um.
 
@@ -349,7 +350,7 @@ end)
 
 **Welche Namen es gibt:** Für `what` gilt jedes Objekt, jeder Gegenstand und jede Figur mit ihrem Namen aus dem Creation Kit, auch deine eigenen aus der [items.json](#eigene-gegenstände). Böden beginnen mit `L`, zum Beispiel `LFieldGrass01`, `LTundra01`, `LSnow01`, `LRocks01`, `LDirt02`, `LPineForest01` und `LCoastBeach01`. Vertippst du dich, schlägt NordCore den ähnlichsten Namen vor.
 
-- NordCore baut auch die Fernsicht, damit Berge, Wälder und Meer bis zum Horizont zu sehen sind. Bei Bäumen geht das mit Skyrims Kiefern (`TreePineForest…`) und Espen (`TreeAspen…`). Alles andere taucht erst in der Nähe auf.
+- NordCore baut auch die Fernsicht, damit Berge, Wälder und Meer bis zum Horizont zu sehen sind. Bei Bäumen geht das mit Skyrims Kiefern (`TreePineForest…`) und Espen (`TreeAspen…`), bei Gebäuden, Mauern und Felsen mit allem, was Skyrim auch selbst von weitem zeigt, etwa `Farmhouse01` oder `ImpExtTower01`. Alles andere taucht erst in der Nähe auf, auch deine Modelle aus der `items.json`.
 - Hinter dem Rand des Bildes geht nur die Fernsicht weiter. Umgib dein Land am besten mit Wasser oder hohen Bergen.
 - NordCore legt auch die Wege an, auf denen Figuren laufen. Sie meiden steile Hänge, tiefes Wasser, Baumstämme und alles Große, was du hingestellt hast.
 - `travel` merkt sich, wo du warst. `travel()` bringt dich genau dorthin zurück.
@@ -720,6 +721,34 @@ end)
 - Namen mit Umlauten oder Bindestrichen kennt HLSL nicht. Solche Einstellungen gibt es nur im Skript.
 - Mehr als 100 Mal je Bildpunkt solltest du `color` oder `depth` nicht aufrufen, sonst ruckelt es auf schwächeren Karten.
 
+## Shader von Skyrim ersetzen
+
+Ein Shader ist ein kleines Programm auf der Grafikkarte. Skyrim hat davon Tausende: für Wasser, Schatten, Kantenglättung und vieles mehr. Mit dem Ordner `shaders` tauschst du einzelne davon aus, zum Beispiel gegen schnellere. Für neue Farben oder Nebel nimm lieber einen [Bildeffekt](#eigene-bildeffekte), das ist viel einfacher.
+
+```
+Schnelles Wasser.skmod
+├── mod.json
+└── shaders/
+    └── reflections.78d7402edbfed5d1.hlsl
+```
+
+Vor `.hlsl` steht die Prüfsumme des Shaders, den du ersetzt. Der Name davor ist frei. In der Datei steht ein vollständiger Pixel-Shader mit der Funktion `main`. Kommt darin `[numthreads` vor, wird es ein Compute-Shader. Eingänge, Texturen und Konstanten müssen genau dort liegen, wo der alte Shader sie erwartet. Ein Programm wie [RenderDoc](https://renderdoc.org) zeigt sie dir und speichert den alten Shader als Datei. Die Prüfsumme rechnest du so aus:
+
+```python
+import sys
+summe = 0xcbf29ce484222325
+for byte in open(sys.argv[1], "rb").read():
+    summe = (summe ^ byte) * 0x100000001b3 % 2**64
+print(f"{summe:016x}")
+```
+
+- Passt die Prüfsumme zu keinem Shader, passiert nichts. Nach einem Update von Skyrim kann deine Mod also höchstens wirkungslos werden.
+- In `Dokumente\My Games\Skyrim Special Edition\SKSE\NordCore.log` steht zu jeder Datei, ob Skyrim den Shader benutzt.
+- Ersetzen zwei Mods denselben Shader, gilt die, deren `id` im Alphabet zuerst kommt.
+- Hat eine Datei einen Fehler, ersetzt NordCore keinen Shader dieser Mod und nennt im Spielbericht Datei und Zeile.
+- Schreibe deinen Shader selbst. Skyrims Shader gehören Bethesda und dürfen nicht in deine Mod.
+- Zusammen mit ENB oder Community Shaders ist das nicht erprobt. Tauschen sie denselben Shader aus, wirkt deiner nicht.
+
 ## Einen anderen Renderer mitbringen
 
 Skyrim zeichnet mit DirectX 11 über zwei Dateien: `d3d11.dll` und `dxgi.dll`. Legst du eigene in den Ordner `renderer`, nimmt Skyrim deine. Damit kann eine Mod das Zeichnen ganz übernehmen, zum Beispiel mit Vulkan, oder sich nur dazwischenschalten.
@@ -773,7 +802,7 @@ Programmieren musst du dafür nichts, wenn es den Renderer schon gibt. [DXVK](ht
 - [Eigene Welten](#eigene-welten) haben keine Übersichtskarte wie Himmelsrand.
 - Eigene Bewegungen gibt es nur für Figuren mit menschlichem Körper. Kämpfen, Gehen und andere eingebaute Bewegungen ersetzen sie nicht.
 - Alles aus `items.json` und `animations.json` ist im echten Spiel noch nicht erprobt.
-- Bildeffekte verändern nur das fertige Bild. Schatten, Licht und einzelne Gegenstände neu zu zeichnen geht damit nicht. Zusammen mit ENB sind sie nicht erprobt.
+- Bildeffekte verändern nur das fertige Bild. Schatten, Licht und einzelne Gegenstände neu zu zeichnen geht damit nicht, dafür müsstest du [Shader ersetzen](#shader-von-skyrim-ersetzen). Zusammen mit ENB sind sie nicht erprobt.
 - Es gibt noch keine eigenen Menüs. Dafür brauchst du weiterhin eine SKSE-Erweiterung oder Papyrus, beides darf in `data` liegen.
 - Listen (Arrays) von Papyrus kann ein Skript weder übergeben noch lesen.
 - Skripte haben keinen Zugriff auf Dateien, Internet oder andere Programme. Für SKSE-Erweiterungen in `data` gilt das nicht, sie dürfen alles.

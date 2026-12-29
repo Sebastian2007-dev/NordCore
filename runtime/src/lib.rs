@@ -15,3 +15,4 @@ mod plugin;
 mod report;
 mod saves;
 mod settings;
+mod shaders;

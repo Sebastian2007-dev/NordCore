@@ -120,7 +120,7 @@ unsafe fn redirect(at: usize, target: usize) -> bool {
     }
 }
 
-unsafe fn write(at: usize, bytes: &[u8]) -> bool {
+pub unsafe fn write(at: usize, bytes: &[u8]) -> bool {
     unsafe {
         let mut before = 0;
         if VirtualProtect(at as *mut c_void, bytes.len(), EXECUTE_READ_WRITE, &mut before) == 0 {
@@ -146,7 +146,7 @@ unsafe fn near(place: usize) -> Option<usize> {
 }
 
 /// Wo im Programm die Adresse einer Funktion aus einer anderen DLL steht.
-unsafe fn import(base: usize, name: &str) -> Option<*mut usize> {
+pub unsafe fn import(base: usize, name: &str) -> Option<*mut usize> {
     unsafe {
         let number = |at: usize| (at as *const u32).read_unaligned() as usize;
         let head = base + number(base + 0x3C);

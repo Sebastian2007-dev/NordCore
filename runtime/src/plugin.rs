@@ -10,6 +10,7 @@ use crate::papyrus::Papyrus;
 use crate::picture;
 use crate::report::Report;
 use crate::saves::{self, Plugins};
+use crate::shaders;
 use std::ffi::{c_char, c_void};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
@@ -302,6 +303,7 @@ pub unsafe extern "system" fn SKSEPlugin_Load(skse: *const Skse) -> bool {
         std::panic::set_hook(Box::new(|_| {}));
         GAME_VERSION.store((*skse).game_version, Ordering::Release);
         TASK_INTERFACE.store(tasks, Ordering::Release);
+        guarded(|| replace_shaders());
         let handle = ((*skse).handle)();
         ((*messages).listen)(handle, c"SKSE".as_ptr(), on_message) && ((*papyrus).register)(on_papyrus)
     }
@@ -373,11 +375,25 @@ pub fn start_without_skse(install: unsafe fn(&[CallSite; CALL_COUNT]) -> Result<
     } else {
         unsafe { CallSite::find(program_base(), game, &plugin_folder(&program)).and_then(|sites| install(&sites)) }
     };
+    if result.is_ok() {
+        guarded(|| replace_shaders());
+    }
     if let (Err(problem), Some(folder)) = (result, game_folder()) {
         let report = Report::create(&folder.join("SKSE"));
         report.log(&problem);
         report.save(Some(&problem), &[]);
     }
+}
+
+fn replace_shaders() {
+    if let Ok(program) = std::env::current_exe() {
+        // SAFETY: Das Spiel ist geladen und hat die Grafikkarte noch nicht angesprochen.
+        unsafe { shaders::install(program_base(), &mods_folder(&program)) };
+    }
+}
+
+fn mods_folder(program: &Path) -> PathBuf {
+    program.parent().unwrap_or(Path::new("")).join(r"Data\NordCore\Mods")
 }
 
 fn plugin_folder(program: &Path) -> PathBuf {
@@ -413,7 +429,8 @@ fn prepare() {
     }).ok();
     let can_run = papyrus.is_some();
     let game = Rc::new(SkyrimGame { papyrus, names: Arc::new(Mutex::new(Names::new(data.clone()))), report });
-    let host = Host::load(&data.join(r"NordCore\Mods"), game.clone());
+    let host = Host::load(&mods_folder(&program), game.clone());
+    shaders::summary().iter().for_each(|line| game.log(line));
     let has_mods = can_run && !host.status().is_empty();
     if let Some(papyrus) = game.papyrus.as_ref().filter(|_| has_mods) {
         for (event, sink) in EVENTS.iter().zip(&SINKS) {
