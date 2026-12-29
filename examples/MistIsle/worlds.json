@@ -18,7 +18,8 @@
     ],
     "objects": [
       { "what": "Campfire01Burning", "at": [131, 122] },
-      { "what": "CommonBench01", "at": [128, 121], "turn": 90 }
+      { "what": "CommonBench01", "at": [128, 121], "turn": 90 },
+      { "what": "ImpExtTower01", "at": [170, 76] }
     ]
   }
 ]

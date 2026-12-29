@@ -420,10 +420,12 @@ internal static class CustomWorlds
 
             file.Close();
             AddDistance(grounds, layers, byCell.SelectMany(cell => cell).Where(entry => entry.Item.What.Record?.Kind == "TREE")
-                .Select(entry => new WorldDistance.Tree(entry.Item.What.Record!.Name, entry.Id, entry.Item.X, entry.Item.Y, entry.Item.Z, entry.Item.Turn, entry.Item.Scale)));
+                .Select(entry => new WorldDistance.Tree(entry.Item.What.Record!.Name, entry.Id, entry.Item.X, entry.Item.Y, entry.Item.Z, entry.Item.Turn, entry.Item.Scale)),
+                [.. byCell.SelectMany(cell => cell).Where(entry => entry.Item.What.Record is not null)
+                    .Select(entry => new WorldDistance.Thing(WorldDistance.ModelsOf(entry.Item.What.Record!), entry.Item.X, entry.Item.Y, entry.Item.Z, entry.Item.Turn, entry.Item.Scale))]);
         }
 
-        private void AddDistance(List<uint> grounds, List<float[]> layers, IEnumerable<WorldDistance.Tree> trees)
+        private void AddDistance(List<uint> grounds, List<float[]> layers, IEnumerable<WorldDistance.Tree> trees, IReadOnlyList<WorldDistance.Thing> things)
         {
             var colors = grounds.ConvertAll(_looks.GroundColor);
             (byte, byte, byte) Color(int x, int y)
@@ -442,7 +444,7 @@ internal static class CustomWorlds
             }
 
             var distance = new WorldDistance(_id, (_firstX, _firstY), (_cellsX, _cellsY), (float?)_water, HeightAt, Normal, Color, _looks.Textures);
-            foreach (var (target, data) in distance.Build().Concat(distance.Forest(trees, _looks.OfGame)))
+            foreach (var (target, data) in distance.Build().Concat(distance.Forest(trees, _looks.OfGame)).Concat(distance.Buildings(things, _looks.OfGame)))
             {
                 _looks.Files[target] = data;
             }

@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
+using System.Numerics;
 using System.Text;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -350,6 +351,51 @@ public sealed class CustomWorldsTests : IDisposable
         Assert.True(WorldDistance.IsBuilt("Meshes/Terrain/Isle/Isle.4.0.0.btr", ["Isle"]) && !WorldDistance.IsBuilt("meshes/terrain/other/other.4.0.0.btr", ["Isle"]));
     }
 
+    [Fact]
+    public void Haeuser_stehen_in_der_Ferne_an_derselben_Stelle()
+    {
+        // Ein Dreieck als Fernmodell: Spitze nach Osten, im Modell selbst um 10 nach oben verschoben. Skyrim bringt eigene Modelle mit, hier ist es nachgebaut.
+        byte[] Model(string texture)
+        {
+            var nif = NifFile.Create(NifFile.SpecialStream, "haus");
+            static byte[] Numbers(params float[] values) => values.SelectMany(BitConverter.GetBytes).ToArray();
+            byte[] Point(float x, float y) => [.. Numbers(x, y, 0, -1), 1, 2, 3, 4, 128, 128, 255, 128, 255, 128, 128, 128];
+            nif.Add("BSFadeNode", new byte[84]);
+            nif.Add("BSTriShape", [.. new byte[8], .. BitConverter.GetBytes(-1), .. new byte[4], .. Numbers(0, 0, 10, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1), .. BitConverter.GetBytes(-1), .. new byte[16],
+                .. BitConverter.GetBytes(-1), .. BitConverter.GetBytes(2), .. BitConverter.GetBytes(-1), .. BitConverter.GetBytes(0x1_B000_0065_0407UL), 1, 0, 3, 0, .. BitConverter.GetBytes(90),
+                .. Point(100, 0), .. Point(0, 50), .. Point(0, -50), 0, 0, 1, 0, 2, 0, 0, 0, 0, 0]);
+            nif.Add("BSLightingShaderProperty", [.. new byte[40], .. BitConverter.GetBytes(3), .. new byte[56]]);
+            nif.Add("BSShaderTextureSet", Encoding.Latin1.GetBytes(texture));
+            return nif.Write();
+        }
+
+        var models = new Dictionary<string, byte[]> { ["meshes/lod/nah.nif"] = Model("holz"), ["meshes/lod/fern.nif"] = Model("stein") };
+        var distance = new WorldDistance("Isle", (-4, -4), (8, 8), null, (_, _) => 0, (_, _) => (0, 0, 1), (_, _) => (0, 0, 0), "");
+        string[] both = [@"lod\nah.nif", @"lod\fern.nif", ""];
+        // Das zweite Haus ist nach Süden gedreht, doppelt so groß und steht in einer anderen Zelle derselben Kachel.
+        var files = distance.Buildings([new(both, 1000, 2000, 300, 0, 1), new(both, 5000, 2000, 300, MathF.PI / 2, 2), new([], 0, 0, 0, 0, 1)], models.GetValueOrDefault).ToDictionary(file => file.File, file => NifFile.Read(file.Data));
+        Assert.Equal(["meshes/terrain/isle/objects/isle.4.0.0.bto", "meshes/terrain/isle/objects/isle.8.0.0.bto"], files.Keys.Order());
+        foreach (var (file, nif) in files)
+        {
+            var level = file.Contains(".4.") ? 4 : 8;
+            var shape = nif.Blocks[2].Data;
+            Assert.Equal(("BSSubIndexTriShape", level, 2, 6), (nif.Blocks[2].Type, (int)Real(shape, 16), BitConverter.ToUInt16(shape, 108), BitConverter.ToUInt16(shape, 110)));
+            Vector3 At(int point) => new Vector3(Real(shape, 29 + point * 7), Real(shape, 30 + point * 7), Real(shape, 31 + point * 7)) * level;
+            Assert.All(new[] { (0, new Vector3(1100, 2000, 310)), (1, new(1000, 2050, 310)), (3, new(5000, 1800, 320)), (4, new(5100, 2000, 320)) },
+                point => Assert.True(Vector3.Distance(point.Item2, At(point.Item1)) < 0.1, $"{point} {At(point.Item1)}"));
+            // Die Richtung für das Licht dreht sich mit.
+            Assert.Equal((255, 128), (shape[116 + 24], shape[116 + 25]));
+            Assert.InRange(shape[116 + 3 * 28 + 25], 0, 1);
+            var end = 116 + 6 * 28;
+            Assert.Equal([0, 1, 2, 3, 4, 5], Enumerable.Range(0, 6).Select(i => (int)BitConverter.ToUInt16(shape, end + i * 2)));
+            var cells = BitConverter.ToInt32(shape, end + 16);
+            var filled = Enumerable.Range(0, cells).Select(i => (Cell: i, From: BitConverter.ToInt32(shape, end + 21 + i * 9), Count: BitConverter.ToInt32(shape, end + 25 + i * 9))).Where(cell => cell.Count > 0);
+            Assert.Equal(level == 4 ? [(0, 0, 1), (4, 3, 1)] : [(0, 0, 2)], filled);
+            Assert.Equal(level == 4 ? "holz" : "stein", Encoding.Latin1.GetString(nif.Blocks[4].Data));
+            Assert.Equal((1000f, 5100f), (MathF.Round(Real(nif.Blocks[6].Data, 0) - Real(nif.Blocks[6].Data, 3)), MathF.Round(Real(nif.Blocks[6].Data, 0) + Real(nif.Blocks[6].Data, 3))));
+        }
+    }
+
     [Theory]
     [InlineData("""{ "id": "Isle", "name": "A" }""", "„map“ fehlt")]
     [InlineData("""{ "id": "Isle", "name": "A", "map": "a.png", "hight": 1 }""", "„hight“ gibt es nicht")]
@@ -409,6 +455,8 @@ public sealed class CustomWorldsTests : IDisposable
         Assert.Contains(colors, color => color[2] > color[0] + 40);
         Assert.Contains(colors, color => color[0] > color[2] + 20 && color[0] > 180);
         Assert.Contains("textures/terrain/mistisle/trees/mistisletreelod.dds", mod.Files);
+        // Der Wachturm ist in jeder Entfernung zu sehen.
+        Assert.Equal(["mistisle.16.0.0.bto", "mistisle.4.0.0.bto", "mistisle.8.0.0.bto"], mod.Files.Where(file => file.EndsWith(".bto")).Select(Path.GetFileName).Order());
         var again = Path.Combine(_temp, "again.skmod");
         SkMod.Create(mod, file => library.FileOf(mod, file), again);
         using (var packed = ModArchive.Open(again))
