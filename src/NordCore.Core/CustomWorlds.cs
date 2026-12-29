@@ -32,18 +32,23 @@ internal static class CustomWorlds
     private const uint Persistent = 0x400;
     private const uint Compressed = 0x40000;
     private const ushort RecordVersion = 44;
+    private const uint FirstPaths = 0x8000;
+    private const string Figure = "NPC_";
 
-    private static readonly string[] Keys = ["id", "name", "map", "height", "water", "snow", "ground", "paint", "start", "plants", "objects", "climate", "music"];
+    private static readonly string[] Keys = ["id", "name", "map", "height", "water", "snow", "ground", "paint", "start", "plants", "creatures", "objects", "climate", "music"];
     private static readonly Dictionary<string, string> Ground = new() { ["flat"] = "LFieldGrass01", ["steep"] = "LRocks01", ["shore"] = "LCoastBeach01", ["snow"] = "LSnow01" };
 
     /// <summary>Was sich in die Welt stellen lässt.</summary>
-    private static readonly HashSet<string> Placeable = ["STAT", "MSTT", "ACTI", "CONT", "FURN", "DOOR", "FLOR", "LIGH", "TREE", "WEAP", "ARMO", "AMMO", "ALCH", "INGR", "BOOK", "MISC", "SLGM"];
+    private static readonly HashSet<string> Placeable = ["STAT", "MSTT", "ACTI", "CONT", "FURN", "DOOR", "FLOR", "LIGH", "TREE", "WEAP", "ARMO", "AMMO", "ALCH", "INGR", "BOOK", "MISC", "SLGM", Figure];
 
     /// <summary>Eine Farbe im Bild „paint“ und der Boden, der dort liegt.</summary>
     private sealed record Paint(byte Red, byte Green, byte Blue, uint Ground);
 
     /// <summary>Etwas, das an einer Stelle der Welt steht. Der Ort ist in Skyrims Einheiten, die Drehung im Bogenmaß.</summary>
-    private sealed record Placed(uint What, float X, float Y, float Z, float Turn, float Scale, uint Flags = 0, string? Name = null, uint Id = 0);
+    private sealed record Placed(Thing What, float X, float Y, float Z, float Turn, float Scale, uint Flags = 0, string? Name = null, uint Id = 0);
+
+    /// <summary>Was an vielen Stellen stehen kann. Von eigenen Gegenständen ist nur die Nummer bekannt.</summary>
+    private sealed record Thing(uint Id, GameRecord? Record = null);
 
     private static InvalidDataException Problem(string id, string text) => new($"{FileName}, „{id}“: {text}");
 
@@ -90,6 +95,7 @@ internal static class CustomWorlds
     public static (byte[] Group, int Count) Build(byte[] json, GameRecords game, ItemLooks looks, IReadOnlyDictionary<string, uint> own, Func<string, uint> newId)
     {
         var file = new Writer();
+        var paths = new List<byte[]>();
         file.Open("WRLD"u8, 0);
         foreach (var (index, (id, world)) in Read(json).Index())
         {
@@ -98,11 +104,11 @@ internal static class CustomWorlds
                 throw Problem(id, $"Diese „id“ gibt es schon in der {CustomItems.FileName}.");
             }
 
-            new Builder(id, world, game, looks, own, newId, 0x0100_0000 | IdsPerWorld * (uint)(index + 1)).Write(file);
+            new Builder(id, world, game, looks, own, newId, 0x0100_0000 | IdsPerWorld * (uint)(index + 1)).Write(file, paths);
         }
 
         file.Close();
-        return (file.ToArray(), file.Count);
+        return paths.Count == 0 ? (file.ToArray(), file.Count) : ([.. WorldPaths.Group(paths), .. file.ToArray()], file.Count + 2);
     }
 
     /// <summary>Schreibt verschachtelte Gruppen und trägt ihre Länge nach.</summary>
@@ -333,12 +339,15 @@ internal static class CustomWorlds
             return x >= 0 && y >= 0 && x <= _width - 1 && y <= _depth - 1 ? (x, y) : throw Problem(_id, $"„{key}“: Der Punkt liegt außerhalb des Bildes.");
         }
 
-        public void Write(Writer file)
+        public void Write(Writer file, List<byte[]> paths)
         {
             var world = _newId(_id);
             var (grounds, layers, painted) = Layers();
             var objects = Objects();
-            objects.AddRange(Plants(painted, objects.Count));
+            objects.AddRange(Spread("plants", painted, objects.Count));
+            objects.AddRange(Spread("creatures", painted, objects.Count));
+            var ways = new WorldPaths((_cellsX, _cellsY), (float?)_water, HeightAt, (x, y) => _firstId + FirstPaths + (uint)(y * LargestSide + x));
+            objects.ForEach(item => Block(ways, item));
 
             float[] low = [PlaceX(0), PlaceY(0)], high = [PlaceX(_width - 1), PlaceY(_depth - 1)];
             var ground = _heights.Min() * (float)HeightUnit;
@@ -388,6 +397,12 @@ internal static class CustomWorlds
                         file.Open(_firstId + place, 6);
                         file.Open(_firstId + place, 9);
                         file.Record("LAND", _firstId + LargestSide * LargestSide + place, Land((x - _firstX) * CellSide, (y - _firstY) * CellSide, grounds, layers), Compressed);
+                        if (ways.Build(x - _firstX, y - _firstY, world, (_firstX, _firstY)) is { } built)
+                        {
+                            file.Record("NAVM", _firstId + FirstPaths + place, [("NVNM", built.Mesh)], Compressed);
+                            paths.Add(built.Entry);
+                        }
+
                         foreach (var (item, id) in byCell[(x, y)])
                         {
                             Place(file, item, id);
@@ -431,6 +446,44 @@ internal static class CustomWorlds
             }
         }
 
+        /// <summary>Um Großes laufen Figuren herum. Kleines und Pflanzen, durch die man geht, stören nicht.</summary>
+        private void Block(WorldPaths ways, Placed item)
+        {
+            if (item.What.Record is not { } record || record.Kind == Figure || record.Fields().Find(field => field.Type == "OBND").Data is not { Length: 12 } bounds)
+            {
+                return;
+            }
+
+            float Bound(int index) => BitConverter.ToInt16(bounds, index * 2) * item.Scale;
+            var (x, y) = (item.X / Step - _firstX * CellSide, item.Y / Step - _firstY * CellSide);
+            if (record.Kind == "TREE")
+            {
+                // Der Umriss ist die Krone, im Weg steht nur der Stamm.
+                if (Bound(5) > 300)
+                {
+                    ways.Block(x, y);
+                }
+
+                return;
+            }
+
+            if (Bound(5) < 40 || (Bound(3) - Bound(0) < 48 && Bound(4) - Bound(1) < 48))
+            {
+                return;
+            }
+
+            // Skyrim dreht im Uhrzeigersinn.
+            var (sin, cos) = (MathF.Sin(item.Turn), MathF.Cos(item.Turn));
+            for (var alongX = Bound(0); alongX <= Bound(3) + Step; alongX += Step)
+            {
+                for (var alongY = Bound(1); alongY <= Bound(4) + Step; alongY += Step)
+                {
+                    var (atX, atY) = (Math.Min(alongX, Bound(3)), Math.Min(alongY, Bound(4)));
+                    ways.Block(x + (atX * cos + atY * sin) / Step, y + (atY * cos - atX * sin) / Step);
+                }
+            }
+        }
+
         private static void Place(Writer file, Placed item, uint id)
         {
             var fields = new List<(string, byte[])>();
@@ -439,21 +492,21 @@ internal static class CustomWorlds
                 fields.Add(("EDID", CustomItems.Ascii(name)));
             }
 
-            fields.Add(("NAME", BitConverter.GetBytes(item.What)));
+            fields.Add(("NAME", BitConverter.GetBytes(item.What.Id)));
             if (item.Scale != 1)
             {
                 fields.Add(("XSCL", BitConverter.GetBytes(item.Scale)));
             }
 
             fields.Add(("DATA", new[] { item.X, item.Y, item.Z, 0, 0, item.Turn }.SelectMany(BitConverter.GetBytes).ToArray()));
-            file.Record("REFR", id, fields, item.Flags);
+            file.Record(item.What.Record?.Kind == Figure ? "ACHR" : "REFR", id, fields, item.Flags);
         }
 
         /// <summary>Hier kommt man an, und hierhin merkt sich „travel“ den Rückweg.</summary>
         private IEnumerable<Placed> Markers()
         {
             var (x, y) = _json.TryGetProperty("start", out var start) ? Point("start", start) : ((_width - 1) / 2.0, (_depth - 1) / 2.0);
-            var place = new Placed(Marker, PlaceX(x), PlaceY(y), Math.Max(HeightAt(x, y), (float)(_water ?? double.MinValue)) + 32, 0, 1, Persistent);
+            var place = new Placed(new Thing(Marker), PlaceX(x), PlaceY(y), Math.Max(HeightAt(x, y), (float)(_water ?? double.MinValue)) + 32, 0, 1, Persistent);
             yield return place with { Name = _id + "_Start", Id = _newId(_id + "_Start") };
             yield return place with { Name = _id + "_Back", Id = _newId(_id + "_Back") };
         }
@@ -606,9 +659,9 @@ internal static class CustomWorlds
             return points;
         }
 
-        private uint Thing(string name) => _own.TryGetValue(name, out var own) ? own
+        private Thing ThingOf(string name) => _own.TryGetValue(name, out var own) ? new Thing(own)
             : _game.Find(name) is not { } found ? throw Problem(_id, $"„{name}“ gibt es weder in Skyrim noch in der {CustomItems.FileName} dieser Mod.{_game.Suggest(name)}")
-            : Placeable.Contains(found.Kind) ? found.Id : throw Problem(_id, $"„{name}“ lässt sich nicht in die Welt stellen.");
+            : Placeable.Contains(found.Kind) ? new Thing(found.Id, found) : throw Problem(_id, $"„{name}“ lässt sich nicht in die Welt stellen.");
 
         private IEnumerable<JsonElement> Entries(string key, params string[] keys)
         {
@@ -632,33 +685,34 @@ internal static class CustomWorlds
 
         private List<Placed> Objects() => Entries("objects", "what", "at", "turn", "scale", "raise").Select(entry =>
         {
-            var what = Thing(ModJson.Required(entry, "what") ?? throw Problem(_id, "In „objects“ fehlt „what“, der Name des Objekts."));
+            var what = ThingOf(ModJson.Required(entry, "what") ?? throw Problem(_id, "In „objects“ fehlt „what“, der Name des Objekts."));
             var (x, y) = Point("at", entry.TryGetProperty("at", out var at) ? at : throw Problem(_id, "In „objects“ fehlt „at“, zum Beispiel [120, 80]."));
             return new Placed(what, PlaceX(x), PlaceY(y), HeightAt(x, y) + (float)Number(_id, entry, "raise", 0, -100_000, 100_000),
                 (float)(Number(_id, entry, "turn", 0, -360, 360) * Math.PI / 180), (float)Number(_id, entry, "scale", 1, 0.01, 10));
         }).ToList();
 
-        private IEnumerable<Placed> Plants(bool[] painted, int objects)
+        /// <summary>Verteilt etwas über das Land, immer gleich.</summary>
+        private IEnumerable<Placed> Spread(string key, bool[] painted, int objects)
         {
             var total = objects;
-            foreach (var (index, entry) in Entries("plants", "what", "count", "scale").Index())
+            foreach (var (index, entry) in Entries(key, "what", "count", "scale").Index())
             {
                 var names = entry.TryGetProperty("what", out var what) && what.ValueKind == JsonValueKind.Array ? what.EnumerateArray().ToList() : [what];
                 if (names.Count == 0 || names.Any(name => name.ValueKind != JsonValueKind.String))
                 {
-                    throw Problem(_id, "In „plants“ nennt „what“ eine oder mehrere Pflanzen, zum Beispiel [\"TreePineForest01\", \"TreePineForest02\"].");
+                    throw Problem(_id, $"In „{key}“ nennt „what“ eine oder mehrere Sorten, zum Beispiel [{(key == "plants" ? "\"TreePineForest01\", \"TreePineForest02\"" : "\"EncWolf\", \"EncDeer\"")}].");
                 }
 
-                var things = names.ConvertAll(name => Thing(name.GetString()!));
+                var things = names.ConvertAll(name => ThingOf(name.GetString()!));
                 var count = (int)Number(_id, entry, "count", 100, 1, MostPlants);
                 var scale = Number(_id, entry, "scale", 1, 0.01, 10);
                 if ((total += count) > MostPlants)
                 {
-                    throw Problem(_id, $"Mehr als {MostPlants} Pflanzen und Objekte passen nicht in eine Welt.");
+                    throw Problem(_id, $"Mehr als {MostPlants} Pflanzen, Tiere und Objekte passen nicht in eine Welt.");
                 }
 
                 // Immer dieselbe Zahlenfolge, damit überall dieselbe Welt entsteht.
-                var random = new Random((int)_id.Aggregate(17u + (uint)index, (hash, letter) => hash * 31 + letter));
+                var random = new Random((int)_id.Aggregate(17u + (uint)index, (hash, letter) => hash * 31 + letter) ^ (key == "plants" ? 0 : 0x5EED));
                 for (var (placed, tries) = (0, 0); placed < count && tries < count * 30; tries++)
                 {
                     var (x, y) = (random.NextDouble() * (_width - 1), random.NextDouble() * (_depth - 1));

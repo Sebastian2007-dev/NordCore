@@ -26,7 +26,7 @@ public sealed class CustomWorldsTests : IDisposable
     {
         var file = Path.Combine(_temp, GameRecords.FileName);
         File.WriteAllBytes(file, [.. Plugin(true), .. Group("LTEX", (0x101, "LFieldGrass01"), (0x102, "LRocks01"), (0x103, "LCoastBeach01"), (0x104, "LSnow01"), (0x105, "LDirtPath01")),
-            .. Group("TREE", (0x201, "TreePineForest01"), (0x202, "TreePineForest02")), .. Group("STAT", (0x301, "Rock")), .. Group("KYWD", (0x302, "Keyword")),
+            .. Group("TREE", (0x201, "TreePineForest01"), (0x202, "TreePineForest02")), .. Group("STAT", (0x301, "Rock")), .. Group("KYWD", (0x302, "Keyword")), .. Group("NPC_", (0x501, "EncDeer")),
             .. Group("WATR", (0x18, "DefaultWater")), .. Group("CLMT", (0x812, "SkyrimClimate")), .. Group("MUSC", (0x401, "MUSExploreForestPine"))]);
         return new GameRecords(file);
     }
@@ -109,7 +109,8 @@ public sealed class CustomWorldsTests : IDisposable
         Walk(start, plugin.Length, "");
         Assert.Equal(count, (int)Number(24 + 6 + 4));
         Assert.Equal(entries.Count, entries.Select(entry => entry.Id).Distinct().Count());
-        Assert.All(entries, entry => Assert.Equal(1u, entry.Id >> 24));
+        // Nur das Verzeichnis der Wege gehört zu Skyrim.
+        Assert.All(entries, entry => Assert.Equal(entry.Kind == "NAVI" ? 0x12FB4 : 1u << 24, entry.Kind == "NAVI" ? entry.Id : entry.Id & 0xFF00_0000));
         return entries;
     }
 
@@ -142,7 +143,7 @@ public sealed class CustomWorldsTests : IDisposable
         {
             Assert.Equal("LAND", entries[index + 1].Kind);
             cells.Add((BitConverter.ToInt32(cell.Fields["XCLC"][0]), BitConverter.ToInt32(cell.Fields["XCLC"][0], 4)),
-                (cell, entries[index + 1], entries.Skip(index + 2).TakeWhile(entry => entry.Kind == "REFR").ToList()));
+                (cell, entries[index + 1], entries.Skip(index + 2).SkipWhile(entry => entry.Kind == "NAVM").TakeWhile(entry => entry.Kind is "REFR" or "ACHR").ToList()));
         }
 
         return cells;
@@ -153,7 +154,7 @@ public sealed class CustomWorldsTests : IDisposable
     {
         // 97 Punkte sind genau drei Zellen. Nach Osten steigt es an, oben im Bild liegt eine hohe Kante.
         var entries = ReadBuilt(Build("""[ { "id": "Isle", "name": "Insel", "map": "a.png", "height": 8000, "water": 25.5 } ]""", ("a.png", Fine(97, 97, (x, y) => (ushort)(y == 0 ? 65535 : x * 200)))));
-        var world = entries[0];
+        var world = entries.Single(entry => entry.Kind == "WRLD");
         Assert.Equal("Insel\0", Encoding.UTF8.GetString(world.Fields["FULL"][0]));
         Assert.Equal(800, Real(world.Fields["DNAM"][0], 1), 0.1);
         Assert.Equal((-4096f, -4096f, 8192f, 8192f), (Real(world.Fields["NAM0"][0], 0), Real(world.Fields["NAM0"][0], 1), Real(world.Fields["NAM9"][0], 0), Real(world.Fields["NAM9"][0], 1)));
@@ -232,6 +233,82 @@ public sealed class CustomWorldsTests : IDisposable
         Assert.All(markers, marker => Assert.Equal((0x400u, "/0/1/6/8", 0x34u), (marker.Flags, marker.Groups, BitConverter.ToUInt32(marker.Fields["NAME"][0]))));
         // Unter Wasser käme man nicht gern an, deshalb liegt der Start an der Oberfläche.
         Assert.Equal(500 + 32, Real(markers[0].Fields["DATA"][0], 2), 0.1);
+    }
+
+    [Fact]
+    public void Figuren_haben_Wege_von_Zelle_zu_Zelle()
+    {
+        // Links tiefes Meer, in der Mitte eine Wand mit einer Lücke im Norden.
+        var entries = ReadBuilt(Build("""
+            [ { "id": "Isle", "name": "Insel", "map": "a.png", "height": 4000, "water": 60, "creatures": [ { "what": "EncDeer", "count": 5 } ] } ]
+            """, ("a.png", Fine(97, 65, (x, y) => (ushort)(x < 10 ? 0 : x is > 40 and < 50 && y > 20 ? 65535 : 20_000)))));
+        var world = entries.Single(entry => entry.Kind == "WRLD").Id;
+        var deer = entries.Where(entry => entry.Kind == "ACHR").ToList();
+        Assert.Equal(5, deer.Count);
+        Assert.All(deer, entry => Assert.Equal(0x501u, BitConverter.ToUInt32(entry.Fields["NAME"][0])));
+
+        var meshes = new Dictionary<uint, (List<(float X, float Y, float Z)> Points, List<short[]> Triangles, List<(uint Mesh, short Triangle)> Outside)>();
+        foreach (var entry in entries.Where(entry => entry.Kind == "NAVM"))
+        {
+            using var reader = new BinaryReader(new MemoryStream(entry.Fields["NVNM"][0]));
+            List<T> Many<T>(Func<T> one) => Enumerable.Range(0, reader.ReadInt32()).Select(_ => one()).ToList();
+            Assert.Equal((12, 0xA5E9A03C, world), (reader.ReadInt32(), reader.ReadUInt32(), reader.ReadUInt32()));
+            var (cellY, cellX) = (reader.ReadInt16(), reader.ReadInt16());
+            var points = Many(() => (X: reader.ReadSingle(), Y: reader.ReadSingle(), Z: reader.ReadSingle()));
+            Assert.All(points, point => Assert.True(point.X >= cellX * 4096 && point.X <= cellX * 4096 + 4096 && point.Y >= cellY * 4096 && point.Y <= cellY * 4096 + 4096));
+            var triangles = Many(() => Enumerable.Range(0, 8).Select(_ => reader.ReadInt16()).ToArray());
+            var outside = Many(() => (reader.ReadUInt32() is 0 ? reader.ReadUInt32() : 0, reader.ReadInt16()));
+            Assert.Equal((0, 0), (reader.ReadInt32(), reader.ReadInt32()));
+            var search = reader.ReadInt32();
+            reader.ReadBytes(32);
+            Assert.Equal(triangles.Count, Enumerable.Range(0, search * search).SelectMany(_ => Many(reader.ReadUInt16)).Distinct().Count());
+            Assert.Equal(reader.BaseStream.Length, reader.BaseStream.Position);
+            meshes.Add(entry.Id, (points, triangles, outside));
+        }
+
+        // Jede Kante, hinter der es weitergeht, hat auf der anderen Seite dieselbe Kante und führt von dort zurück.
+        (uint Mesh, int Triangle)? Next(uint mesh, int triangle, int edge)
+        {
+            var (_, triangles, outside) = meshes[mesh];
+            var link = triangles[triangle][3 + edge];
+            return (triangles[triangle][6] >> edge & 1) != 0 ? outside[link] : link < 0 ? null : (mesh, link);
+        }
+
+        (float, float, float)[] Edge(uint mesh, int triangle, int edge) => new[] { edge, (edge + 1) % 3 }.Select(corner => meshes[mesh].Points[meshes[mesh].Triangles[triangle][corner]]).Order().ToArray();
+        var borders = 0;
+        foreach (var (mesh, (_, triangles, _)) in meshes)
+        {
+            for (var (at, edge) = (0, 0); at < triangles.Count; (at, edge) = edge == 2 ? (at + 1, 0) : (at, edge + 1))
+            {
+                if (Next(mesh, at, edge) is { } next)
+                {
+                    var back = Assert.Single(Enumerable.Range(0, 3), other => Next(next.Mesh, next.Triangle, other) == (mesh, at));
+                    Assert.Equal(Edge(mesh, at, edge), Edge(next.Mesh, next.Triangle, back));
+                    borders += next.Mesh == mesh ? 0 : 1;
+                }
+            }
+        }
+
+        // Um die Wand herum kommt man von ganz links nach ganz rechts.
+        Assert.True(borders > 0);
+        var seen = new HashSet<(uint, int)>();
+        var open = new Stack<(uint Mesh, int Triangle)>([(meshes.Keys.Min(), 0)]);
+        while (open.TryPop(out var here))
+        {
+            if (seen.Add(here))
+            {
+                Enumerable.Range(0, 3).Select(edge => Next(here.Mesh, here.Triangle, edge)).OfType<(uint, int)>().ToList().ForEach(open.Push);
+            }
+        }
+
+        var reached = seen.SelectMany(place => meshes[place.Item1].Triangles[place.Item2].Take(3).Select(corner => meshes[place.Item1].Points[corner])).ToList();
+        Assert.Equal((-32 * 128f + 10 * 128, 64 * 128f), (reached.Min(point => point.X), reached.Max(point => point.X)));
+        Assert.DoesNotContain(reached, point => point.X is > (44 - 32) * 128 and < (47 - 32) * 128 && point.Y < (40 - 32) * 128);
+
+        var directory = entries.Single(entry => entry.Kind == "NAVI").Fields["NVMI"];
+        Assert.Equal(meshes.Keys.Order(), directory.Select(entry => BitConverter.ToUInt32(entry)).Order());
+        Assert.All(directory, entry => Assert.Equal(meshes[BitConverter.ToUInt32(entry)].Outside.Select(link => link.Mesh).Distinct().Order(),
+            Enumerable.Range(0, BitConverter.ToInt32(entry, 24)).Select(at => BitConverter.ToUInt32(entry, 28 + at * 4))));
     }
 
     [Fact]

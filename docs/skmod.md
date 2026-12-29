@@ -329,18 +329,19 @@ Das vollständige Beispiel ist [Mist Isle](../examples/MistIsle) ([fertige Datei
 | `paint` | Gemalte Böden, siehe unten |
 | `start` | Wo man ankommt, als Punkt im Bild. Sonst in der Mitte. |
 | `plants` | Was NordCore von selbst verteilt: `what` nennt eine Sorte oder mehrere, `count` wie viele, `scale` die Größe. Pflanzen stehen nicht im Wasser, nicht an steilen Hängen und nicht auf gemalten Böden. |
-| `objects` | Was an einer bestimmten Stelle steht: `what` und `at`, dazu auf Wunsch `turn` (Drehung in Grad), `scale` (Größe) und `raise` (wie weit über dem Boden). |
+| `creatures` | Tiere und andere Figuren, verteilt wie `plants`, zum Beispiel `[{ "what": ["EncDeer", "EncWolf"], "count": 12 }]` |
+| `objects` | Was an einer bestimmten Stelle steht, auch Figuren: `what` und `at`, dazu auf Wunsch `turn` (Drehung in Grad), `scale` (Größe) und `raise` (wie weit über dem Boden). |
 | `climate`, `music` | Wetter und Musik aus Skyrim, sonst `SkyrimClimate` und `MUSExploreForestPine` |
 
 Punkte wie `[131, 122]` zählst du so, wie dein Malprogramm sie anzeigt: zuerst von links, dann von oben.
 
 **Wege und Felder malen:** Lege ein zweites Bild an, zum Beispiel eine Kopie des ersten, und male mit kräftigen Farben darauf. `"paint": { "image": "paths.png", "colors": { "#FF0000": "LDirtPath01" } }` macht aus allem Roten einen Weg. Was keine der genannten Farben hat, bleibt, wie es ist.
 
-**Welche Namen es gibt:** Für `what` gilt jedes Objekt und jeder Gegenstand mit seinem Namen aus dem Creation Kit, auch deine eigenen aus der [items.json](#eigene-gegenstände). Böden beginnen mit `L`, zum Beispiel `LFieldGrass01`, `LTundra01`, `LSnow01`, `LRocks01`, `LDirt02`, `LPineForest01` und `LCoastBeach01`. Vertippst du dich, schlägt NordCore den ähnlichsten Namen vor.
+**Welche Namen es gibt:** Für `what` gilt jedes Objekt, jeder Gegenstand und jede Figur mit ihrem Namen aus dem Creation Kit, auch deine eigenen aus der [items.json](#eigene-gegenstände). Böden beginnen mit `L`, zum Beispiel `LFieldGrass01`, `LTundra01`, `LSnow01`, `LRocks01`, `LDirt02`, `LPineForest01` und `LCoastBeach01`. Vertippst du dich, schlägt NordCore den ähnlichsten Namen vor.
 
 - NordCore baut auch die Fernsicht, damit Berge und Meer bis zum Horizont zu sehen sind. Bäume und Objekte erscheinen dort noch nicht, sie tauchen erst in der Nähe auf.
 - Hinter dem Rand des Bildes geht nur die Fernsicht weiter. Umgib dein Land am besten mit Wasser oder hohen Bergen.
-- Figuren finden in eigenen Welten noch keine Wege. Begleiter laufen dir dort nicht zuverlässig nach.
+- NordCore legt auch die Wege an, auf denen Figuren laufen. Sie meiden steile Hänge, tiefes Wasser, Baumstämme und alles Große, was du hingestellt hast.
 - `travel` merkt sich, wo du warst. `travel()` bringt dich genau dorthin zurück.
 - Änderst du die Karte in einer neuen Version deiner Mod, kann ein Spieler, der gerade dort steht, im Boden landen. Sag ihm, dass er vorher zurückreisen soll.
 
@@ -759,7 +760,7 @@ Programmieren musst du dafür nichts, wenn es den Renderer schon gibt. [DXVK](ht
 - Schaltest du **alle** Mods mit Skripten aus und speicherst dann, fehlt in diesem neuen Spielstand, was sie sich gemerkt hatten. Solange noch eine davon läuft, bleibt auch das der anderen erhalten.
 - Tasten gibt es nur für Tastatur und Maus, nicht für Gamepads.
 - Eigene Gegenstände und Objekte gehen nur über [items.json](#eigene-gegenstände). Neue Zauber, Figuren, Innenräume und Quests brauchen weiterhin ein Plugin in `data`.
-- In [eigenen Welten](#eigene-welten) finden Figuren keine Wege. Eine Übersichtskarte wie für Himmelsrand haben sie nicht.
+- [Eigene Welten](#eigene-welten) haben keine Übersichtskarte wie Himmelsrand.
 - Eigene Bewegungen gibt es nur für Figuren mit menschlichem Körper. Kämpfen, Gehen und andere eingebaute Bewegungen ersetzen sie nicht.
 - Alles aus `items.json` und `animations.json` ist im echten Spiel noch nicht erprobt.
 - Bildeffekte verändern nur das fertige Bild. Schatten, Licht und einzelne Gegenstände neu zu zeichnen geht damit nicht. Zusammen mit ENB sind sie nicht erprobt.

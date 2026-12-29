@@ -349,3 +349,4 @@ Braucht eine Mod andere, die schon importiert, aber aus sind, schaltet NordCore 
 - **Gebaut wird beim Import:** Das Land kommt in das Plugin, das auch die eigenen Gegenstände enthält. Mit Welten zählt es als normales Plugin, denn in den Nummern eines leichten ist kein Platz für so viele Zellen.
 - **Fernsicht gleich mitgebaut:** Sonst endet die Welt hinter den fünf mal fünf geladenen Zellen, oder jeder Modder bräuchte ein weiteres Werkzeug. Das Meer reicht über das Bild hinaus. Die Farben kommen aus Skyrims Bodentexturen auf dem PC des Spielers, weitergegeben wird davon nichts.
 - **`travel` statt Türen:** Ein Befehl für hin und zurück reicht für den Anfang. Den Rückweg merkt sich eine unsichtbare Marke in der Welt.
+- **Laufwege aus dem Raster:** Je zwei Punkte im Gelände ein Feld. Ausgespart sind steile Hänge, tiefes Wasser und Großes, das im Weg steht. Gröber als von Hand gemacht, dafür ohne Zutun.

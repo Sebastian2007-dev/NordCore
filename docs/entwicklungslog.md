@@ -240,5 +240,7 @@ Nach jeder Sitzung kurz notieren: Was funktioniert, was ist offen, womit geht es
 
 - **Neu:** `worlds.json`, beschrieben in [skmod.md](skmod.md#eigene-welten), der Befehl `travel` und die Beispiel-Mod [Mist Isle](../examples/MistIsle).
 - **Im echten Spiel geprüft:** Hinreise und Rückreise, Boden unter den Füßen, Bäume, Weg, Strand, Schnee, Wasser. Von See aus ist die ganze Insel zu sehen, vom Berg aus das Meer bis zum Horizont.
-- **Kein Gras:** Auf der Insel wächst keins. Beim Vergleich fehlte es auf diesem PC aber auch in Skyrims eigener Tundra. An der Welt liegt es also wohl nicht, die Ursache ist offen.
-- **Offen:** Bäume in der Fernsicht, Wege für Figuren, Türen in eigene Welten. Sehr große Karten sind nicht im Spiel geprüft.
+- **Tiere und Wege:** `creatures` verteilt Figuren, NordCore legt dafür Laufwege über das ganze Land. Im Spiel kamen 16 von 24 Wölfen binnen sieben Sekunden beim Spieler an, auch aus anderen Zellen, fast alle übrigen liefen auf ihn zu. Hirsche und Hasen laufen umher.
+- **Falle beim Testen:** Lange schien kein Gras zu wachsen, und alle Figuren standen still. Schuld war Skyrims Frage nach dem Überlebensmodus, die das Spiel anhielt. Ohne sie ist beides da.
+- **Verworfen:** Welten in ein Plugin mit Master-Kennzeichen zu legen. Skyrim fragt dann bei jedem alten Spielstand nach der Ladereihenfolge, und die Wege gehen auch so.
+- **Offen:** Bäume in der Fernsicht, Türen in eigene Welten. Sehr große Karten sind nicht im Spiel geprüft.

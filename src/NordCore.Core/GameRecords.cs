@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.IO.Compression;
 using System.Text;
 
 namespace NordCore.Core;
@@ -47,7 +48,7 @@ internal sealed class GameRecords
     private const string Textures = "TXST";
 
     private static readonly HashSet<string> Kinds = ["WEAP", "ARMO", "AMMO", "ALCH", "INGR", "BOOK", "MISC", "SLGM", "ENCH", "KYWD", "COBJ",
-        "STAT", "MSTT", "ACTI", "CONT", "FURN", "DOOR", "FLOR", "LIGH", "ARMA", "TREE", "LTEX", "WATR", "CLMT", "MUSC", Textures];
+        "STAT", "MSTT", "ACTI", "CONT", "FURN", "DOOR", "FLOR", "LIGH", "ARMA", "TREE", "LTEX", "WATR", "CLMT", "MUSC", "NPC_", Textures];
 
     private readonly Dictionary<string, GameRecord> _byName = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<uint, GameRecord> _byId = [];
@@ -96,9 +97,17 @@ internal sealed class GameRecords
                 throw new InvalidDataException($"{FileName} ist beschädigt.");
             }
 
-            var data = group.AsSpan(offset + 24, (int)size);
-            // Skyrim.esm packt keine Einträge dieser Arten. Käme doch einer vor, fehlt er nur als Vorlage.
-            if ((flags & compressed) == 0 && data.Length >= 6 && data[..4].SequenceEqual("EDID"u8)
+            ReadOnlySpan<byte> data = group.AsSpan(offset + 24, (int)size);
+            if ((flags & compressed) != 0)
+            {
+                // Vor allem Figuren sind gepackt. Vorn steht die Größe, die braucht es hier nicht.
+                using var unpacked = new MemoryStream();
+                using var zlib = new ZLibStream(new MemoryStream(group, offset + 24 + 4, Math.Max(0, (int)size - 4)), CompressionMode.Decompress);
+                zlib.CopyTo(unpacked);
+                data = unpacked.ToArray();
+            }
+
+            if (data.Length >= 6 && data[..4].SequenceEqual("EDID"u8)
                 && BinaryPrimitives.ReadUInt16LittleEndian(data[4..]) is var length and > 1 && length <= data.Length - 6)
             {
                 var name = Encoding.ASCII.GetString(data.Slice(6, length - 1));
