@@ -339,7 +339,7 @@ Punkte wie `[131, 122]` zählst du so, wie dein Malprogramm sie anzeigt: zuerst 
 
 **Welche Namen es gibt:** Für `what` gilt jedes Objekt, jeder Gegenstand und jede Figur mit ihrem Namen aus dem Creation Kit, auch deine eigenen aus der [items.json](#eigene-gegenstände). Böden beginnen mit `L`, zum Beispiel `LFieldGrass01`, `LTundra01`, `LSnow01`, `LRocks01`, `LDirt02`, `LPineForest01` und `LCoastBeach01`. Vertippst du dich, schlägt NordCore den ähnlichsten Namen vor.
 
-- NordCore baut auch die Fernsicht, damit Berge und Meer bis zum Horizont zu sehen sind. Bäume und Objekte erscheinen dort noch nicht, sie tauchen erst in der Nähe auf.
+- NordCore baut auch die Fernsicht, damit Berge, Wälder und Meer bis zum Horizont zu sehen sind. Bei Bäumen geht das mit Skyrims Kiefern (`TreePineForest…`) und Espen (`TreeAspen…`). Alles andere taucht erst in der Nähe auf.
 - Hinter dem Rand des Bildes geht nur die Fernsicht weiter. Umgib dein Land am besten mit Wasser oder hohen Bergen.
 - NordCore legt auch die Wege an, auf denen Figuren laufen. Sie meiden steile Hänge, tiefes Wasser, Baumstämme und alles Große, was du hingestellt hast.
 - `travel` merkt sich, wo du warst. `travel()` bringt dich genau dorthin zurück.

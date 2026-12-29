@@ -27,17 +27,79 @@ internal sealed class WorldDistance(string world, (int X, int Y) first, (int X, 
     private const ulong WithTexture = 0x3000_0000_0405, OnlyPlaces = 0x1000_0000_0004;
     private static readonly int[] Levels = [4, 8, 16];
 
+    /// <summary>Die Bäume, von denen Skyrim ein Bild für die Ferne hat, in der Reihenfolge seiner Liste für Himmelsrand.</summary>
+    private static readonly string[] Trees = ["TreePineForestSnowL05", "TreePineForestSnowL03", "TreePineForestSnowL02", "TreePineForestSnowL04", "TreePineForestSnow03",
+        "TreePineForestSnow02", "TreePineForestSnow05", "TreePineForestSnow04", "TreePineForest04", "TreePineForest03", "TreePineForest05", "TreePineForest02",
+        "TreePineForest03Dead", "TreePineForest05Dead", "TreePineForest02Dead", "TreePineForestSnow03Dead", "TreePineForestSnow01", "TreePineForestSnowL02Dead",
+        "TreePineForestSnow04Dead", "TreePineForestSnow02Dead", "TreePineForestSnowL01", "TreePineForestSnowL03Dead", "TreePineForestSnowL04Dead", "TreePineForest04Dead",
+        "TreePineForest01", "TreePineForestSnowL05Dead", "TreePineForestSnow05Dead", "TreePineForestSnowL01Dead", "TreePineForest01Dead", "TreeAspen05", "TreeAspen01",
+        "TreeAspen06", "TreeAspen02", "TreeAspen03"];
+
+    /// <summary>Skyrims eigene Liste und das Bild, auf dem alle fernen Bäume zu sehen sind.</summary>
+    private const string TreeList = "meshes/terrain/tamriel/trees/tamriel.lst", TreePicture = "textures/terrain/tamriel/trees/tamrieltreelod.dds";
+
     private readonly HashSet<string> _plain = [];
+
+    /// <summary>Ein Baum, wie er in der Welt steht. Die Nummer verbindet ihn mit dem echten, damit nie beide zugleich zu sehen sind.</summary>
+    public sealed record Tree(string Name, uint Id, float X, float Y, float Z, float Turn, float Scale);
 
     /// <summary>Ob NordCore diese Datei für eine der Welten baut.</summary>
     public static bool IsBuilt(string target, IEnumerable<string> worlds) => worlds.Any(world =>
-        target.StartsWith(MeshesOf(world), StringComparison.OrdinalIgnoreCase) || target.Equals(SettingsOf(world), StringComparison.OrdinalIgnoreCase));
+        target.StartsWith(MeshesOf(world), StringComparison.OrdinalIgnoreCase) || target.StartsWith(TreePictureOf(world), StringComparison.OrdinalIgnoreCase) || target.Equals(SettingsOf(world), StringComparison.OrdinalIgnoreCase));
 
     private static string MeshesOf(string world) => $"meshes/terrain/{world.ToLowerInvariant()}/";
 
+    private static string TreePictureOf(string world) => $"textures/terrain/{world.ToLowerInvariant()}/trees/{world.ToLowerInvariant()}treelod.dds";
+
     private static string SettingsOf(string world) => $"lodsettings/{world.ToLowerInvariant()}.lod";
 
-    public IEnumerable<(string File, byte[] Data)> Build()
+    /// <summary>Die Kachel der feinsten Stufe, in der etwas steht, nach ihrer südwestlichen Zelle.</summary>
+    private (int X, int Y) TileOf(float x, float y)
+    {
+        const float size = CellSide * CustomWorlds.Step;
+        var (west, south, _) = Area();
+        int Cell(float place, int from) => from + (int)MathF.Floor((place / size - from) / Levels[0]) * Levels[0];
+        return (Cell(x, west), Cell(y, south));
+    }
+
+    /// <summary>Alle Bäume, die Skyrim aus der Ferne zeigen kann. Bilder und Liste kommen aus dem installierten Spiel.</summary>
+    /// <param name="read">Liest eine Datei aus Skyrims Archiven oder liefert null.</param>
+    public IEnumerable<(string File, byte[] Data)> Forest(IEnumerable<Tree> trees, Func<string, byte[]?> read)
+    {
+        var known = trees.Select(tree => (Tree: tree, Kind: Array.IndexOf(Trees, tree.Name))).Where(tree => tree.Kind >= 0).ToList();
+        if (known.Count == 0 || read(TreeList) is not { Length: > 4 } list || BitConverter.ToInt32(list) != Trees.Length || read(TreePicture) is not { } picture)
+        {
+            yield break;
+        }
+
+        var name = world.ToLowerInvariant();
+        yield return ($"{MeshesOf(world)}trees/{name}.lst", list);
+        yield return (TreePictureOf(world), picture);
+        foreach (var tile in known.GroupBy(tree => TileOf(tree.Tree.X, tree.Tree.Y)))
+        {
+            using var data = new MemoryStream();
+            using var writer = new BinaryWriter(data);
+            var kinds = tile.GroupBy(tree => tree.Kind).OrderBy(kind => kind.Key).ToList();
+            writer.Write(kinds.Count);
+            foreach (var kind in kinds)
+            {
+                writer.Write(kind.Key);
+                writer.Write(kind.Count());
+                foreach (var (tree, _) in kind)
+                {
+                    writer.Write(Floats(tree.X, tree.Y, tree.Z, tree.Turn, tree.Scale));
+                    // Den Platz des Plugins kennt erst das Spiel, er bleibt frei.
+                    writer.Write(tree.Id & 0xFF_FFFF);
+                    writer.Write(0L);
+                }
+            }
+
+            yield return ($"{MeshesOf(world)}trees/{name}.{Levels[0]}.{tile.Key.X}.{tile.Key.Y}.btt", data.ToArray());
+        }
+    }
+
+    /// <summary>Wo die Fernsicht beginnt und wie viele Zellen sie auf jeder Seite hat. Die Welt liegt in der Mitte und beginnt am Rand einer Kachel.</summary>
+    private (int West, int South, int Stride) Area()
     {
         var stride = Levels[^1] * 2;
         while (stride < Math.Max(cells.X, cells.Y) + 2 * Beyond)
@@ -45,8 +107,12 @@ internal sealed class WorldDistance(string world, (int X, int Y) first, (int X, 
             stride *= 2;
         }
 
-        // Die Welt liegt in der Mitte und beginnt am Rand einer Kachel.
-        var (west, south) = (first.X - (stride - cells.X) / 2 / 4 * 4, first.Y - (stride - cells.Y) / 2 / 4 * 4);
+        return (first.X - (stride - cells.X) / 2 / 4 * 4, first.Y - (stride - cells.Y) / 2 / 4 * 4, stride);
+    }
+
+    public IEnumerable<(string File, byte[] Data)> Build()
+    {
+        var (west, south, stride) = Area();
         yield return (SettingsOf(world), [.. BitConverter.GetBytes((short)west), .. BitConverter.GetBytes((short)south),
             .. BitConverter.GetBytes(stride), .. BitConverter.GetBytes(Levels[0]), .. BitConverter.GetBytes(Levels[^1])]);
         foreach (var level in Levels)

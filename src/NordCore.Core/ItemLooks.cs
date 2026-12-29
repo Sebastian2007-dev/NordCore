@@ -57,6 +57,9 @@ internal sealed partial class ItemLooks(string package, string folder, GameRecor
         return file is not null && archives.Read("textures/" + PathOf(file).Replace('\\', '/')) is { } texture && ImageTexture.AverageOf(texture) is { } color ? color : ((byte)48, (byte)46, (byte)40);
     }
 
+    /// <summary>Eine Datei aus Skyrims Archiven oder null.</summary>
+    public byte[]? OfGame(string path) => archives.Read(path);
+
     /// <summary>Der Ordner unter Data für gebaute Texturen, mit Schrägstrich am Ende.</summary>
     public string Textures => $"textures/nordcore/{package}/";
 

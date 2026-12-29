@@ -380,6 +380,42 @@ public sealed class CustomWorldsTests : IDisposable
         var entries = ReadBuilt(File.ReadAllBytes(library.FileOf(mod, "mist-isle.esp")));
         Assert.Equal(64, entries.Count(entry => entry.Kind == "LAND"));
         Assert.True(entries.Count(entry => entry.Kind == "REFR") > 400);
+        // Jeder ferne Baum gehört zu einem echten an derselben Stelle, und jede Kiefer ist dabei.
+        var trees = entries.Where(entry => entry.Kind == "REFR").ToDictionary(entry => entry.Id & 0xFF_FFFF, entry => entry.Fields["DATA"][0]);
+        var far = 0;
+        foreach (var file in mod.Files.Where(file => file.EndsWith(".btt")))
+        {
+            var tile = Path.GetFileNameWithoutExtension(file).Split('.').Skip(2).Select(int.Parse).ToArray();
+            using var reader = new BinaryReader(File.OpenRead(library.FileOf(mod, file)));
+            for (var kinds = reader.ReadInt32(); kinds > 0; kinds--)
+            {
+                Assert.InRange(reader.ReadInt32(), 0, 33);
+                for (var count = reader.ReadInt32(); count > 0; count--, far++)
+                {
+                    var place = reader.ReadBytes(12);
+                    reader.ReadBytes(8);
+                    Assert.Equal(trees[reader.ReadUInt32()][..12], place);
+                    reader.ReadBytes(8);
+                    Assert.True(Real(place, 0) >= tile[0] * 4096 && Real(place, 0) <= (tile[0] + 4) * 4096 && Real(place, 1) >= tile[1] * 4096 && Real(place, 1) <= (tile[1] + 4) * 4096);
+                }
+            }
+
+            Assert.Equal(reader.BaseStream.Length, reader.BaseStream.Position);
+        }
+
+        Assert.Equal(350, far);
+        // Wiese ist rötlich, Schnee hell und bläulich. Auf dem Bild für die ganze Insel kommt beides vor.
+        var colors = mod.Files.Where(file => file.Contains("mistisle.4.") && file.EndsWith(".dds") && !file.EndsWith("_n.dds")).SelectMany(file => File.ReadAllBytes(library.FileOf(mod, file))[128..(128 + 128 * 128 * 4)].Chunk(4)).ToList();
+        Assert.Contains(colors, color => color[2] > color[0] + 40);
+        Assert.Contains(colors, color => color[0] > color[2] + 20 && color[0] > 180);
+        Assert.Contains("textures/terrain/mistisle/trees/mistisletreelod.dds", mod.Files);
+        var again = Path.Combine(_temp, "again.skmod");
+        SkMod.Create(mod, file => library.FileOf(mod, file), again);
+        using (var packed = ModArchive.Open(again))
+        {
+            Assert.Equal(archive.Files.Select(file => file.Path).Order(), packed.Files.Select(file => file.Path).Order());
+        }
+
         if (Environment.GetEnvironmentVariable("NORDCORE_OUT") is { Length: > 0 } output)
         {
             foreach (var file in mod.Files)

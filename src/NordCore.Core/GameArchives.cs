@@ -7,7 +7,8 @@ namespace NordCore.Core;
 /// <param name="archives">Bei gleichen Dateien gilt das letzte.</param>
 internal sealed class GameArchives(IEnumerable<string> archives)
 {
-    private static readonly string[] Names = ["Skyrim - Meshes0.bsa", "Skyrim - Meshes1.bsa", "Skyrim - Animations.bsa"];
+    private static readonly string[] Names = ["Skyrim - Meshes0.bsa", "Skyrim - Meshes1.bsa", "Skyrim - Animations.bsa",
+        .. Enumerable.Range(0, 9).Select(number => $"Skyrim - Textures{number}.bsa")];
 
     private const uint Version = 105;
     private const uint IsCompressed = 0x4, HasNames = 0x100, Toggled = 0x40000000;

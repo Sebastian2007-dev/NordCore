@@ -243,4 +243,6 @@ Nach jeder Sitzung kurz notieren: Was funktioniert, was ist offen, womit geht es
 - **Tiere und Wege:** `creatures` verteilt Figuren, NordCore legt dafür Laufwege über das ganze Land. Im Spiel kamen 16 von 24 Wölfen binnen sieben Sekunden beim Spieler an, auch aus anderen Zellen, fast alle übrigen liefen auf ihn zu. Hirsche und Hasen laufen umher.
 - **Falle beim Testen:** Lange schien kein Gras zu wachsen, und alle Figuren standen still. Schuld war Skyrims Frage nach dem Überlebensmodus, die das Spiel anhielt. Ohne sie ist beides da.
 - **Verworfen:** Welten in ein Plugin mit Master-Kennzeichen zu legen. Skyrim fragt dann bei jedem alten Spielstand nach der Ladereihenfolge, und die Wege gehen auch so.
-- **Offen:** Bäume in der Fernsicht, Türen in eigene Welten. Sehr große Karten sind nicht im Spiel geprüft.
+- **Ferne Wälder:** Kiefern und Espen sind von weitem zu sehen und gehen beim Näherkommen in die echten über. Die Bilder kommen aus dem Skyrim des Spielers.
+- **Fehler gefunden:** NordCore las die Archive mit Texturen nicht, ferner Boden war deshalb überall grau. Ein Test prüft jetzt die Farben.
+- **Offen:** Gebäude und andere Objekte in der Fernsicht, Türen in eigene Welten. Sehr große Karten sind nicht im Spiel geprüft.
