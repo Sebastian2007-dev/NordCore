@@ -317,7 +317,9 @@ public static class SkMod
 
                 // Das gebaute Plugin enthält Teile von Skyrim. Weitergegeben wird nur die Beschreibung, daraus entsteht es überall neu.
                 var built = mod.Package is { } info && mod.Files.Any(file => file.Equals(ItemsOf(info.Id), StringComparison.OrdinalIgnoreCase) || file.Equals(WorldsOf(info.Id), StringComparison.OrdinalIgnoreCase)) ? CustomItems.PluginOf(info.Id) : null;
-                foreach (var file in mod.Files.Where(file => !file.Equals(built, StringComparison.OrdinalIgnoreCase) && !IsBuilt(file)))
+                var worlds = mod.Package is { } from && mod.Files.FirstOrDefault(file => file.Equals(WorldsOf(from.Id), StringComparison.OrdinalIgnoreCase)) is { } list
+                    ? CustomWorlds.Ids(File.ReadAllBytes(fileOf(list))).ToList() : [];
+                foreach (var file in mod.Files.Where(file => !file.Equals(built, StringComparison.OrdinalIgnoreCase) && !IsBuilt(file) && !WorldDistance.IsBuilt(file, worlds)))
                 {
                     var path = mod.IsRenderer && file.StartsWith(Skse.GameFolderPrefix, StringComparison.OrdinalIgnoreCase) ? Renderer.Folder + file[Skse.GameFolderPrefix.Length..]
                         : own is null || !file.StartsWith(own, StringComparison.OrdinalIgnoreCase) ? DataFolder + file

@@ -46,11 +46,37 @@ internal static class ImageTexture
     public static byte[] Plain(byte red, byte green, byte blue, byte alpha) =>
         Write(Enumerable.Range(0, 16).SelectMany(_ => new[] { blue, green, red, alpha }).ToArray(), 4, 4);
 
+    /// <summary>Die durchschnittliche Farbe einer Textur. Sie steht in der kleinsten Verkleinerung. Null bei einem unbekannten Format.</summary>
+    public static (byte Red, byte Green, byte Blue)? AverageOf(byte[] dds)
+    {
+        if (dds.Length < HeaderSize + 16 || !dds.AsSpan(0, 4).SequenceEqual("DDS "u8))
+        {
+            return null;
+        }
+
+        // Bei DXT3 und DXT5 steht vor den Farben das Alpha. Der letzte Block endet immer mit den Farben.
+        var format = dds.AsSpan(84, 4);
+        if (!format.SequenceEqual("DXT1"u8) && !format.SequenceEqual("DXT3"u8) && !format.SequenceEqual("DXT5"u8))
+        {
+            return format.SequenceEqual(new byte[4]) && dds[88] == 32 ? (dds[^2], dds[^3], dds[^4]) : null;
+        }
+
+        var block = dds.AsSpan(dds.Length - 8);
+        static (int, int, int) Parts(ushort color) => ((color >> 11) * 255 / 31, (color >> 5 & 63) * 255 / 63, (color & 31) * 255 / 31);
+        var (first, second) = (BinaryPrimitives.ReadUInt16LittleEndian(block), BinaryPrimitives.ReadUInt16LittleEndian(block[2..]));
+        var ((r1, g1, b1), (r2, g2, b2)) = (Parts(first), Parts(second));
+        // Wie viele Sechstel von der zweiten Farbe kommen. Bei DXT1 bedeutet die Reihenfolge, ob es drei oder vier Stufen sind.
+        var hasFour = first > second || !format.SequenceEqual("DXT1"u8);
+        var share = (block[4] & 3) switch { 0 => 0, 1 => 6, 2 => hasFour ? 2 : 3, _ => hasFour ? 4 : 3 };
+        byte Mix(int a, int b) => (byte)((a * (6 - share) + b * share) / 6);
+        return (Mix(r1, r2), Mix(g1, g2), Mix(b1, b2));
+    }
+
     // Skyrim braucht Seiten wie 512, 1024 oder 2048.
     private static int NearestPower(int side) => Math.Max(4, 1 << (int)Math.Round(Math.Log2(side)));
 
     /// <param name="pixels">Blau, Grün, Rot, Alpha je Punkt.</param>
-    private static byte[] Write(byte[] pixels, int width, int height)
+    public static byte[] Write(byte[] pixels, int width, int height)
     {
         var levels = new List<byte[]> { pixels };
         for (var (w, h) = (width, height); w > 1 || h > 1; (w, h) = (Math.Max(1, w / 2), Math.Max(1, h / 2)))

@@ -44,8 +44,10 @@ internal sealed class GameRecords
 {
     public const string FileName = "Skyrim.esm";
 
+    private const string Textures = "TXST";
+
     private static readonly HashSet<string> Kinds = ["WEAP", "ARMO", "AMMO", "ALCH", "INGR", "BOOK", "MISC", "SLGM", "ENCH", "KYWD", "COBJ",
-        "STAT", "MSTT", "ACTI", "CONT", "FURN", "DOOR", "FLOR", "LIGH", "ARMA", "TREE", "LTEX", "WATR", "CLMT", "MUSC"];
+        "STAT", "MSTT", "ACTI", "CONT", "FURN", "DOOR", "FLOR", "LIGH", "ARMA", "TREE", "LTEX", "WATR", "CLMT", "MUSC", Textures];
 
     private readonly Dictionary<string, GameRecord> _byName = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<uint, GameRecord> _byId = [];
@@ -102,7 +104,12 @@ internal sealed class GameRecords
                 var name = Encoding.ASCII.GetString(data.Slice(6, length - 1));
                 var record = new GameRecord(Encoding.ASCII.GetString(head[..4]), BinaryPrimitives.ReadUInt32LittleEndian(head[12..]),
                     BinaryPrimitives.ReadUInt16LittleEndian(head[20..]), name, data.ToArray(), flags);
-                _byName[name] = record;
+                // Texturen gibt es nur als Teil von etwas anderem. Manche heißen genauso wie der Boden, zu dem sie gehören.
+                if (record.Kind != Textures)
+                {
+                    _byName[name] = record;
+                }
+
                 _byId[record.Id] = record;
             }
 

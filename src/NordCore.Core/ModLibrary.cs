@@ -306,6 +306,11 @@ public sealed class ModLibrary
             foreach (var (file, content) in looks.Files)
             {
                 var target = Path.Combine(files, SafePath.Normalize(file));
+                if (File.Exists(target))
+                {
+                    throw new InvalidDataException($"data/{file}: Diese Datei baut NordCore selbst. Nimm sie aus der Mod heraus.");
+                }
+
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                 File.WriteAllBytes(target, content);
                 yield return file;

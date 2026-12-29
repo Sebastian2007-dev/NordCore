@@ -633,6 +633,7 @@ fn documented_examples_work() {
         let mut setup = Setup::new(&format!("guide{index}"), &[
             ("a/mod.json", r#"{"skmod":1,"id":"a","name":"A","settings":{"gold":10,"strength":0.5,"amount":0.0}}"#), ("a/main.lua", example),
             ("a/effects/fading.hlsl", "float4 effect(float2 uv) { return amount; }"),
+            ("a/worlds.json", r#"[{"id":"MistIsle","name":"Nebelinsel","map":"isle.png"}]"#),
             ("meine-erste-mod/mod.json", r#"{"skmod":1,"id":"meine-erste-mod","name":"B"}"#),
             ("meine-erste-mod/main.lua", r#"on("a:level", function(data) papyrus.Game.Received(data.level) end) after(1, function() send("level", { level = 5 }) end)"#)]);
         setup.host.start();

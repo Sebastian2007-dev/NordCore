@@ -193,7 +193,7 @@ internal static partial class CustomItems
             }
         }
 
-        return Plugin(groups, worlds is null ? null : CustomWorlds.Build(worlds, game, looks.Asset, ids, NewId));
+        return Plugin(groups, worlds is null ? null : CustomWorlds.Build(worlds, game, looks, ids, NewId));
     }
 
     private static List<(string Type, byte[] Data)> Change(Item item, GameRecord template, Dictionary<string, uint> ids, GameRecords game)

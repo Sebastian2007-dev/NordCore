@@ -51,6 +51,9 @@ internal static class CustomWorlds
     /// <exception cref="InvalidDataException">Die Meldung nennt die Stelle und was dort hilft.</exception>
     public static void Check(byte[] json) => Read(json);
 
+    /// <summary>Die Namen aller Welten in dieser Datei.</summary>
+    public static IEnumerable<string> Ids(byte[] json) => ModJson.List(json, FileName).Select(world => world.Item1);
+
     private static List<(string Id, JsonElement Json)> Read(byte[] json)
     {
         var worlds = ModJson.List(json, FileName);
@@ -80,11 +83,11 @@ internal static class CustomWorlds
         : throw Problem(id, $"„{key}“ muss eine Zahl zwischen {min.ToString(CultureInfo.InvariantCulture)} und {max.ToString(CultureInfo.InvariantCulture)} sein.");
 
     /// <summary>Baut alle Welten als eine Gruppe für das Plugin.</summary>
-    /// <param name="asset">Liefert eine Datei aus dem Ordner „assets“ oder null.</param>
+    /// <param name="looks">Liefert die Bilder der Mod und nimmt die Dateien der Fernsicht auf.</param>
     /// <param name="own">Die Nummern der eigenen Gegenstände.</param>
     /// <param name="newId">Vergibt eine Nummer, die am Namen hängt.</param>
     /// <returns>Die Gruppe und wie viele Einträge und Gruppen darin stehen.</returns>
-    public static (byte[] Group, int Count) Build(byte[] json, GameRecords game, Func<string, byte[]?> asset, IReadOnlyDictionary<string, uint> own, Func<string, uint> newId)
+    public static (byte[] Group, int Count) Build(byte[] json, GameRecords game, ItemLooks looks, IReadOnlyDictionary<string, uint> own, Func<string, uint> newId)
     {
         var file = new Writer();
         file.Open("WRLD"u8, 0);
@@ -95,7 +98,7 @@ internal static class CustomWorlds
                 throw Problem(id, $"Diese „id“ gibt es schon in der {CustomItems.FileName}.");
             }
 
-            new Builder(id, world, game, asset, own, newId, 0x0100_0000 | IdsPerWorld * (uint)(index + 1)).Write(file);
+            new Builder(id, world, game, looks, own, newId, 0x0100_0000 | IdsPerWorld * (uint)(index + 1)).Write(file);
         }
 
         file.Close();
@@ -160,7 +163,7 @@ internal static class CustomWorlds
         private readonly string _id;
         private readonly JsonElement _json;
         private readonly GameRecords _game;
-        private readonly Func<string, byte[]?> _asset;
+        private readonly ItemLooks _looks;
         private readonly IReadOnlyDictionary<string, uint> _own;
         private readonly Func<string, uint> _newId;
         private readonly uint _firstId;
@@ -175,9 +178,9 @@ internal static class CustomWorlds
         private readonly double _height;
         private readonly double? _water, _snow;
 
-        public Builder(string id, JsonElement json, GameRecords game, Func<string, byte[]?> asset, IReadOnlyDictionary<string, uint> own, Func<string, uint> newId, uint firstId)
+        public Builder(string id, JsonElement json, GameRecords game, ItemLooks looks, IReadOnlyDictionary<string, uint> own, Func<string, uint> newId, uint firstId)
         {
-            (_id, _json, _game, _asset, _own, _newId, _firstId) = (id, json, game, asset, own, newId, firstId);
+            (_id, _json, _game, _looks, _own, _newId, _firstId) = (id, json, game, looks, own, newId, firstId);
             _height = Number(id, json, "height", 4000, 0, 60_000);
             // Der Spieler liest den Grauwert in seinem Malprogramm ab, also 0 bis 255.
             double? Level(string key) => json.TryGetProperty(key, out _) ? Number(id, json, key, 0, 0, 255) / 255 * _height : null;
@@ -204,7 +207,7 @@ internal static class CustomWorlds
                 throw Problem(_id, $"„{key}“ muss ein Bild als .png oder .jpg sein.");
             }
 
-            var data = _asset(name) ?? throw Problem(_id, $"„{key}“: Die Datei assets/{name} fehlt.");
+            var data = _looks.Asset(name) ?? throw Problem(_id, $"„{key}“: Die Datei assets/{name} fehlt.");
             try
             {
                 return ImagePixels.Read(data);
@@ -346,7 +349,7 @@ internal static class CustomWorlds
             file.Record("WRLD", world, [
                 ("EDID", CustomItems.Ascii(_id)), ("FULL", CustomItems.Utf8(_json.GetProperty("name").GetString()!)),
                 ("CNAM", Id(Find("climate", Text("climate", _json) ?? "SkyrimClimate", "CLMT"))), ("NAM2", Id(defaultWater)), ("NAM3", Id(defaultWater)), ("NAM4", Floats(sea)),
-                ("DNAM", Floats(ground, sea)), ("ONAM", Floats(1, 0, 0, 0)), ("NAMA", Floats(1)), ("DATA", [0]), ("NAM0", Floats(low)), ("NAM9", Floats(high)),
+                ("DNAM", Floats(Math.Min(ground, sea) - 4096, sea)), ("ONAM", Floats(1, 0, 0, 0)), ("NAMA", Floats(1)), ("DATA", [0]), ("NAM0", Floats(low)), ("NAM9", Floats(high)),
                 ("ZNAM", Id(Find("music", Text("music", _json) ?? "MUSExploreForestPine", "MUSC")))]);
 
             file.Open(world, 1);
@@ -401,6 +404,31 @@ internal static class CustomWorlds
             }
 
             file.Close();
+            AddDistance(grounds, layers);
+        }
+
+        private void AddDistance(List<uint> grounds, List<float[]> layers)
+        {
+            var colors = grounds.ConvertAll(_looks.GroundColor);
+            (byte, byte, byte) Color(int x, int y)
+            {
+                var at = Math.Clamp(y, 0, _depth - 1) * _width + Math.Clamp(x, 0, _width - 1);
+                var (red, green, blue) = ((float)colors[0].Red, (float)colors[0].Green, (float)colors[0].Blue);
+                for (var i = 1; i < colors.Count; i++)
+                {
+                    var cover = layers[i][at];
+                    (red, green, blue) = (red + (colors[i].Red - red) * cover, green + (colors[i].Green - green) * cover, blue + (colors[i].Blue - blue) * cover);
+                }
+
+                // Skyrim zeigt Land in der Nähe doppelt so hell wie seine Textur, die Fernsicht dagegen genau so, wie sie ist.
+                static byte Bright(float value) => (byte)Math.Min(255, value * 2);
+                return (Bright(red), Bright(green), Bright(blue));
+            }
+
+            foreach (var (target, data) in new WorldDistance(_id, (_firstX, _firstY), (_cellsX, _cellsY), (float?)_water, HeightAt, Normal, Color, _looks.Textures).Build())
+            {
+                _looks.Files[target] = data;
+            }
         }
 
         private static void Place(Writer file, Placed item, uint id)
@@ -544,8 +572,8 @@ internal static class CustomWorlds
                 }
             }
 
-            // Höhen, Farben und Boden sind vorhanden, so steht es in Skyrims eigenem Land.
-            var fields = new List<(string, byte[])> { ("DATA", [0x1D, 0, 0, 0]), ("VNML", normals), ("VHGT", heights) };
+            // Höhen, Farben und Boden sind vorhanden, so steht es in Skyrims eigenem Land. Weiß lässt die Farben, wie sie sind.
+            var fields = new List<(string, byte[])> { ("DATA", [0x1F, 0, 0, 0]), ("VNML", normals), ("VHGT", heights), ("VCLR", Enumerable.Repeat((byte)255, normals.Length).ToArray()) };
             for (var quarter = 0; quarter < 4; quarter++)
             {
                 byte[] Head(uint ground, short layer) => [.. BitConverter.GetBytes(ground), (byte)quarter, 0, .. BitConverter.GetBytes(layer)];

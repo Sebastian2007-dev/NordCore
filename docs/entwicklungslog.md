@@ -235,3 +235,10 @@ Nach jeder Sitzung kurz notieren: Was funktioniert, was ist offen, womit geht es
 - **Im echten Spiel geprüft:** Comic-Look und eine Anzeige der Abstände in Flusswald, ein- und ausgeschaltet aus Lua, ohne und mit SKSE. Menüs blieben unverändert.
 - **Offen:** Nicht erprobt sind ENB, andere Grafikkarten und wie viel Bildrate Effekte kosten.
 - **Nächste Quest:** Eigene Karten: aus einem Höhenbild wird eine begehbare Welt.
+
+## 2026-12-29: Eigene Welten
+
+- **Neu:** `worlds.json`, beschrieben in [skmod.md](skmod.md#eigene-welten), der Befehl `travel` und die Beispiel-Mod [Mist Isle](../examples/MistIsle).
+- **Im echten Spiel geprüft:** Hinreise und Rückreise, Boden unter den Füßen, Bäume, Weg, Strand, Schnee, Wasser. Von See aus ist die ganze Insel zu sehen, vom Berg aus das Meer bis zum Horizont.
+- **Kein Gras:** Auf der Insel wächst keins. Beim Vergleich fehlte es auf diesem PC aber auch in Skyrims eigener Tundra. An der Welt liegt es also wohl nicht, die Ursache ist offen.
+- **Offen:** Bäume in der Fernsicht, Wege für Figuren, Türen in eigene Welten. Sehr große Karten sind nicht im Spiel geprüft.

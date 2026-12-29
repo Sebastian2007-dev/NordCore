@@ -341,3 +341,11 @@ Braucht eine Mod andere, die schon importiert, aber aus sind, schaltet NordCore 
 - **Skyrims Einstellungen bleiben unberührt:** NordCore zeichnet mit einem eigenen Zustand der Grafikkarte (`SwapDeviceContextState`) und stellt danach den von Skyrim wieder her.
 - **Fehler vor dem Spielen:** Übersetzt wird beim Start mit dem Compiler von Windows. Ein Tippfehler steht deshalb sofort im Bericht, mit Datei und Zeile. Andere Dateien kann ein Effekt nicht einlesen.
 - **Neue Abhängigkeit:** `windows` von Microsoft (MIT) für Direct3D, statt die Schnittstellen selbst abzuschreiben.
+
+## 2026-12-29: Eigene Welten aus einem Höhenbild
+
+- **Was:** `worlds.json` in einer `.skmod` beschreibt Welten. Die Höhen kommen aus einem Bild in Graustufen, ein Bildpunkt ist ein Punkt im Gelände. Alles Weitere hat brauchbare Vorgaben: Böden nach Hang, Wasser und Schnee, dazu verteilte Pflanzen.
+- **Ein Malprogramm statt des Creation Kits:** Punkte und Graustufen gibt man so an, wie das Malprogramm sie zeigt.
+- **Gebaut wird beim Import:** Das Land kommt in das Plugin, das auch die eigenen Gegenstände enthält. Mit Welten zählt es als normales Plugin, denn in den Nummern eines leichten ist kein Platz für so viele Zellen.
+- **Fernsicht gleich mitgebaut:** Sonst endet die Welt hinter den fünf mal fünf geladenen Zellen, oder jeder Modder bräuchte ein weiteres Werkzeug. Das Meer reicht über das Bild hinaus. Die Farben kommen aus Skyrims Bodentexturen auf dem PC des Spielers, weitergegeben wird davon nichts.
+- **`travel` statt Türen:** Ein Befehl für hin und zurück reicht für den Anfang. Den Rückweg merkt sich eine unsichtbare Marke in der Welt.

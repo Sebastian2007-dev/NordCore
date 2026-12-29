@@ -31,6 +31,17 @@ internal sealed class NifFile
     /// <summary>Der oberste Block, an dem alles hängt.</summary>
     public int Root => BitConverter.ToInt32(_footer) > 0 ? BitConverter.ToInt32(_footer, 4) : -1;
 
+    /// <summary>Ein neues Modell. Der erste Block, den man anfügt, ist der oberste.</summary>
+    public static NifFile Create(uint stream, params string[] strings) => new()
+    {
+        // Version 20.2.0.7, kleinstes Byte zuerst, Nutzerversion 12.
+        _version = [7, 0, 2, 20, 1, 12, 0, 0, 0],
+        _export = [[0], [0], [0]],
+        _footer = [1, 0, 0, 0, 0, 0, 0, 0],
+        Stream = stream,
+        Strings = [.. strings],
+    };
+
     /// <summary>Die Fassung von Bethesda oder 0, wenn es kein Modell ist.</summary>
     public static uint StreamOf(ReadOnlySpan<byte> file)
     {

@@ -48,7 +48,9 @@ public sealed class CustomWorldsTests : IDisposable
     private static byte[] Colors(int width, int height, Func<int, int, uint> color) => Png(BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgr32, null,
         Enumerable.Range(0, width * height).Select(at => color(at % width, at / width)).ToArray(), width * 4));
 
-    private byte[] Build(string worlds, params (string Name, byte[] Data)[] assets)
+    private byte[] Build(string worlds, params (string Name, byte[] Data)[] assets) => BuildAll(worlds, assets).Plugin;
+
+    private (byte[] Plugin, Dictionary<string, byte[]> Files) BuildAll(string worlds, params (string Name, byte[] Data)[] assets)
     {
         var folder = Path.Combine(_temp, "mod");
         foreach (var (name, data) in assets)
@@ -59,7 +61,8 @@ public sealed class CustomWorldsTests : IDisposable
         }
 
         var game = Game();
-        return CustomItems.Build(null, game, new ItemLooks("demo", folder, game, new GameArchives("")), Text(worlds));
+        var looks = new ItemLooks("demo", folder, game, new GameArchives(""));
+        return (CustomItems.Build(null, game, looks, Text(worlds)), looks.Files);
     }
 
     private sealed record Entry(string Kind, uint Id, uint Flags, Dictionary<string, List<byte[]>> Fields, string Groups);
@@ -229,6 +232,45 @@ public sealed class CustomWorldsTests : IDisposable
         Assert.All(markers, marker => Assert.Equal((0x400u, "/0/1/6/8", 0x34u), (marker.Flags, marker.Groups, BitConverter.ToUInt32(marker.Fields["NAME"][0]))));
         // Unter Wasser käme man nicht gern an, deshalb liegt der Start an der Oberfläche.
         Assert.Equal(500 + 32, Real(markers[0].Fields["DATA"][0], 2), 0.1);
+    }
+
+    [Fact]
+    public void Fernsicht_deckt_die_Welt_und_das_Meer_dahinter()
+    {
+        // Links Meer, nach rechts steigt es an.
+        var (_, files) = BuildAll("""[ { "id": "Isle", "name": "Insel", "map": "a.png", "height": 8000, "water": 25.5 } ]""", ("a.png", Fine(257, 257, (x, _) => (ushort)(x * 255))));
+        var settings = files["lodsettings/isle.lod"];
+        var (west, south, stride) = (BitConverter.ToInt16(settings), BitConverter.ToInt16(settings, 2), BitConverter.ToInt32(settings, 4));
+        Assert.Equal((-32, -32, 64, 4, 16), (west, south, stride, BitConverter.ToInt32(settings, 8), BitConverter.ToInt32(settings, 12)));
+        Assert.Equal(16, files.Keys.Count(file => file.StartsWith("meshes/terrain/isle/isle.16.")));
+        Assert.Equal(64, files.Keys.Count(file => file.StartsWith("meshes/terrain/isle/isle.8.")));
+        foreach (var (file, data) in files.Where(file => file.Key.EndsWith(".btr")))
+        {
+            var parts = Path.GetFileNameWithoutExtension(file).Split('.').Skip(1).Select(int.Parse).ToArray();
+            var nif = NifFile.Read(data);
+            Assert.Equal(0, nif.Root);
+            var land = nif.Blocks[1].Data;
+            var (triangles, points) = (BitConverter.ToUInt16(land, 108), BitConverter.ToUInt16(land, 110));
+            Assert.Equal(116 + points * 20 + triangles * 6 + 4, land.Length);
+            for (var i = 0; i < triangles * 3; i++)
+            {
+                Assert.True(BitConverter.ToUInt16(land, 116 + points * 20 + i * 2) < points);
+            }
+
+            // Dieselbe Höhe wie im Land, das man betritt.
+            for (var i = 0; i < (points == 8 ? 4 : 9); i++)
+            {
+                var (x, z) = (parts[1] * 32 + Real(land, 29 + i * 5) / 128 * parts[0], Real(land, 31 + i * 5) * parts[0]);
+                Assert.Equal(Math.Clamp(x + 128, 0, 256) * 255 / 65535 * 8000, z, 9.0);
+            }
+
+            var isLow = Real(land, 31) * parts[0] < 800;
+            Assert.Equal(isLow, nif.Blocks.Any(block => block.Type == "BSSubIndexTriShape") || nif.Blocks.Count(block => block.Type == "BSTriShape") == 2);
+            var set = Encoding.Latin1.GetString(nif.Blocks[3].Data);
+            Assert.Contains(files.Keys, texture => set.Contains("Data\\" + texture.Replace('/', '\\'), StringComparison.OrdinalIgnoreCase));
+        }
+
+        Assert.True(WorldDistance.IsBuilt("Meshes/Terrain/Isle/Isle.4.0.0.btr", ["Isle"]) && !WorldDistance.IsBuilt("meshes/terrain/other/other.4.0.0.btr", ["Isle"]));
     }
 
     [Theory]

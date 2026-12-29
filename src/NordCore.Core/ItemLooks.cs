@@ -49,6 +49,17 @@ internal sealed partial class ItemLooks(string package, string folder, GameRecor
         return path.Length > 0 && File.Exists(file) ? File.ReadAllBytes(file) : null;
     }
 
+    /// <summary>Welche Farbe ein Boden aus Skyrim von weitem hat.</summary>
+    public (byte Red, byte Green, byte Blue) GroundColor(uint ground)
+    {
+        var set = game.Find(ground)?.Fields().Find(field => field.Type == "TNAM").Data is { Length: 4 } id ? game.Find(BitConverter.ToUInt32(id)) : null;
+        var file = set?.Fields().Find(field => field.Type == "TX00").Data;
+        return file is not null && archives.Read("textures/" + PathOf(file).Replace('\\', '/')) is { } texture && ImageTexture.AverageOf(texture) is { } color ? color : ((byte)48, (byte)46, (byte)40);
+    }
+
+    /// <summary>Der Ordner unter Data für gebaute Texturen, mit Schrägstrich am Ende.</summary>
+    public string Textures => $"textures/nordcore/{package}/";
+
     /// <param name="model">Wie im Plugin, also unter „meshes“.</param>
     private byte[]? Mesh(string model)
     {

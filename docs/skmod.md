@@ -6,7 +6,7 @@ Hinein darf alles, was Skyrim-Mods heute können: Plugins, Texturen, Modelle, Pa
 
 > **Stand:** Skripte brauchen Skyrim **1.7.104** oder neuer, aber kein SKSE. Dafür musst du das Spiel mit NordCore starten. Geprüft ist nur 1.7.104 von Steam. Nach einem Update von Skyrim schaut NordCore beim Start nach, ob es sich noch zurechtfindet, und sagt es sonst im Spielbericht. Dafür braucht es die passende Address Library. Mods ohne Skripte laufen mit jeder Version. Der Spielteil ist neu und noch wenig im echten Spiel erprobt.
 
-**Inhalt:** [Deine erste Mod](#deine-erste-mod) · [Aufbau](#aufbau) · [mod.json](#modjson) · [Eigene Gegenstände](#eigene-gegenstände) · [Eigene Bewegungen](#eigene-bewegungen) · [Skripte](#skripte) · [Ereignisse](#auf-etwas-reagieren) · [Namen](#dinge-beim-namen-nennen) · [Papyrus](#alles-aus-papyrus-benutzen) · [Rezepte](#rezepte) · [Bildeffekte](#eigene-bildeffekte) · [Renderer](#einen-anderen-renderer-mitbringen) · [Fehler finden](#fehler-finden) · [Mit anderen Mods vertragen](#mit-anderen-mods-vertragen) · [Grenzen](#grenzen)
+**Inhalt:** [Deine erste Mod](#deine-erste-mod) · [Aufbau](#aufbau) · [mod.json](#modjson) · [Eigene Gegenstände](#eigene-gegenstände) · [Eigene Bewegungen](#eigene-bewegungen) · [Eigene Welten](#eigene-welten) · [Skripte](#skripte) · [Ereignisse](#auf-etwas-reagieren) · [Namen](#dinge-beim-namen-nennen) · [Papyrus](#alles-aus-papyrus-benutzen) · [Rezepte](#rezepte) · [Bildeffekte](#eigene-bildeffekte) · [Renderer](#einen-anderen-renderer-mitbringen) · [Fehler finden](#fehler-finden) · [Mit anderen Mods vertragen](#mit-anderen-mods-vertragen) · [Grenzen](#grenzen)
 
 ## Deine erste Mod
 
@@ -34,7 +34,7 @@ Ein vollständiges Beispiel ist [Bounty Hunter](../examples/BountyHunter): Es za
 
 Das zweite Beispiel, [Göttermodus](../examples/GodMode) ([fertige Datei](../examples/GodMode.skmod)), verbindet ein Skript mit einem Plugin: Du bist unverwundbar und bekommst einen eigenen Zauber.
 
-[Comic Sight](../examples/ComicSight) ([fertige Datei](../examples/ComicSight.skmod)) zeigt [eigene Bildeffekte](#eigene-bildeffekte): Skyrim sieht damit aus wie ein Comic.
+[Comic Sight](../examples/ComicSight) ([fertige Datei](../examples/ComicSight.skmod)) zeigt [eigene Bildeffekte](#eigene-bildeffekte): Skyrim sieht damit aus wie ein Comic. [Mist Isle](../examples/MistIsle) ([fertige Datei](../examples/MistIsle.skmod)) ist eine [eigene Welt](#eigene-welten): eine kleine Insel mit Berg und Wald.
 
 Mit der [API-Prüfung](../examples/ApiCheck) ([fertige Datei](../examples/ApiCheck.skmod)) siehst du beim Spielen, wann welches Ereignis kommt und was darin steht.
 
@@ -46,6 +46,7 @@ Meine Mod.skmod
 ├── icon.png        Bild für die Mod-Liste
 ├── items.json      eigene Gegenstände und Objekte
 ├── animations.json eigene Bewegungen
+├── worlds.json     eigene Welten
 ├── assets/         eigene Bilder, Modelle und Bewegungen dafür
 ├── effects/        eigene Bildeffekte
 ├── renderer/       ein eigener Renderer (für Fortgeschrittene)
@@ -56,7 +57,7 @@ Meine Mod.skmod
     └── main.lua    hier geht es los
 ```
 
-Außer `mod.json` ist alles freiwillig, aber `items.json`, `animations.json`, `data`, `scripts`, `effects` oder `renderer` muss etwas enthalten.
+Außer `mod.json` ist alles freiwillig, aber `items.json`, `animations.json`, `worlds.json`, `data`, `scripts`, `effects` oder `renderer` muss etwas enthalten.
 
 Bilder (`.png`, `.jpg`) in `data/textures` wandelt NordCore beim Importieren in Skyrims Format `.dds` um.
 
@@ -281,6 +282,68 @@ Beim Oberkörper und Kopf beugt eine negative erste Zahl nach vorn.
 
 Alles zusammen zeigt die [Kristallwerkstatt](../examples/CrystalWorkshop) ([fertige Datei](../examples/CrystalWorkshop.skmod)).
 
+## Eigene Welten
+
+Aus einem Bild in Graustufen macht NordCore ein Land, in dem man herumlaufen kann: Schwarz ist tief, Weiß ist hoch. Du brauchst dafür nur ein Malprogramm und eine Datei `worlds.json`:
+
+```json
+[
+  {
+    "id": "MistIsle",
+    "name": "Nebelinsel",
+    "map": "isle.png",
+    "height": 4500,
+    "water": 50,
+    "snow": 165,
+    "plants": [
+      { "what": ["TreePineForest01", "TreePineForest02"], "count": 350 }
+    ],
+    "objects": [
+      { "what": "Campfire01Burning", "at": [131, 122] }
+    ]
+  }
+]
+```
+
+Das Bild `isle.png` liegt im Ordner `assets`. Hin kommst du mit einer Zeile im Skript, zurück mit `travel()`:
+
+```lua
+on_key("O", function()
+    travel("MistIsle")
+end)
+```
+
+Das vollständige Beispiel ist [Mist Isle](../examples/MistIsle) ([fertige Datei](../examples/MistIsle.skmod)).
+
+**Das Bild:** Ein Bildpunkt ist ein Punkt im Gelände, etwa 1,8 Meter vom nächsten entfernt. 257 × 257 Punkte sind eine Insel, die man in etwa eineinhalb Minuten überquert, höchstens gehen 2049 × 2049. Oben im Bild ist Norden. Male weiche Übergänge, harte Kanten werden zu steilen Wänden. Ein Weichzeichner hilft fast immer.
+
+| Angabe | Bedeutung |
+|---|---|
+| `id` | Name der Welt für Skripte, nur Buchstaben, Ziffern und Unterstriche. Pflicht. |
+| `name` | Wie die Welt im Spiel heißt. Pflicht. |
+| `map` | Das Bild für die Höhen, als `.png` oder `.jpg` in `assets`. Pflicht. |
+| `height` | Wie hoch Weiß liegt, in Skyrims Einheiten. 70 Einheiten sind etwa ein Meter. Sonst 4000. |
+| `water` | Bis zu welchem Grau Wasser steht, von 0 bis 255. Den Wert zeigt dir die Pipette im Malprogramm. Ohne die Angabe gibt es kein Wasser. |
+| `snow` | Ab welchem Grau Schnee liegt, von 0 bis 255 |
+| `ground` | Andere Böden: `flat` für ebenes Land, `steep` für Hänge, `shore` für Strand und Meeresgrund, `snow` für den Schnee. Zum Beispiel `{ "flat": "LTundra01", "steep": "LRocks01" }`. |
+| `paint` | Gemalte Böden, siehe unten |
+| `start` | Wo man ankommt, als Punkt im Bild. Sonst in der Mitte. |
+| `plants` | Was NordCore von selbst verteilt: `what` nennt eine Sorte oder mehrere, `count` wie viele, `scale` die Größe. Pflanzen stehen nicht im Wasser, nicht an steilen Hängen und nicht auf gemalten Böden. |
+| `objects` | Was an einer bestimmten Stelle steht: `what` und `at`, dazu auf Wunsch `turn` (Drehung in Grad), `scale` (Größe) und `raise` (wie weit über dem Boden). |
+| `climate`, `music` | Wetter und Musik aus Skyrim, sonst `SkyrimClimate` und `MUSExploreForestPine` |
+
+Punkte wie `[131, 122]` zählst du so, wie dein Malprogramm sie anzeigt: zuerst von links, dann von oben.
+
+**Wege und Felder malen:** Lege ein zweites Bild an, zum Beispiel eine Kopie des ersten, und male mit kräftigen Farben darauf. `"paint": { "image": "paths.png", "colors": { "#FF0000": "LDirtPath01" } }` macht aus allem Roten einen Weg. Was keine der genannten Farben hat, bleibt, wie es ist.
+
+**Welche Namen es gibt:** Für `what` gilt jedes Objekt und jeder Gegenstand mit seinem Namen aus dem Creation Kit, auch deine eigenen aus der [items.json](#eigene-gegenstände). Böden beginnen mit `L`, zum Beispiel `LFieldGrass01`, `LTundra01`, `LSnow01`, `LRocks01`, `LDirt02`, `LPineForest01` und `LCoastBeach01`. Vertippst du dich, schlägt NordCore den ähnlichsten Namen vor.
+
+- NordCore baut auch die Fernsicht, damit Berge und Meer bis zum Horizont zu sehen sind. Bäume und Objekte erscheinen dort noch nicht, sie tauchen erst in der Nähe auf.
+- Hinter dem Rand des Bildes geht nur die Fernsicht weiter. Umgib dein Land am besten mit Wasser oder hohen Bergen.
+- Figuren finden in eigenen Welten noch keine Wege. Begleiter laufen dir dort nicht zuverlässig nach.
+- `travel` merkt sich, wo du warst. `travel()` bringt dich genau dorthin zurück.
+- Änderst du die Karte in einer neuen Version deiner Mod, kann ein Spieler, der gerade dort steht, im Boden landen. Sag ihm, dass er vorher zurückreisen soll.
+
 ## Skripte
 
 `main.lua` startet jedes Mal von vorn, wenn ein Spielstand geladen wird oder ein neues Spiel beginnt. Meist meldest du dort an, worauf deine Mod reagieren soll.
@@ -406,6 +469,7 @@ end)
 | `form(0xF)` | Dasselbe über die FormID. |
 | `form(0x800, "MeineMod.esp")` | Etwas aus einem Plugin. Fehlt das Plugin, kommt `nil`. |
 | `settings.name` | Ein Wert aus der `mod.json`. |
+| `travel("Name")`, `travel()` | Bringt den Spieler in eine [eigene Welt](#eigene-welten) und wieder zurück |
 | `effects.name.on` | Schaltet einen eigenen [Bildeffekt](#eigene-bildeffekte) ein oder aus. |
 | `saved.name` | Ein Wert, der [im Spielstand bleibt](#sich-etwas-merken). |
 | `on_key("K", function() … end)` | Reagiert auf eine [Taste](#auf-tasten-reagieren). |
@@ -694,7 +758,8 @@ Programmieren musst du dafür nichts, wenn es den Renderer schon gibt. [DXVK](ht
 - In `saved` passen je Mod höchstens 20.000 Werte und 1 MB Text.
 - Schaltest du **alle** Mods mit Skripten aus und speicherst dann, fehlt in diesem neuen Spielstand, was sie sich gemerkt hatten. Solange noch eine davon läuft, bleibt auch das der anderen erhalten.
 - Tasten gibt es nur für Tastatur und Maus, nicht für Gamepads.
-- Eigene Gegenstände und Objekte gehen nur über [items.json](#eigene-gegenstände). Neue Zauber, Figuren, Orte und Quests brauchen weiterhin ein Plugin in `data`.
+- Eigene Gegenstände und Objekte gehen nur über [items.json](#eigene-gegenstände). Neue Zauber, Figuren, Innenräume und Quests brauchen weiterhin ein Plugin in `data`.
+- In [eigenen Welten](#eigene-welten) finden Figuren keine Wege. Eine Übersichtskarte wie für Himmelsrand haben sie nicht.
 - Eigene Bewegungen gibt es nur für Figuren mit menschlichem Körper. Kämpfen, Gehen und andere eingebaute Bewegungen ersetzen sie nicht.
 - Alles aus `items.json` und `animations.json` ist im echten Spiel noch nicht erprobt.
 - Bildeffekte verändern nur das fertige Bild. Schatten, Licht und einzelne Gegenstände neu zu zeichnen geht damit nicht. Zusammen mit ENB sind sie nicht erprobt.
