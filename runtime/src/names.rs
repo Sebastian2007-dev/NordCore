@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 /// Skyrims eigene Plugins. Sie sind immer aktiv und immer in dieser Reihenfolge, ihre FormIDs stehen deshalb fest.
 const GAME_PLUGINS: [&str; 5] = ["Skyrim.esm", "Update.esm", "Dawnguard.esm", "HearthFires.esm", "Dragonborn.esm"];
-/// Orte, Welten und Gespräche: sehr viele Einträge, die kaum jemand beim Namen nennt.
+/// Orte, Welten und Gespräche: In Skyrim selbst sind das sehr viele Einträge, die kaum jemand beim Namen nennt.
 const SKIPPED: [&[u8; 4]; 3] = [b"CELL", b"WRLD", b"DIAL"];
 const COMPRESSED: u32 = 0x0004_0000;
 const LONGEST_NAME: usize = 256;
@@ -47,7 +47,8 @@ impl Names {
             Some(self.known.entry(file.to_lowercase()).or_insert_with(|| {
                 // Ein Skript nennt nur den Dateinamen, nie einen Weg zu anderen Ordnern.
                 let plain = !file.contains(['/', '\\', ':']);
-                plain.then(|| read_plugin(&self.data.join(file)).ok()).flatten().map(Arc::new)
+                let is_game = GAME_PLUGINS.iter().any(|own| own.eq_ignore_ascii_case(file));
+                plain.then(|| read_plugin(&self.data.join(file), is_game).ok()).flatten().map(Arc::new)
             }).clone())
         }).unwrap_or(Found::NoPlugin)
     }
@@ -125,7 +126,7 @@ fn number(bytes: &[u8], at: usize) -> u32 {
 }
 
 /// Liest die Namen aller Einträge, die dieses Plugin selbst mitbringt. Änderungen an fremden Einträgen zählen nicht.
-fn read_plugin(file: &Path) -> std::io::Result<Index> {
+fn read_plugin(file: &Path, is_game: bool) -> std::io::Result<Index> {
     let mut input = BufReader::with_capacity(64 * 1024, File::open(file)?);
     let length = input.get_ref().metadata()?.len();
     let mut head = [0u8; 24];
@@ -137,7 +138,7 @@ fn read_plugin(file: &Path) -> std::io::Result<Index> {
         place += 24;
         let size = u64::from(number(&head, 4));
         if &head[..4] == b"GRUP" {
-            let skipped = number(&head, 12) == 0 && SKIPPED.iter().any(|kind| kind[..] == head[8..12]);
+            let skipped = is_game && number(&head, 12) == 0 && SKIPPED.iter().any(|kind| kind[..] == head[8..12]);
             if skipped {
                 let rest = size.saturating_sub(24);
                 input.seek_relative(rest as i64)?;

@@ -39,13 +39,13 @@ internal sealed record GameRecord(string Kind, uint Id, ushort Version, string N
     }
 }
 
-/// <summary>Die Gegenstände, Weltobjekte, Verzauberungen und Werkbänke aus Skyrim.esm nach ihrem Namen im Creation Kit. Die Datei wird nur gelesen.</summary>
+/// <summary>Die Gegenstände, Weltobjekte, Verzauberungen, Werkbänke, Böden und Klimate aus Skyrim.esm nach ihrem Namen im Creation Kit. Die Datei wird nur gelesen.</summary>
 internal sealed class GameRecords
 {
     public const string FileName = "Skyrim.esm";
 
     private static readonly HashSet<string> Kinds = ["WEAP", "ARMO", "AMMO", "ALCH", "INGR", "BOOK", "MISC", "SLGM", "ENCH", "KYWD", "COBJ",
-        "STAT", "MSTT", "ACTI", "CONT", "FURN", "DOOR", "FLOR", "LIGH", "ARMA"];
+        "STAT", "MSTT", "ACTI", "CONT", "FURN", "DOOR", "FLOR", "LIGH", "ARMA", "TREE", "LTEX", "WATR", "CLMT", "MUSC"];
 
     private readonly Dictionary<string, GameRecord> _byName = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<uint, GameRecord> _byId = [];
@@ -54,7 +54,7 @@ internal sealed class GameRecords
     {
         if (!File.Exists(file))
         {
-            throw new InvalidDataException($"{FileName} fehlt im Spielordner. Ohne sie kann NordCore keine eigenen Gegenstände bauen.");
+            throw new InvalidDataException($"{FileName} fehlt im Spielordner. Ohne sie kann NordCore keine eigenen Gegenstände oder Welten bauen.");
         }
 
         using var stream = File.OpenRead(file);

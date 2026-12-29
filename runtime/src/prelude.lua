@@ -2,8 +2,9 @@
 -- request: Aufruf an Papyrus, liefert eine Nummer. read: liest ein weiteres Skript derselben Mod.
 -- find: sucht eine Form über ihren Namen, siehe names.rs.
 -- animations: Ereignis zu jeder eigenen Bewegung, unter ihrem klein geschriebenen Namen.
+-- worlds: eigene Welten unter ihrem klein geschriebenen Namen, unter „1“ das Plugin dieser Mod, unter „2“ die erste Welt.
 -- check_time: bricht ab, wenn das Skript seine Rechenzeit verbraucht hat.
-local request, read, yield, clock_wait, check_time, find, animations = ...
+local request, read, yield, clock_wait, check_time, find, animations, worlds = ...
 
 -- Sonst könnte ein Skript mit pcall in einer Schleife auch das Anhalten abfangen und das Spiel einfrieren.
 for _, name in ipairs({ "pcall", "xpcall" }) do
@@ -107,6 +108,31 @@ end
 
 function stop(actor)
     send_animation(actor, "IdleForceDefaultState")
+end
+
+-- Hin zu einer eigenen Welt, ohne Namen zurück an den Ort davor. Den merkt sich die Markierung „…_Back“ der ersten Welt.
+function travel(name)
+    local plugin, first = worlds["1"], worlds["2"]
+    if not first then
+        error("travel braucht eine eigene Welt in der worlds.json", 2)
+    end
+    local world = first
+    if name ~= nil then
+        world = type(name) == "string" and #name > 1 and worlds[name:lower()]
+        if not world then
+            error("Die Welt „" .. tostring(name) .. "“ steht nicht in der worlds.json dieser Mod", 2)
+        end
+    end
+    local back = form(first .. "_Back", plugin)
+    if not back then
+        error("Das Plugin " .. plugin .. " ist nicht aktiv", 2)
+    end
+    if name == nil then
+        player:MoveTo(back, 0, 0, 0, true)
+    else
+        back:MoveTo(player, 0, 0, 0, true)
+        player:MoveTo(form(world .. "_Start", plugin), 0, 0, 0, true)
+    end
 end
 
 function wait(seconds)

@@ -113,10 +113,12 @@ internal static partial class CustomItems
     }
 
     /// <summary>Baut das Plugin. Dieselbe Datei ergibt mit derselben Skyrim.esm immer dasselbe.</summary>
+    /// <param name="json">Die items.json oder null.</param>
     /// <param name="looks">Baut Modelle und Texturen. Hinterher stehen sie in looks.Files.</param>
-    public static byte[] Build(byte[] json, GameRecords game, ItemLooks looks)
+    /// <param name="worlds">Die worlds.json oder null.</param>
+    public static byte[] Build(byte[]? json, GameRecords game, ItemLooks looks, byte[]? worlds = null)
     {
-        var items = Read(json);
+        var items = json is null ? [] : Read(json);
         var ids = new Dictionary<string, uint>(StringComparer.OrdinalIgnoreCase);
         var used = new HashSet<uint>();
 
@@ -191,7 +193,7 @@ internal static partial class CustomItems
             }
         }
 
-        return Plugin(groups);
+        return Plugin(groups, worlds is null ? null : CustomWorlds.Build(worlds, game, looks.Asset, ids, NewId));
     }
 
     private static List<(string Type, byte[] Data)> Change(Item item, GameRecord template, Dictionary<string, uint> ids, GameRecords game)
@@ -427,15 +429,16 @@ internal static partial class CustomItems
         return [("COCT", Number((uint)parts.Count)), .. parts.OrderBy(part => part.Id).Select(part => ("CNTO", (byte[])[.. Number(part.Id), .. Number((uint)part.Count)]))];
     }
 
-    private static byte[] Plugin(SortedDictionary<string, List<byte[]>> groups)
+    private static byte[] Plugin(SortedDictionary<string, List<byte[]>> groups, (byte[] Group, int Count)? worlds)
     {
-        const uint light = 0x200;
+        // Leichte Plugins haben nur Platz für 4096 Nummern, das reicht für keine Welt.
+        var flags = worlds is null ? 0x200u : 0;
         var header = new byte[12];
         BinaryPrimitives.WriteSingleLittleEndian(header, 1.7f);
-        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(4), (uint)(groups.Count + groups.Values.Sum(records => records.Count)));
-        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(8), FirstId + IdCount);
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(4), (uint)(groups.Count + groups.Values.Sum(records => records.Count) + (worlds?.Count ?? 0)));
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(8), worlds is null ? FirstId + IdCount : 0xFF_FFFF);
         using var file = new MemoryStream();
-        file.Write(Record("TES4", 0, RecordVersion, [("HEDR", header), ("CNAM", Ascii("NordCore")), ("MAST", Ascii(GameRecords.FileName)), ("DATA", new byte[8])], light));
+        file.Write(Record("TES4", 0, RecordVersion, [("HEDR", header), ("CNAM", Ascii("NordCore")), ("MAST", Ascii(GameRecords.FileName)), ("DATA", new byte[8])], flags));
         foreach (var (kind, records) in groups)
         {
             file.Write("GRUP"u8);
@@ -445,10 +448,12 @@ internal static partial class CustomItems
             records.ForEach(record => file.Write(record));
         }
 
+        file.Write(worlds?.Group ?? []);
+
         return file.ToArray();
     }
 
-    private static byte[] Record(string kind, uint id, ushort version, List<(string Type, byte[] Data)> fields, uint flags = 0)
+    internal static byte[] Record(string kind, uint id, ushort version, List<(string Type, byte[] Data)> fields, uint flags = 0)
     {
         using var data = new MemoryStream();
         foreach (var (type, content) in fields)
@@ -471,8 +476,8 @@ internal static partial class CustomItems
 
     private static byte[] Number(uint value) => BitConverter.GetBytes(value);
 
-    private static byte[] Ascii(string text) => [.. Encoding.ASCII.GetBytes(text), 0];
+    internal static byte[] Ascii(string text) => [.. Encoding.ASCII.GetBytes(text), 0];
 
     // Skyrims eigene deutsche Texte sind UTF-8.
-    private static byte[] Utf8(string text) => [.. Encoding.UTF8.GetBytes(text.Replace("\0", "")), 0];
+    internal static byte[] Utf8(string text) => [.. Encoding.UTF8.GetBytes(text.Replace("\0", "")), 0];
 }

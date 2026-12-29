@@ -1,0 +1,11 @@
+{
+  "skmod": 1,
+  "id": "mist-isle",
+  "name": "Mist Isle",
+  "version": "1.0",
+  "author": "NordCore",
+  "description": "Eine eigene kleine Insel mit Berg, Wald und Bucht. Eine Taste bringt dich hin und wieder zurück.",
+  "settings": {
+    "key": { "value": "O", "name": "Hin und zurück", "key": true }
+  }
+}

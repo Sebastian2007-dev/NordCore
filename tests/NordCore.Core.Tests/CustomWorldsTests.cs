@@ -1,0 +1,274 @@
+using System.Buffers.Binary;
+using System.IO.Compression;
+using System.Text;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using static NordCore.Core.Tests.ModTestFiles;
+
+namespace NordCore.Core.Tests;
+
+public sealed class CustomWorldsTests : IDisposable
+{
+    private readonly string _temp = Directory.CreateTempSubdirectory("nordcore-").FullName;
+
+    public void Dispose() => Directory.Delete(_temp, recursive: true);
+
+    private static byte[] Field(string type, byte[] data) => [.. Encoding.ASCII.GetBytes(type), .. BitConverter.GetBytes((ushort)data.Length), .. data];
+
+    private static byte[] Group(string kind, params (uint Id, string Name)[] records)
+    {
+        var data = records.SelectMany(record => Field("EDID", [.. Encoding.ASCII.GetBytes(record.Name), 0]) is var name
+            ? (byte[])[.. Encoding.ASCII.GetBytes(kind), .. BitConverter.GetBytes(name.Length), .. new byte[4], .. BitConverter.GetBytes(record.Id), .. new byte[4], 44, 0, 0, 0, .. name] : []).ToArray();
+        return [.. "GRUP"u8, .. BitConverter.GetBytes(24 + data.Length), .. Encoding.ASCII.GetBytes(kind), .. new byte[12], .. data];
+    }
+
+    private GameRecords Game()
+    {
+        var file = Path.Combine(_temp, GameRecords.FileName);
+        File.WriteAllBytes(file, [.. Plugin(true), .. Group("LTEX", (0x101, "LFieldGrass01"), (0x102, "LRocks01"), (0x103, "LCoastBeach01"), (0x104, "LSnow01"), (0x105, "LDirtPath01")),
+            .. Group("TREE", (0x201, "TreePineForest01"), (0x202, "TreePineForest02")), .. Group("STAT", (0x301, "Rock")), .. Group("KYWD", (0x302, "Keyword")),
+            .. Group("WATR", (0x18, "DefaultWater")), .. Group("CLMT", (0x812, "SkyrimClimate")), .. Group("MUSC", (0x401, "MUSExploreForestPine"))]);
+        return new GameRecords(file);
+    }
+
+    private static byte[] Png(BitmapSource image)
+    {
+        var encoder = new PngBitmapEncoder { Frames = { BitmapFrame.Create(image) } };
+        using var stream = new MemoryStream();
+        encoder.Save(stream);
+        return stream.ToArray();
+    }
+
+    private static byte[] Gray(int width, int height, Func<int, int, byte> level) => Png(BitmapSource.Create(width, height, 96, 96, PixelFormats.Gray8, null,
+        Enumerable.Range(0, width * height).Select(at => level(at % width, at / width)).ToArray(), width));
+
+    private static byte[] Fine(int width, int height, Func<int, int, ushort> level) => Png(BitmapSource.Create(width, height, 96, 96, PixelFormats.Gray16, null,
+        Enumerable.Range(0, width * height).Select(at => level(at % width, at / width)).ToArray(), width * 2));
+
+    private static byte[] Colors(int width, int height, Func<int, int, uint> color) => Png(BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgr32, null,
+        Enumerable.Range(0, width * height).Select(at => color(at % width, at / width)).ToArray(), width * 4));
+
+    private byte[] Build(string worlds, params (string Name, byte[] Data)[] assets)
+    {
+        var folder = Path.Combine(_temp, "mod");
+        foreach (var (name, data) in assets)
+        {
+            var file = Path.Combine(folder, SkMod.AssetsOf("demo"), name);
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllBytes(file, data);
+        }
+
+        var game = Game();
+        return CustomItems.Build(null, game, new ItemLooks("demo", folder, game, new GameArchives("")), Text(worlds));
+    }
+
+    private sealed record Entry(string Kind, uint Id, uint Flags, Dictionary<string, List<byte[]>> Fields, string Groups);
+
+    /// <summary>Liest das Plugin unabhängig vom Schreiber und prüft dabei Längen, Zählung und Verschachtelung.</summary>
+    private static List<Entry> ReadBuilt(byte[] plugin)
+    {
+        uint Number(int offset) => BinaryPrimitives.ReadUInt32LittleEndian(plugin.AsSpan(offset));
+        var entries = new List<Entry>();
+        var count = 0;
+        void Walk(int offset, int end, string groups)
+        {
+            while (offset < end)
+            {
+                var (kind, size) = (Encoding.ASCII.GetString(plugin, offset, 4), (int)Number(offset + 4));
+                count++;
+                if (kind == "GRUP")
+                {
+                    Walk(offset + 24, offset + size, $"{groups}/{Number(offset + 12)}");
+                    offset += size;
+                    continue;
+                }
+
+                var data = plugin[(offset + 24)..(offset + 24 + size)];
+                var flags = Number(offset + 8);
+                if ((flags & 0x40000) != 0)
+                {
+                    using var unpacked = new MemoryStream();
+                    new ZLibStream(new MemoryStream(data, 4, data.Length - 4), CompressionMode.Decompress).CopyTo(unpacked);
+                    Assert.Equal(BitConverter.ToInt32(data), unpacked.Length);
+                    data = unpacked.ToArray();
+                }
+
+                var fields = new GameRecord(kind, 0, 44, "", data).Fields().GroupBy(field => field.Type).ToDictionary(group => group.Key, group => group.Select(field => field.Data).ToList());
+                entries.Add(new Entry(kind, Number(offset + 12), flags, fields, groups));
+                offset += 24 + size;
+            }
+
+            Assert.Equal(end, offset);
+        }
+
+        var start = 24 + (int)Number(4);
+        Assert.Equal(0u, Number(8));
+        Walk(start, plugin.Length, "");
+        Assert.Equal(count, (int)Number(24 + 6 + 4));
+        Assert.Equal(entries.Count, entries.Select(entry => entry.Id).Distinct().Count());
+        Assert.All(entries, entry => Assert.Equal(1u, entry.Id >> 24));
+        return entries;
+    }
+
+    private static float Real(byte[] data, int index) => BitConverter.ToSingle(data, index * 4);
+
+    /// <summary>Die Höhen einer Zelle in Einheiten, so wie Skyrim sie ausrechnet.</summary>
+    private static float[,] Heights(Entry land)
+    {
+        var data = land.Fields["VHGT"][0];
+        var result = new float[33, 33];
+        var row = BitConverter.ToSingle(data) * 8;
+        for (var y = 0; y < 33; y++)
+        {
+            row += (sbyte)data[4 + y * 33] * 8;
+            var height = row;
+            for (var x = 0; x < 33; x++)
+            {
+                height += x > 0 ? (sbyte)data[4 + y * 33 + x] * 8 : 0;
+                result[x, y] = height;
+            }
+        }
+
+        return result;
+    }
+
+    private static Dictionary<(int X, int Y), (Entry Cell, Entry Land, List<Entry> Things)> Cells(List<Entry> entries)
+    {
+        var cells = new Dictionary<(int, int), (Entry, Entry, List<Entry>)>();
+        foreach (var (index, cell) in entries.Index().Where(entry => entry.Item is { Kind: "CELL", Flags: 0 }))
+        {
+            Assert.Equal("LAND", entries[index + 1].Kind);
+            cells.Add((BitConverter.ToInt32(cell.Fields["XCLC"][0]), BitConverter.ToInt32(cell.Fields["XCLC"][0], 4)),
+                (cell, entries[index + 1], entries.Skip(index + 2).TakeWhile(entry => entry.Kind == "REFR").ToList()));
+        }
+
+        return cells;
+    }
+
+    [Fact]
+    public void Aus_dem_Bild_wird_zusammenhaengendes_Land()
+    {
+        // 97 Punkte sind genau drei Zellen. Nach Osten steigt es an, oben im Bild liegt eine hohe Kante.
+        var entries = ReadBuilt(Build("""[ { "id": "Isle", "name": "Insel", "map": "a.png", "height": 8000, "water": 25.5 } ]""", ("a.png", Fine(97, 97, (x, y) => (ushort)(y == 0 ? 65535 : x * 200)))));
+        var world = entries[0];
+        Assert.Equal("Insel\0", Encoding.UTF8.GetString(world.Fields["FULL"][0]));
+        Assert.Equal(800, Real(world.Fields["DNAM"][0], 1), 0.1);
+        Assert.Equal((-4096f, -4096f, 8192f, 8192f), (Real(world.Fields["NAM0"][0], 0), Real(world.Fields["NAM0"][0], 1), Real(world.Fields["NAM9"][0], 0), Real(world.Fields["NAM9"][0], 1)));
+        var cells = Cells(entries);
+        Assert.Equal(9, cells.Count);
+        var heights = cells.ToDictionary(cell => cell.Key, cell => Heights(cell.Value.Land));
+        foreach (var ((x, y), own) in heights)
+        {
+            Assert.Equal("/0/1/4/5", cells[(x, y)].Cell.Groups);
+            Assert.Equal("/0/1/4/5/6/9", cells[(x, y)].Land.Groups);
+            for (var i = 0; i < 33; i++)
+            {
+                Assert.Equal(own[32, i], heights.TryGetValue((x + 1, y), out var east) ? east[0, i] : own[32, i]);
+                Assert.Equal(own[i, 32], heights.TryGetValue((x, y + 1), out var north) ? north[i, 0] : own[i, 32]);
+            }
+        }
+
+        Assert.Equal(0, heights[(-1, -1)][0, 0]);
+        Assert.Equal(96 * 200 / 65535.0 * 8000, heights[(1, -1)][32, 0], 8.0);
+        // Die Kante im Norden ist auf das begrenzt, was Skyrim speichern kann.
+        Assert.Equal(heights[(-1, 1)][0, 31] + 120 * 8, heights[(-1, 1)][0, 32]);
+        var normal = cells[(0, 0)].Land.Fields["VNML"][0];
+        Assert.True((sbyte)normal[0] < 0 && normal[1] == 0 && normal[2] > 100);
+    }
+
+    [Fact]
+    public void Boden_richtet_sich_nach_Hang_Wasser_und_gemalten_Farben()
+    {
+        // Links tief, rechts hoch, dazwischen eine Wand. Unten ist ein Weg gemalt, halb so groß wie die Karte.
+        var entries = ReadBuilt(Build("""
+            [ { "id": "Isle", "name": "Insel", "map": "a.png", "height": 4000, "water": 50, "snow": 200, "paint": { "image": "b.png", "colors": { "#FF0000": "LDirtPath01" } } } ]
+            """, ("a.png", Fine(33, 33, (x, _) => (ushort)(x < 14 ? 10_000 : x > 18 ? 65535 : 10_000 + (x - 13) * 9000))), ("b.png", Colors(16, 16, (_, y) => y == 15 ? 0xFFFA0505u : 0xFFFFFFFFu))));
+        var land = Cells(entries)[(0, 0)].Land;
+        Assert.Equal(4, land.Fields["BTXT"].Count);
+        var cover = new Dictionary<(uint Ground, int X, int Y), float>();
+        foreach (var (head, points) in land.Fields["ATXT"].Zip(land.Fields["VTXT"]))
+        {
+            for (var at = 0; at < points.Length; at += 8)
+            {
+                var place = BitConverter.ToUInt16(points, at);
+                cover[(BitConverter.ToUInt32(head), head[4] % 2 * 16 + place % 17, head[4] / 2 * 16 + place / 17)] = BitConverter.ToSingle(points, at + 4);
+            }
+        }
+
+        Assert.Equal(1, cover[(0x103, 3, 20)]);
+        Assert.Equal(1, cover[(0x104, 30, 20)]);
+        Assert.Equal(1, cover[(0x102, 16, 20)]);
+        Assert.DoesNotContain((0x102u, 30, 20), cover.Keys);
+        Assert.Equal((1f, false), (cover[(0x105, 20, 0)], cover.ContainsKey((0x105, 20, 10))));
+    }
+
+    [Fact]
+    public void Pflanzen_und_Objekte_stehen_auf_dem_Boden()
+    {
+        const string json = """
+            [ { "id": "Isle", "name": "Insel", "map": "a.png", "height": 2550, "water": 50, "start": [10, 20],
+                "plants": [ { "what": ["TreePineForest01", "TreePineForest02"], "count": 40 } ],
+                "objects": [ { "what": "Rock", "at": [60, 0], "turn": 90, "scale": 2, "raise": 5 } ] } ]
+            """;
+        // Die linke Hälfte liegt unter Wasser.
+        var map = Gray(65, 65, (x, _) => (byte)(x < 32 ? 0 : 100));
+        var plugin = Build(json, ("a.png", map));
+        Assert.Equal(plugin, Build(json));
+        var entries = ReadBuilt(plugin);
+        var things = Cells(entries).SelectMany(cell => cell.Value.Things.Select(thing => (cell.Key, Thing: thing, Place: thing.Fields["DATA"][0]))).ToList();
+        Assert.Equal(41, things.Count);
+        Assert.All(things, thing => Assert.Equal(thing.Key, ((int)MathF.Floor(Real(thing.Place, 0) / 4096), Math.Min(0, (int)MathF.Floor(Real(thing.Place, 1) / 4096)))));
+        var rock = Assert.Single(things, thing => BitConverter.ToUInt32(thing.Thing.Fields["NAME"][0]) == 0x301);
+        // Der Punkt oben im Bild liegt im Norden.
+        Assert.Equal(((60 - 32) * 128f, 32 * 128f, 1005f), (Real(rock.Place, 0), Real(rock.Place, 1), Real(rock.Place, 2)));
+        Assert.Equal((MathF.PI / 2, 2f), (Real(rock.Place, 5), Real(rock.Thing.Fields["XSCL"][0], 0)));
+        Assert.All(things.Where(thing => thing != rock), thing => Assert.True(Real(thing.Place, 0) >= 0 && Real(thing.Place, 2) > 500));
+
+        var markers = entries.Where(entry => entry.Fields.ContainsKey("EDID") && entry.Kind == "REFR").ToList();
+        Assert.Equal(["Isle_Start\0", "Isle_Back\0"], markers.Select(marker => Encoding.ASCII.GetString(marker.Fields["EDID"][0])));
+        Assert.All(markers, marker => Assert.Equal((0x400u, "/0/1/6/8", 0x34u), (marker.Flags, marker.Groups, BitConverter.ToUInt32(marker.Fields["NAME"][0]))));
+        // Unter Wasser käme man nicht gern an, deshalb liegt der Start an der Oberfläche.
+        Assert.Equal(500 + 32, Real(markers[0].Fields["DATA"][0], 2), 0.1);
+    }
+
+    [Theory]
+    [InlineData("""{ "id": "Isle", "name": "A" }""", "„map“ fehlt")]
+    [InlineData("""{ "id": "Isle", "name": "A", "map": "a.png", "hight": 1 }""", "„hight“ gibt es nicht")]
+    [InlineData("""{ "id": "Isle", "name": "A", "map": "b.png" }""", "assets/b.png fehlt")]
+    [InlineData("""{ "id": "Isle", "name": "A", "map": "a.png", "height": "hoch" }""", "zwischen 0 und 60000")]
+    [InlineData("""{ "id": "Isle", "name": "A", "map": "a.png", "ground": { "flat": "LSnow0" } }""", "Meintest du „LSnow01“?")]
+    [InlineData("""{ "id": "Isle", "name": "A", "map": "a.png", "ground": { "flat": "Rock" } }""", "ist etwas anderes")]
+    [InlineData("""{ "id": "Isle", "name": "A", "map": "a.png", "paint": "a.png" }""", "„paint“ braucht ein Bild und Farben")]
+    [InlineData("""{ "id": "Isle", "name": "A", "map": "a.png", "start": [500, 1] }""", "außerhalb des Bildes")]
+    [InlineData("""{ "id": "Isle", "name": "A", "map": "a.png", "objects": [ { "what": "Keyword", "at": [1, 1] } ] }""", "lässt sich nicht in die Welt stellen")]
+    [InlineData("""{ "id": "Isle", "name": "A", "map": "a.png", "objects": [ { "what": "Rock" } ] }""", "fehlt „at“")]
+    [InlineData("""{ "id": "Isle", "name": "A", "map": "a.png", "plants": [ { "count": 5 } ] }""", "nennt „what“")]
+    public void Fehler_werden_erklaert(string world, string expected) =>
+        Assert.Contains(expected, Assert.Throws<InvalidDataException>(() => Build($"[ {world} ]", ("a.png", Gray(40, 40, (_, _) => 9)))).Message);
+
+    /// <summary>Importiert das Beispiel mit dem installierten Skyrim, falls NORDCORE_GAME auf seinen Ordner zeigt.</summary>
+    [Fact]
+    public void Beispiel_passt_zum_installierten_Spiel()
+    {
+        if (Environment.GetEnvironmentVariable("NORDCORE_GAME") is not { Length: > 0 } folder)
+        {
+            return;
+        }
+
+        using var archive = ModArchive.Open(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../examples/MistIsle.skmod")));
+        var library = new ModLibrary(Path.Combine(_temp, "mods")) { GameData = Path.Combine(folder, "Data") };
+        var mod = library.Import(archive, ModAnalysis.Of(archive));
+        var entries = ReadBuilt(File.ReadAllBytes(library.FileOf(mod, "mist-isle.esp")));
+        Assert.Equal(64, entries.Count(entry => entry.Kind == "LAND"));
+        Assert.True(entries.Count(entry => entry.Kind == "REFR") > 400);
+        if (Environment.GetEnvironmentVariable("NORDCORE_OUT") is { Length: > 0 } output)
+        {
+            foreach (var file in mod.Files)
+            {
+                var target = Path.Combine(output + "-world", file);
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.Copy(library.FileOf(mod, file), target, true);
+            }
+        }
+    }
+}

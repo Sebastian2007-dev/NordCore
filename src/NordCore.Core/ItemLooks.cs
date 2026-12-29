@@ -30,7 +30,10 @@ internal sealed partial class ItemLooks(string package, string folder, GameRecor
 
     private static string PathOf(byte[] data) => Encoding.Latin1.GetString(data).TrimEnd('\0');
 
-    private byte[] Asset(CustomItems.Item item, string key, string name)
+    private byte[] Asset(CustomItems.Item item, string key, string name) => Asset(name) ?? throw CustomItems.Problem(item.Id, $"„{key}“: Die Datei assets/{name} fehlt.");
+
+    /// <summary>Eine Datei aus dem Ordner „assets“ der Mod oder null.</summary>
+    public byte[]? Asset(string name)
     {
         string path;
         try
@@ -43,7 +46,7 @@ internal sealed partial class ItemLooks(string package, string folder, GameRecor
         }
 
         var file = Path.Combine(folder, SafePath.Normalize(SkMod.AssetsOf(package)), path);
-        return path.Length > 0 && File.Exists(file) ? File.ReadAllBytes(file) : throw CustomItems.Problem(item.Id, $"„{key}“: Die Datei assets/{name} fehlt.");
+        return path.Length > 0 && File.Exists(file) ? File.ReadAllBytes(file) : null;
     }
 
     /// <param name="model">Wie im Plugin, also unter „meshes“.</param>

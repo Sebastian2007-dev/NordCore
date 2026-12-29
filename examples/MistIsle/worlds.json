@@ -1,0 +1,21 @@
+[
+  {
+    "id": "MistIsle",
+    "name": "Nebelinsel",
+    "map": "isle.png",
+    "height": 4500,
+    "water": 50,
+    "snow": 165,
+    "ground": { "flat": "LFieldGrass01" },
+    "paint": { "image": "paths.png", "colors": { "#FF0000": "LDirtPath01" } },
+    "start": [128, 128],
+    "plants": [
+      { "what": ["TreePineForest01", "TreePineForest02", "TreePineForest03", "TreePineForest04"], "count": 350 },
+      { "what": ["TreeFloraMountainFlower01Blue", "TreeFloraMountainFlower01Red", "TreeFloraLavender01"], "count": 150 }
+    ],
+    "objects": [
+      { "what": "Campfire01Burning", "at": [131, 122] },
+      { "what": "CommonBench01", "at": [128, 121], "turn": 90 }
+    ]
+  }
+]

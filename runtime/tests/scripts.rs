@@ -545,6 +545,27 @@ fn moves_have_own_and_original_names() {
     setup.assert_running();
 }
 
+#[test]
+fn travel_leads_to_own_worlds_and_back() {
+    let worlds = r#"[{"id":"Isle","map":"a.png"},{"id":"Cave","map":"b.png"}]"#;
+    let mut setup = Setup::new("travel", &[("a/mod.json", r#"{"skmod":1,"id":"a","name":"A"}"#), ("a/worlds.json", worlds),
+        ("a/main.lua", r#"travel("cave") travel() print(pcall(travel, "Berg")) print(pcall(travel, "1"))"#)]);
+    setup.host.start();
+    for _ in 0..3 {
+        for _ in 0..2 {
+            if setup.game.calls.borrow().last().is_some_and(|call| call.2.is_some()) {
+                setup.answer(Value::Form(0x0200_0801));
+            }
+        }
+    }
+    setup.assert_running();
+    let calls = setup.game.calls.borrow();
+    let moves: Vec<_> = calls.iter().filter(|call| call.0.ends_with(".MoveTo")).map(|call| (call.0.as_str(), call.1[0].clone())).collect();
+    assert_eq!([("2000801.MoveTo", Value::Form(PLAYER)), ("14.MoveTo", Value::Form(0x0200_0801)), ("14.MoveTo", Value::Form(0x0200_0801))], moves[..]);
+    assert!(setup.printed().iter().all(|line| line.starts_with("false") && line.contains("steht nicht in der worlds.json")), "{:?}", setup.printed());
+    assert_eq!(2, setup.printed().len());
+}
+
 /// Jeder Bildeffekt der Anleitung und der mitgelieferten Mod lässt sich übersetzen.
 #[test]
 fn documented_effects_work() {

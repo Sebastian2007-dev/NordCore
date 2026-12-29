@@ -295,12 +295,13 @@ public sealed class ModLibrary
 
     private IEnumerable<string> BuildItems(string files, string package)
     {
-        var source = Path.Combine(files, SafePath.Normalize(SkMod.ItemsOf(package)));
-        if (File.Exists(source))
+        byte[]? Content(string target) => Path.Combine(files, SafePath.Normalize(target)) is var file && File.Exists(file) ? File.ReadAllBytes(file) : null;
+        var (items, worlds) = (Content(SkMod.ItemsOf(package)), Content(SkMod.WorldsOf(package)));
+        if (items is not null || worlds is not null)
         {
             var game = new GameRecords(Path.Combine(GameData ?? "", GameRecords.FileName));
             var looks = new ItemLooks(package, files, game, new GameArchives(GameData ?? ""));
-            File.WriteAllBytes(Path.Combine(files, CustomItems.PluginOf(package)), CustomItems.Build(File.ReadAllBytes(source), game, looks));
+            File.WriteAllBytes(Path.Combine(files, CustomItems.PluginOf(package)), CustomItems.Build(items, game, looks, worlds));
             yield return CustomItems.PluginOf(package);
             foreach (var (file, content) in looks.Files)
             {

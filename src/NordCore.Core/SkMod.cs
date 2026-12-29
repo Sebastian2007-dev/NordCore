@@ -143,24 +143,29 @@ public static class SkMod
 
         if (files.All(file => file.Source.Equals(Manifest, StringComparison.OrdinalIgnoreCase) || file.Source.Equals(Icon, StringComparison.OrdinalIgnoreCase)))
         {
-            return Refuse("Die Mod ist leer. Dateien für Skyrim gehören in den Ordner „data“, Skripte in „scripts“, Bildeffekte in „effects“, eigene Gegenstände in die items.json, eigene Bewegungen in die animations.json, ein eigener Renderer in „renderer“.");
+            return Refuse("Die Mod ist leer. Dateien für Skyrim gehören in den Ordner „data“, Skripte in „scripts“, Bildeffekte in „effects“, eigene Gegenstände in die items.json, eigene Bewegungen in die animations.json, eigene Welten in die worlds.json, ein eigener Renderer in „renderer“.");
         }
 
-        if (files.Find(file => file.Source.Equals(CustomItems.FileName, StringComparison.OrdinalIgnoreCase)) is { } items)
+        foreach (var (list, check) in new (string, Action<byte[]>)[] { (CustomItems.FileName, CustomItems.Check), (CustomWorlds.FileName, CustomWorlds.Check) })
         {
+            if (files.Find(file => file.Source.Equals(list, StringComparison.OrdinalIgnoreCase)) is not { } items)
+            {
+                continue;
+            }
+
             if (items.Size > MaxManifest)
             {
-                return Refuse($"Die {CustomItems.FileName} ist zu groß.");
+                return Refuse($"Die {list} ist zu groß.");
             }
 
             if (files.Exists(file => file.Target.Equals(CustomItems.PluginOf(id), StringComparison.OrdinalIgnoreCase)))
             {
-                return Refuse($"Die Datei data/{CustomItems.PluginOf(id)} ist im Weg. So heißt schon das Plugin, das NordCore aus der {CustomItems.FileName} baut.");
+                return Refuse($"Die Datei data/{CustomItems.PluginOf(id)} ist im Weg. So heißt schon das Plugin, das NordCore aus der {list} baut.");
             }
 
             try
             {
-                CustomItems.Check(archive.Read(items.Source));
+                check(archive.Read(items.Source));
             }
             catch (InvalidDataException e)
             {
@@ -218,6 +223,9 @@ public static class SkMod
     /// <summary>Wo die Gegenstände dieser Mod unter Data liegen.</summary>
     internal static string ItemsOf(string id) => $"{Installed}{id}/{CustomItems.FileName}";
 
+    /// <summary>Wo die Welten dieser Mod unter Data liegen.</summary>
+    internal static string WorldsOf(string id) => $"{Installed}{id}/{CustomWorlds.FileName}";
+
     /// <summary>Wo die Bewegungen dieser Mod unter Data liegen.</summary>
     internal static string AnimationsOf(string id) => $"{Installed}{id}/{CustomAnimations.FileName}";
 
@@ -261,6 +269,7 @@ public static class SkMod
         return path.Equals(Manifest, StringComparison.OrdinalIgnoreCase) ? $"{Installed}{id}/{Manifest}"
             : path.Equals(Icon, StringComparison.OrdinalIgnoreCase) ? $"{Installed}{id}/{Icon}"
             : path.Equals(CustomItems.FileName, StringComparison.OrdinalIgnoreCase) ? ItemsOf(id)
+            : path.Equals(CustomWorlds.FileName, StringComparison.OrdinalIgnoreCase) ? WorldsOf(id)
             : path.Equals(CustomAnimations.FileName, StringComparison.OrdinalIgnoreCase) ? AnimationsOf(id) : null;
     }
 
@@ -307,13 +316,14 @@ public static class SkMod
                 }
 
                 // Das gebaute Plugin enthält Teile von Skyrim. Weitergegeben wird nur die Beschreibung, daraus entsteht es überall neu.
-                var built = mod.Package is { } info && mod.Files.Contains(ItemsOf(info.Id), StringComparer.OrdinalIgnoreCase) ? CustomItems.PluginOf(info.Id) : null;
+                var built = mod.Package is { } info && mod.Files.Any(file => file.Equals(ItemsOf(info.Id), StringComparison.OrdinalIgnoreCase) || file.Equals(WorldsOf(info.Id), StringComparison.OrdinalIgnoreCase)) ? CustomItems.PluginOf(info.Id) : null;
                 foreach (var file in mod.Files.Where(file => !file.Equals(built, StringComparison.OrdinalIgnoreCase) && !IsBuilt(file)))
                 {
                     var path = mod.IsRenderer && file.StartsWith(Skse.GameFolderPrefix, StringComparison.OrdinalIgnoreCase) ? Renderer.Folder + file[Skse.GameFolderPrefix.Length..]
                         : own is null || !file.StartsWith(own, StringComparison.OrdinalIgnoreCase) ? DataFolder + file
                         : file[own.Length..] is var name && (name.Equals(Manifest, StringComparison.OrdinalIgnoreCase) || name.Equals(Icon, StringComparison.OrdinalIgnoreCase)
                             || name.Equals(CustomItems.FileName, StringComparison.OrdinalIgnoreCase)
+                            || name.Equals(CustomWorlds.FileName, StringComparison.OrdinalIgnoreCase)
                             || name.Equals(CustomAnimations.FileName, StringComparison.OrdinalIgnoreCase) || name.StartsWith(AssetFolder, StringComparison.OrdinalIgnoreCase)
                             || name.EndsWith(EffectType, StringComparison.OrdinalIgnoreCase))
                             ? name : ScriptFolder + name;
