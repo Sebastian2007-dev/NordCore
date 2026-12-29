@@ -291,6 +291,10 @@ public sealed class ModManager
     /// <summary>Ob NordCore in dieser Spielversion Skripte aus .skmod-Mods ausführen kann.</summary>
     public bool CanRunScripts => _runtime?.Fits(GameVersion) == true;
 
+    /// <summary>Der eigene Spielteil, den NordCore beim Start selbst ins Spiel bringt. Null, wenn SKSE das übernimmt oder keine aktive Mod ihn braucht.</summary>
+    public string? RuntimeToStart => ActiveSkse is null && CanRunScripts && Mods.Any(entry => entry.Enabled && SkMod.HasScripts(entry.Mod.Files))
+        ? Path.GetFullPath(Path.Combine(_deployer.DataFolder, ScriptRuntime.Target)) : null;
+
     // SKSE sucht nur direkt in diesem Ordner.
     private static bool IsSksePlugin(string target) => target.Count(c => c == '/') == 2 && Skse.IsNeededBy([target]);
 

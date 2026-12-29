@@ -4,7 +4,7 @@ Eine `.skmod` ist eine Mod in einer einzigen Datei. Wer sie bekommt, macht einen
 
 Hinein darf alles, was Skyrim-Mods heute können: Plugins, Texturen, Modelle, Papyrus-Skripte und SKSE-Erweiterungen. Dazu kommen einfache Skripte in der Sprache [Lua](https://www.lua.org/manual/5.4/), die NordCore im Spiel ausführt. Dafür brauchst du kein Creation Kit und musst nichts kompilieren.
 
-> **Stand:** Skripte brauchen SKSE und Skyrim **1.7.104** oder neuer. Geprüft ist nur 1.7.104 von Steam. Nach einem Update von Skyrim schaut NordCore beim Start nach, ob es sich noch zurechtfindet, und sagt es sonst im Spielbericht. Dafür braucht es die passende Address Library. Mods ohne Skripte laufen mit jeder Version. Der Spielteil ist neu und noch wenig im echten Spiel erprobt.
+> **Stand:** Skripte brauchen Skyrim **1.7.104** oder neuer, aber kein SKSE. Dafür musst du das Spiel mit NordCore starten. Geprüft ist nur 1.7.104 von Steam. Nach einem Update von Skyrim schaut NordCore beim Start nach, ob es sich noch zurechtfindet, und sagt es sonst im Spielbericht. Dafür braucht es die passende Address Library. Mods ohne Skripte laufen mit jeder Version. Der Spielteil ist neu und noch wenig im echten Spiel erprobt.
 
 **Inhalt:** [Deine erste Mod](#deine-erste-mod) · [Aufbau](#aufbau) · [mod.json](#modjson) · [Eigene Gegenstände](#eigene-gegenstände) · [Eigene Bewegungen](#eigene-bewegungen) · [Skripte](#skripte) · [Ereignisse](#auf-etwas-reagieren) · [Namen](#dinge-beim-namen-nennen) · [Papyrus](#alles-aus-papyrus-benutzen) · [Rezepte](#rezepte) · [Fehler finden](#fehler-finden) · [Mit anderen Mods vertragen](#mit-anderen-mods-vertragen) · [Grenzen](#grenzen)
 
@@ -79,7 +79,7 @@ Eine vorhandene Mod wandelst du im Fenster „Mods“ mit **Als .skmod speichern
   "version": "1.0",
   "author": "Dein Name",
   "description": "Kopfgeld für besiegte Gegner.",
-  "needs": ["skse"],
+  "needs": ["SkyUI_SE.esp"],
   "settings": { "gold": 10, "gold_per_level": 2 }
 }
 ```
@@ -413,7 +413,7 @@ Zeiten sind Sekunden in Echtzeit, nicht in Spielzeit, und mindestens 0,1. Aus Lu
 
 ### Alles aus Papyrus benutzen
 
-Papyrus ist Skyrims eigene Skriptsprache. **Jede ihrer Funktionen kannst du direkt aufrufen**, auch die von SKSE und anderen installierten Mods. Nachschlagen kannst du sie im [Wiki zum Creation Kit](https://ck.uesp.net/wiki/Category:Papyrus).
+Papyrus ist Skyrims eigene Skriptsprache. **Jede ihrer Funktionen kannst du direkt aufrufen**, auch die von anderen installierten Mods. Funktionen, die erst SKSE mitbringt, gibt es nur mit SKSE. Trage dann `"skse"` bei `needs` ein. Nachschlagen kannst du sie im [Wiki zum Creation Kit](https://ck.uesp.net/wiki/Category:Papyrus).
 
 Gehört die Funktion zu einer Figur oder einem Gegenstand, schreibst du einen Doppelpunkt:
 

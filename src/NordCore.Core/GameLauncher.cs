@@ -37,7 +37,8 @@ public static class GameLauncher
     public static bool IsLauncherOpen() => IsRunning("SkyrimSELauncher");
 
     /// <summary>Liefert null bei Erfolg, sonst eine verständliche Fehlermeldung.</summary>
-    public static string? Start(GameInstallation game, bool withSkse = false)
+    /// <param name="runtime">Der eigene Spielteil, wenn NordCore ihn ohne SKSE ins Spiel bringen soll.</param>
+    public static string? Start(GameInstallation game, bool withSkse = false, string? runtime = null)
     {
         // Der Ordner kann sich seit der Erkennung geändert haben.
         if (GameInstallation.Inspect(game.Folder, out var error) is null)
@@ -49,7 +50,12 @@ public static class GameLauncher
             game,
             steamRunning: IsRunning("steam"),
             hasSettings: GraphicsSettings.Exist(GraphicsSettings.SettingsFolder(game.Store)),
-            withSkse);
+            withSkse, runtime);
+        if (startInfo.Environment.ContainsKey(RuntimeStarter.Marker))
+        {
+            return RuntimeStarter.Start(startInfo, runtime!);
+        }
+
         try
         {
             using var process = Process.Start(startInfo);
@@ -68,10 +74,11 @@ public static class GameLauncher
     /// weil die Steam-Version ohne Steam nicht läuft. Fehlen die INI-Dateien des Spiels,
     /// legt der Bethesda-Launcher sie an. Vorher bringt SteamClient Steam in Gang, dann ist das nur noch der Ersatzweg.
     /// </summary>
-    public static ProcessStartInfo CreateStartInfo(GameInstallation game, bool steamRunning, bool hasSettings, bool withSkse = false)
+    public static ProcessStartInfo CreateStartInfo(GameInstallation game, bool steamRunning, bool hasSettings, bool withSkse = false, string? runtime = null)
     {
         withSkse &= hasSettings;
-        if (game.Store == GameStore.Steam && !withSkse && (!steamRunning || !hasSettings))
+        var withRuntime = hasSettings && !withSkse && runtime is not null;
+        if (game.Store == GameStore.Steam && !withSkse && !withRuntime && (!steamRunning || !hasSettings))
         {
             return new ProcessStartInfo($"steam://rungameid/{GameScanner.SteamAppId}") { UseShellExecute = true };
         }
@@ -88,6 +95,11 @@ public static class GameLauncher
             // Ohne App-ID beendet sich das Spiel und Steam öffnet stattdessen den Bethesda-Launcher.
             startInfo.Environment["SteamAppId"] = GameScanner.SteamAppId;
             startInfo.Environment["SteamGameId"] = GameScanner.SteamAppId;
+        }
+
+        if (withRuntime)
+        {
+            startInfo.Environment[RuntimeStarter.Marker] = "1";
         }
 
         return startInfo;

@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace NordCore.Core.Tests;
 
 public class GameStartTests
@@ -66,6 +68,41 @@ public class GameStartTests
     {
         var info = GameLauncher.CreateStartInfo(new GameInstallation(@"C:\Spiel", store, null), steamRunning: false, hasSettings, withSkse: true);
         Assert.Equal(Path.Combine(@"C:\Spiel", expected), info.FileName);
+    }
+
+    [Theory]
+    [InlineData(GameStore.Steam, true, false, "SkyrimSE.exe", true)]
+    [InlineData(GameStore.Gog, true, false, "SkyrimSE.exe", true)]
+    [InlineData(GameStore.Gog, false, false, "SkyrimSELauncher.exe", false)]
+    [InlineData(GameStore.Steam, true, true, "skse64_loader.exe", false)]
+    public void Eigener_Spielteil_startet_ohne_SKSE(GameStore store, bool hasSettings, bool withSkse, string expected, bool marked)
+    {
+        var info = GameLauncher.CreateStartInfo(new GameInstallation(@"C:\Spiel", store, null), steamRunning: false, hasSettings, withSkse, @"C:\Spiel\Data\NordCore.dll");
+        Assert.Equal((Path.Combine(@"C:\Spiel", expected), marked), (info.FileName, info.Environment.ContainsKey(RuntimeStarter.Marker)));
+    }
+
+    // Kleine Windows-Programme ohne Fenster stehen hier für das Spiel.
+    private static ProcessStartInfo Program(string name) => new(Path.Combine(Environment.SystemDirectory, name))
+    {
+        WorkingDirectory = Environment.SystemDirectory, Environment = { [RuntimeStarter.Marker] = "1" },
+    };
+
+    [Fact]
+    public void Spielteil_wird_vor_dem_ersten_Schritt_geladen()
+    {
+        // Diese Windows-Bibliothek passt in jedes Programm. Den eigenen Spielteil prüft der nächste Test.
+        Assert.Null(RuntimeStarter.Start(Program("where.exe"), Path.Combine(Environment.SystemDirectory, "version.dll")));
+    }
+
+    [Fact]
+    public void Ohne_geladenen_Spielteil_laeuft_auch_kein_Spiel()
+    {
+        var info = Program("where.exe");
+        Assert.Contains("fehlt im Spielordner", RuntimeStarter.Start(info, @"C:\gibt-es-nicht.dll"));
+        Assert.Contains("nicht geladen", RuntimeStarter.Start(info, Path.Combine(Environment.SystemDirectory, "drivers", "etc", "hosts")));
+        Assert.Contains("nicht gestartet", RuntimeStarter.Start(new ProcessStartInfo(@"C:\gibt-es-nicht.exe"), Path.Combine(Environment.SystemDirectory, "version.dll")));
+        // Der Spielteil lehnt Programme ab, in die er sich nicht einklinken kann.
+        Assert.Contains("nicht geladen", RuntimeStarter.Start(info, Path.Combine(AppContext.BaseDirectory, "runtime", ScriptRuntime.FileName)));
     }
 
     [Fact]

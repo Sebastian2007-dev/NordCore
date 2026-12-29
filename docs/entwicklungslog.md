@@ -212,5 +212,12 @@ Nach jeder Sitzung kurz notieren: Was funktioniert, was ist offen, womit geht es
 - **Stühle (`ch`):** neu, nach dem Vorbild vom Essen am Tisch. Nach der ersten Bewegung wechselt Skyrim zufällig zwischen den übrigen, „IdleStop“ beendet sie. Reden während des Sitzens ist eingebaut, aber im Spiel nicht geprüft.
 - **Drehungen (`RD`):** im Spiel nachgemessen, 90 Grad hin und zurück wie in der Liste.
 - **Verworfen:** Möbel-Ereignisse zusätzlich in `0_master` einzutragen. Im Spiel änderte das nichts.
-- **Offen:** Paare für Tiere aus FNIS-Listen, das kennt sonst nur d-merge. Nach dem Draugr-Paar aus dem Nemesis-Patch bleibt der Partner verbunden. Bisher ist keine echte Möbel-Mod im Spiel geprüft, nur die Test-Mod.
-- **Nächste Quest:** Pamas Möbel im Spiel ausprobieren.
+- **Offen:** Paare für Tiere aus FNIS-Listen, das kennt sonst nur d-merge. Nach dem Draugr-Paar aus dem Nemesis-Patch bleibt der Partner verbunden. - **Pamas Möbel:** im Spiel ausprobiert. Auf Wayrest und Richtblock setzt sich der Spieler, an Guillotinentisch und Garotte beginnt die Bewegung. Bis zum Ende gewartet hat der Test dort nicht. Geprüft sind nur die Zustände, nicht das Aussehen. Möbel mit „Zaz“-Bewegungen brauchen eine weitere Mod, die nicht installiert ist.
+
+## 2026-12-29: Skyrim startet mit Skripten, aber ohne SKSE
+
+- **Neu:** NordCore bringt seinen Spielteil selbst ins Spiel. Die Beispiel-Mods brauchen kein SKSE mehr.
+- **Im echten Spiel geprüft (1.7.104, Steam):** drei stumme Läufe. Ohne SKSE geladen, gespielt, gespeichert und neu geladen; Ereignisse, Tasten, Papyrus und gemerkte Werte samt Formen stimmten. Dasselbe mit SKSE. Dazu ein ganz neues Spiel ohne SKSE.
+- **Abgesichert:** Die acht Stellen sind mit dem installierten Programm verglichen. Ein nachgebautes Update mit verschobenen Stellen wird gefunden, eine geänderte Stelle abgelehnt.
+- **Offen:** GOG und andere Versionen sind nicht im Spiel geprüft. Das Löschen von Spielständen ist nur außerhalb des Spiels getestet. Virenschutzprogramme könnten den eigenen Start beanstanden, wie sie es bei SKSE manchmal tun.
+- **Nächste Quest:** Eigene Bildeffekte aus `.skmod`-Mods, der erste Schritt zum änderbaren Renderer. Danach eigene Karten.

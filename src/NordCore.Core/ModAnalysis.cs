@@ -44,8 +44,7 @@ public sealed record ModAnalysis(
     /// <summary>Angaben aus der mod.json, nur bei .skmod-Dateien.</summary>
     public SkModInfo? Package { get; init; }
 
-    public bool NeedsSkse => Files.Select(file => file.Target).ToList() is var targets
-        && (Skse.IsNeededBy(targets) || SkMod.HasScripts(targets) || Package?.NeedsSkse == true);
+    public bool NeedsSkse => Skse.IsNeededBy(Files.Select(file => file.Target)) || Package?.NeedsSkse == true;
 
     public IEnumerable<string> Plugins => Files.Select(file => file.Target).Where(IsPlugin);
 

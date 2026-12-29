@@ -70,9 +70,9 @@ public sealed class SaveBackups(string root)
         var all = new DirectoryInfo(saveFolder).GetFiles();
         var wanted = all.Where(file => IsSave(file.Name)).OrderByDescending(file => file.LastWriteTimeUtc).Take(MaxSaves)
             .Select(file => Path.GetFileNameWithoutExtension(file.Name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        // Neben jedem Spielstand legt SKSE eine Datei mit den Daten der Mods ab.
+        // Neben jedem Spielstand liegen die Daten der Mods: von SKSE und von NordCores eigenen Skripten.
         var files = all.Where(file => also.Contains(file.Name, StringComparer.OrdinalIgnoreCase)
-                || (file.Extension.ToLowerInvariant() is ".ess" or ".skse" && wanted.Contains(Path.GetFileNameWithoutExtension(file.Name))))
+                || (file.Extension.ToLowerInvariant() is ".ess" or ".skse" or ".nordcore" && wanted.Contains(Path.GetFileNameWithoutExtension(file.Name))))
             .Select(file => new SavedFile(file.Name, file.Length, file.LastWriteTimeUtc)).OrderBy(file => file.Name, StringComparer.OrdinalIgnoreCase).ToList();
         var known = List();
         if (files.Count == 0 || known.Any(backup => files.All(backup.Files.Contains)))

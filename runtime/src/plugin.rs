@@ -1,18 +1,20 @@
-//! Einstieg für SKSE. Nach PluginAPI.h aus SKSE 2.3.1.
+//! Verbindet das Spiel mit den Mods. Hinein geht es über SKSE (nach PluginAPI.h aus SKSE 2.3.1) oder ohne SKSE über `engine`.
 
+use crate::engine;
 use crate::events::{self, EVENTS, Fields, Raw};
-use crate::mapping::{Addresses, KNOWN_GAME};
+use crate::mapping::{Addresses, CALL_COUNT, CallSite, KNOWN_GAME};
 use crate::memory::Memory;
 use crate::names::{Found, Names};
 use crate::mods::{Game, Host, ModStatus, Target, Value};
 use crate::papyrus::Papyrus;
 use crate::report::Report;
+use crate::saves::{self, Plugins};
 use std::ffi::{c_char, c_void};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::ptr::null_mut;
 use std::rc::Rc;
-use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, TryLockError};
 use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicU32, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
@@ -74,7 +76,6 @@ pub struct Skse {
 }
 
 const PAPYRUS: u32 = 2;
-const SERIALIZATION: u32 = 3;
 const TASKS: u32 = 4;
 const MESSAGES: u32 = 5;
 
@@ -83,31 +84,6 @@ struct PapyrusInterface {
     version: u32,
     register: extern "system" fn(extern "system" fn(*mut c_void) -> bool) -> bool,
 }
-
-type SaveCallback = extern "system" fn(*const SaveInterface);
-
-/// SKSESerializationInterface, Fassung 4. SKSE legt die Daten neben dem Spielstand in der .skse-Datei ab.
-#[repr(C)]
-struct SaveInterface {
-    version: u32,
-    set_id: extern "system" fn(u32, u32),
-    on_revert: extern "system" fn(u32, SaveCallback),
-    on_save: extern "system" fn(u32, SaveCallback),
-    on_load: extern "system" fn(u32, SaveCallback),
-    on_form_delete: usize,
-    write: extern "system" fn(u32, u32, *const c_void, u32) -> bool,
-    open: usize,
-    write_data: usize,
-    next: extern "system" fn(*mut u32, *mut u32, *mut u32) -> bool,
-    read: extern "system" fn(*mut c_void, u32) -> u32,
-    resolve_handle: usize,
-    resolve_form: extern "system" fn(u32, *mut u32) -> bool,
-}
-
-const SAVE_ID: u32 = u32::from_be_bytes(*b"NORD");
-const SAVE_RECORD: u32 = u32::from_be_bytes(*b"MODS");
-const SAVE_VERSION: u32 = 1;
-const MAX_SAVE: u32 = 64 * 1024 * 1024;
 
 #[repr(C)]
 struct TaskInterface {
@@ -118,11 +94,11 @@ struct TaskInterface {
 #[repr(C)]
 struct MessageInterface {
     version: u32,
-    listen: extern "system" fn(u32, *const c_char, extern "system" fn(*const Message)) -> bool,
+    listen: extern "system" fn(u32, *const c_char, extern "system" fn(*const SkseMessage)) -> bool,
 }
 
 #[repr(C)]
-struct Message {
+struct SkseMessage {
     sender: *const c_char,
     kind: u32,
     length: u32,
@@ -131,8 +107,20 @@ struct Message {
 
 const BEFORE_LOAD: u32 = 2;
 const AFTER_LOAD: u32 = 3;
+const SAVE: u32 = 4;
+const DELETE: u32 = 5;
 const NEW_GAME: u32 = 7;
 const DATA_LOADED: u32 = 8;
+
+/// Was SKSE oder `engine` über das Spiel meldet. Namen von Spielständen kommen so, wie Skyrim sie führt.
+pub enum Message {
+    DataLoaded,
+    BeforeLoad(Vec<u8>),
+    AfterLoad(bool),
+    Save(Vec<u8>),
+    Delete(Vec<u8>),
+    NewGame,
+}
 
 /// Kommt aus beliebigen Threads und wird im Hauptthread abgearbeitet.
 enum Incoming {
@@ -144,6 +132,8 @@ enum Incoming {
     Reply(u64, Value),
     Found(u64, Found),
     Key(u8),
+    /// Etwas ist schiefgegangen, das der Spielbericht nennen soll.
+    Problem(String),
 }
 
 /// Was beim Speichern in den Spielstand kommt. Skyrim speichert in eigenen Threads und darf nie auf ein Skript warten,
@@ -162,6 +152,9 @@ static TICK_WAITING: AtomicBool = AtomicBool::new(false);
 static WANTED: AtomicU32 = AtomicU32::new(0);
 static WANTED_KEYS: [AtomicU64; 4] = [const { AtomicU64::new(0) }; 4];
 static STORE: Mutex<Option<Store>> = Mutex::new(None);
+/// Was der Spielstand enthält, der gerade geladen wird.
+static LOADING: Mutex<Option<Result<Arc<[u8]>, String>>> = Mutex::new(None);
+static PLUGINS: OnceLock<Plugins> = OnceLock::new();
 static INCOMING: Mutex<Vec<Incoming>> = Mutex::new(Vec::new());
 
 struct Runtime {
@@ -240,43 +233,35 @@ fn with_store<T>(action: impl FnOnce(&mut Store) -> T) -> T {
     action(store.get_or_insert_with(|| Store { round: 0, data: Arc::new([]) }))
 }
 
-/// Skyrim verwirft den bisherigen Spielstand.
-extern "system" fn on_revert(_: *const SaveInterface) {
-    guarded(|| with_store(|store| store.data = Arc::new([])));
+/// Der Ordner mit Einstellungen und Protokollen.
+fn game_folder() -> Option<PathBuf> {
+    #[cfg(test)]
+    if let Some(folder) = tests::FOLDER.get() {
+        return Some(folder.clone());
+    }
+    // GOG kennzeichnet seine Ausgabe in der letzten Stelle der Version.
+    let name = if GAME_VERSION.load(Ordering::Acquire) & 0xF == 1 { "Skyrim Special Edition GOG" } else { "Skyrim Special Edition" };
+    Some(documents()?.join("My Games").join(name))
 }
 
-extern "system" fn on_save(skse: *const SaveInterface) {
-    guarded(|| {
-        let data = with_store(|store| store.data.clone());
-        if !data.is_empty() {
-            // SAFETY: SKSE übergibt seine eigene Schnittstelle, der Puffer lebt bis nach dem Aufruf.
-            unsafe { ((*skse).write)(SAVE_RECORD, SAVE_VERSION, data.as_ptr().cast(), data.len() as u32) };
-        }
-    });
+/// Die eigene Datei zu einem Spielstand. Den Ordner kann jedes Profil selbst festlegen.
+fn save_file(name: &[u8]) -> Option<PathBuf> {
+    let folder = game_folder()?;
+    let place = ["SkyrimCustom.ini", "Skyrim.ini"].iter().find_map(|ini| setting(&folder.join(ini))).unwrap_or_else(|| r"Saves\".into());
+    saves::file_of(&folder.join(place), &from_ansi(name))
 }
 
-extern "system" fn on_load(skse: *const SaveInterface) {
-    guarded(|| {
-        let (mut kind, mut version, mut length) = (0, 0, 0);
-        // SAFETY: SKSE übergibt seine eigene Schnittstelle und schreibt nie mehr als die genannte Länge.
-        while unsafe { ((*skse).next)(&mut kind, &mut version, &mut length) } {
-            if kind != SAVE_RECORD || version != SAVE_VERSION || length > MAX_SAVE {
-                continue;
-            }
-            let mut data = vec![0u8; length as usize];
-            if unsafe { ((*skse).read)(data.as_mut_ptr().cast(), length) } != length {
-                continue;
-            }
-            let Ok(memory) = serde_json::from_slice::<Memory>(&data) else { continue };
-            let find = |id: u32| {
-                let mut found = 0;
-                unsafe { ((*skse).resolve_form)(id, &mut found) }.then_some(found)
-            };
-            let memory: Memory = memory.into_iter().filter_map(|(id, saved)| Some((id, saved.resolve(&find)?))).collect();
-            let data = pack(&memory);
-            with_store(|store| store.data = data);
-        }
-    });
+fn save(name: &[u8]) {
+    let data = with_store(|store| store.data.clone());
+    let (Some(plugins), Some(file)) = (PLUGINS.get(), save_file(name)) else { return };
+    if let Err(error) = saves::write(&file, plugins, &data) {
+        push(Incoming::Problem(format!("Was sich Mods merken, ließ sich beim Speichern nicht ablegen: {error}")));
+    }
+}
+
+fn load(name: &[u8]) -> Result<Arc<[u8]>, String> {
+    let (Some(plugins), Some(file)) = (PLUGINS.get(), save_file(name)) else { return Ok(Arc::new([])) };
+    saves::read(&file, plugins).map(|memory| pack(&memory)).map_err(|error| format!("Was sich Mods in diesem Spielstand gemerkt haben, ist nicht lesbar: {error}"))
 }
 
 fn pack(memory: &Memory) -> Arc<[u8]> {
@@ -288,7 +273,7 @@ fn take() -> Vec<Incoming> {
 }
 
 /// Fehler im eigenen Code dürfen nie in das Spiel durchschlagen.
-fn guarded(action: impl FnOnce()) {
+pub fn guarded(action: impl FnOnce()) {
     let _ = catch_unwind(AssertUnwindSafe(action));
 }
 
@@ -299,24 +284,19 @@ fn guarded(action: impl FnOnce()) {
 pub unsafe extern "system" fn SKSEPlugin_Load(skse: *const Skse) -> bool {
     // SAFETY: SKSE übergibt gültige Schnittstellen, die bis zum Spielende bestehen.
     unsafe {
-        if skse.is_null() || (*skse).game_version < KNOWN_GAME || (*skse).is_editor != 0 {
+        if skse.is_null() || engine::is_active() || (*skse).game_version < KNOWN_GAME || (*skse).is_editor != 0 {
             return false;
         }
         let papyrus = ((*skse).query)(PAPYRUS).cast::<PapyrusInterface>();
         let tasks = ((*skse).query)(TASKS).cast::<TaskInterface>();
         let messages = ((*skse).query)(MESSAGES).cast::<MessageInterface>();
-        let saves = ((*skse).query)(SERIALIZATION).cast::<SaveInterface>();
-        if papyrus.is_null() || tasks.is_null() || messages.is_null() || saves.is_null() {
+        if papyrus.is_null() || tasks.is_null() || messages.is_null() {
             return false;
         }
         std::panic::set_hook(Box::new(|_| {}));
         GAME_VERSION.store((*skse).game_version, Ordering::Release);
         TASK_INTERFACE.store(tasks, Ordering::Release);
         let handle = ((*skse).handle)();
-        ((*saves).set_id)(handle, SAVE_ID);
-        ((*saves).on_revert)(handle, on_revert);
-        ((*saves).on_save)(handle, on_save);
-        ((*saves).on_load)(handle, on_load);
         ((*messages).listen)(handle, c"SKSE".as_ptr(), on_message) && ((*papyrus).register)(on_papyrus)
     }
 }
@@ -326,33 +306,100 @@ extern "system" fn on_papyrus(vm: *mut c_void) -> bool {
     true
 }
 
-extern "system" fn on_message(message: *const Message) {
-    // SAFETY: SKSE übergibt eine gültige Nachricht.
-    let kind = unsafe { (*message).kind };
-    guarded(|| match kind {
-        DATA_LOADED => prepare(),
-        BEFORE_LOAD => restart(|_| Incoming::Stop),
-        // Nach einem misslungenen Laden geht das alte Spiel weiter, die Mods beginnen auch dann neu.
-        AFTER_LOAD => restart(Incoming::Start),
-        NEW_GAME => {
-            with_store(|store| store.data = Arc::new([]));
-            restart(Incoming::Start);
-        }
-        _ => {}
+extern "system" fn on_message(message: *const SkseMessage) {
+    // SAFETY: SKSE übergibt eine gültige Nachricht. Bei `AFTER_LOAD` ist der Zeiger selbst die Antwort, sonst zeigt er auf den Namen.
+    let (kind, data, length) = unsafe { ((*message).kind, (*message).data, (*message).length as usize) };
+    let name = || if data.is_null() { Vec::new() } else { unsafe { std::slice::from_raw_parts(data.cast::<u8>(), length) }.to_vec() };
+    tell(match kind {
+        DATA_LOADED => Message::DataLoaded,
+        BEFORE_LOAD => Message::BeforeLoad(name()),
+        AFTER_LOAD => Message::AfterLoad(!data.is_null()),
+        SAVE => Message::Save(name()),
+        DELETE => Message::Delete(name()),
+        NEW_GAME => Message::NewGame,
+        _ => return,
     });
 }
 
+/// Nimmt eine Meldung des Spiels entgegen, aus welchem Thread auch immer.
+pub fn tell(message: Message) {
+    guarded(|| match message {
+        Message::DataLoaded => prepare(),
+        Message::BeforeLoad(name) => {
+            let loaded = load(&name);
+            *LOADING.lock().unwrap_or_else(|error| error.into_inner()) = Some(loaded);
+            restart(|_| Incoming::Stop);
+        }
+        // Nach einem misslungenen Laden geht das alte Spiel weiter, die Mods beginnen auch dann neu.
+        Message::AfterLoad(loaded) => {
+            let data = LOADING.lock().unwrap_or_else(|error| error.into_inner()).take().unwrap_or_else(|| Ok(Arc::new([])));
+            let problem = data.as_ref().err().filter(|_| loaded).cloned();
+            if loaded {
+                with_store(|store| store.data = data.unwrap_or_else(|_| Arc::new([])));
+            }
+            restart(Incoming::Start);
+            if let Some(problem) = problem {
+                push(Incoming::Problem(problem));
+            }
+        }
+        Message::Save(name) => save(&name),
+        Message::Delete(name) => {
+            if let Some(file) = save_file(&name) {
+                let _ = saves::remove(&file);
+            }
+        }
+        Message::NewGame => {
+            with_store(|store| store.data = Arc::new([]));
+            restart(Incoming::Start);
+        }
+    });
+}
+
+/// Der erste Schritt ohne SKSE. `install` baut die geprüften Aufrufe um.
+pub fn start_without_skse(install: unsafe fn(&[CallSite; CALL_COUNT]) -> Result<(), String>) {
+    std::panic::set_hook(Box::new(|_| {}));
+    let Some(program) = std::env::current_exe().ok() else { return };
+    let game = version_of(&program).unwrap_or(0);
+    GAME_VERSION.store(game, Ordering::Release);
+    // SAFETY: Das Spiel ist geladen, sein eigener Code läuft noch nicht.
+    let result = if game < KNOWN_GAME {
+        Err("Für diese Skyrim-Version ist NordCores Spielteil nicht gemacht.".into())
+    } else {
+        unsafe { CallSite::find(program_base(), game, &plugin_folder(&program)).and_then(|sites| install(&sites)) }
+    };
+    if let (Err(problem), Some(folder)) = (result, game_folder()) {
+        let report = Report::create(&folder.join("SKSE"));
+        report.log(&problem);
+        report.save(Some(&problem), &[]);
+    }
+}
+
+fn plugin_folder(program: &Path) -> PathBuf {
+    program.parent().unwrap_or(Path::new("")).join(r"Data\SKSE\Plugins")
+}
+
+pub fn program_base() -> usize {
+    // SAFETY: Ohne Namen meint Windows das Programm selbst.
+    unsafe { GetModuleHandleW(std::ptr::null()) as usize }
+}
+
 fn prepare() {
-    let (vm, base) = (VM.load(Ordering::Acquire), unsafe { GetModuleHandleW(std::ptr::null()) } as usize);
-    let (Some(program), Some(documents)) = (std::env::current_exe().ok(), documents()) else { return };
-    if vm.is_null() || base == 0 {
+    let (vm, base) = (VM.load(Ordering::Acquire), program_base());
+    let (Some(program), Some(folder)) = (std::env::current_exe().ok(), game_folder()) else { return };
+    if (vm.is_null() && !engine::is_active()) || base == 0 {
         return;
     }
-    let report = Report::create(&documents.join(r"My Games\Skyrim Special Edition\SKSE"));
-    report.log(concat!("NordCore ", env!("CARGO_PKG_VERSION")));
+    let report = Report::create(&folder.join("SKSE"));
+    report.log(&format!("NordCore {}, {}", env!("CARGO_PKG_VERSION"), if engine::is_active() { "ohne SKSE" } else { "mit SKSE" }));
     let data = program.parent().unwrap_or(Path::new("")).join("Data");
-    // SAFETY: Version und VM stammen von SKSE.
-    let papyrus = unsafe { Addresses::find(base, GAME_VERSION.load(Ordering::Acquire), vm, &data.join(r"SKSE\Plugins")).map(|addresses| Papyrus::new(addresses, vm)) };
+    // SAFETY: Version und VM stammen von SKSE oder aus dem Programm selbst, alle Plugins sind geladen.
+    let papyrus = unsafe {
+        Addresses::find(base, GAME_VERSION.load(Ordering::Acquire), vm, &plugin_folder(&program)).and_then(|addresses| {
+            PLUGINS.get_or_init(|| Plugins::read(*(addresses.data_handler as *const *const u8)));
+            let vm = if vm.is_null() { find_vm(&addresses).ok_or("Papyrus ist nicht erreichbar, Skripte laufen deshalb nicht.")? } else { vm };
+            Ok(Papyrus::new(addresses, vm))
+        })
+    };
     let mut problem = None;
     let papyrus = papyrus.inspect_err(|text| {
         report.log(text);
@@ -387,7 +434,10 @@ fn prepare() {
                 // Hält das Spiel an, sammelt sich so höchstens ein Auftrag an.
                 if !TICK_WAITING.swap(true, Ordering::AcqRel) {
                     // SAFETY: SKSEPlugin_Load hat die Schnittstelle gesetzt, sie besteht bis zum Spielende.
-                    unsafe { ((*TASK_INTERFACE.load(Ordering::Acquire)).add)(&TASK) };
+                    // Ohne SKSE schaut `engine` in jedem Bild selbst nach.
+                    if let Some(tasks) = unsafe { TASK_INTERFACE.load(Ordering::Acquire).as_ref() } {
+                        (tasks.add)(&TASK);
+                    }
                 }
             }
         });
@@ -437,6 +487,12 @@ impl Runtime {
                 Incoming::Found(id, found) => self.host.found(id, found),
                 Incoming::Reply(id, value) => self.host.reply(id, value),
                 Incoming::Key(key) => self.host.key(key, Instant::now()),
+                Incoming::Problem(problem) => {
+                    self.game.report.log(&problem);
+                    self.problem = Some(problem);
+                    self.saved.clear();
+                    self.save();
+                }
             }
         }
         if self.playing {
@@ -499,6 +555,13 @@ extern "system" fn run_task(_: *const Task) {
     TICK_WAITING.store(false, Ordering::Release);
 }
 
+/// Führt einen wartenden Auftrag aus. Nur im Hauptthread.
+pub fn run_waiting() {
+    if TICK_WAITING.load(Ordering::Acquire) {
+        run_task(&TASK);
+    }
+}
+
 extern "system" fn dispose_task(_: *const Task) {}
 
 /// Empfänger für ein Ereignis (BSTEventSink).
@@ -546,6 +609,59 @@ extern "system" fn receive(this: *const Sink, data: *const u8, _: *mut c_void) -
     0
 }
 
+/// Skyrims eigene VM enthält die von Papyrus. Der Abstand ändert sich mit manchen Updates, deshalb wird sie an ihrer Funktionstabelle erkannt.
+unsafe fn find_vm(addresses: &Addresses) -> Option<*mut c_void> {
+    let read = |at: usize| {
+        let (mut value, mut length) = (0usize, 0usize);
+        // SAFETY: Windows prüft selbst, ob die Stelle lesbar ist.
+        (unsafe { ReadProcessMemory(-1isize as *mut c_void, at as *const c_void, (&raw mut value).cast(), 8, &mut length) } != 0).then_some(value)
+    };
+    let game_vm = read(addresses.skyrim_vm).filter(|&vm| vm != 0)?;
+    (0x180..0x300).step_by(8).filter_map(|at| read(game_vm + at)).find(|&vm| vm != 0 && read(vm) == Some(addresses.vm_table)).map(|vm| vm as *mut c_void)
+}
+
+/// Die Version des Programms, so gepackt wie in skse_version.h.
+fn version_of(program: &Path) -> Option<u32> {
+    let path = wide(program.as_os_str());
+    // SAFETY: Alle Puffer haben die genannte Länge. Windows liefert einen Zeiger in `data`.
+    unsafe {
+        let size = GetFileVersionInfoSizeW(path.as_ptr(), null_mut());
+        let mut data = vec![0u8; size as usize];
+        let (mut found, mut length) = (std::ptr::null_mut::<u32>(), 0);
+        if size == 0 || GetFileVersionInfoW(path.as_ptr(), 0, size, data.as_mut_ptr().cast()) == 0
+            || VerQueryValueW(data.as_ptr().cast(), [u16::from(b'\\'), 0].as_ptr(), (&raw mut found).cast(), &mut length) == 0 || length < 16 {
+            return None;
+        }
+        let (high, low) = (found.add(2).read_unaligned(), found.add(3).read_unaligned());
+        Some((high >> 16 & 0xFF) << 24 | (high & 0xFF) << 16 | (low >> 16 & 0xFFF) << 4 | low & 0xF)
+    }
+}
+
+/// `sLocalSavePath` aus einer INI-Datei des Spiels.
+fn setting(ini: &Path) -> Option<String> {
+    let mut value = [0u16; 512];
+    let path = wide(ini.as_os_str());
+    let (section, key) = (wide("General".as_ref()), wide("sLocalSavePath".as_ref()));
+    // SAFETY: Alle Texte enden mit 0, der Puffer hat die genannte Länge.
+    let length = unsafe { GetPrivateProfileStringW(section.as_ptr(), key.as_ptr(), [0].as_ptr(), value.as_mut_ptr(), value.len() as u32, path.as_ptr()) };
+    let value = String::from_utf16_lossy(&value[..length as usize]);
+    (!value.trim().is_empty()).then(|| value.trim().into())
+}
+
+fn wide(text: &std::ffi::OsStr) -> Vec<u16> {
+    use std::os::windows::ffi::OsStrExt;
+    text.encode_wide().chain([0]).collect()
+}
+
+/// Skyrim führt Dateinamen in der Zeichentabelle von Windows, nicht in UTF-8.
+fn from_ansi(text: &[u8]) -> String {
+    const ANSI: u32 = 0;
+    let mut result = vec![0u16; text.len()];
+    // SAFETY: Aus einem Byte wird höchstens ein Zeichen, der Puffer reicht also immer.
+    let length = unsafe { MultiByteToWideChar(ANSI, 0, text.as_ptr(), text.len() as i32, result.as_mut_ptr(), result.len() as i32) };
+    String::from_utf16_lossy(&result[..length.max(0) as usize])
+}
+
 fn documents() -> Option<PathBuf> {
     const DOCUMENTS: i32 = 5;
     let mut path = [0u16; 260];
@@ -560,6 +676,16 @@ fn documents() -> Option<PathBuf> {
 #[link(name = "kernel32")]
 unsafe extern "system" {
     fn GetModuleHandleW(name: *const u16) -> *mut c_void;
+    fn ReadProcessMemory(process: *mut c_void, place: *const c_void, target: *mut c_void, length: usize, read: *mut usize) -> i32;
+    fn GetPrivateProfileStringW(section: *const u16, key: *const u16, default: *const u16, value: *mut u16, length: u32, file: *const u16) -> u32;
+    fn MultiByteToWideChar(page: u32, flags: u32, text: *const u8, length: i32, result: *mut u16, size: i32) -> i32;
+}
+
+#[link(name = "version")]
+unsafe extern "system" {
+    fn GetFileVersionInfoSizeW(file: *const u16, unused: *mut u32) -> u32;
+    fn GetFileVersionInfoW(file: *const u16, unused: u32, length: u32, data: *mut c_void) -> i32;
+    fn VerQueryValueW(data: *const c_void, name: *const u16, found: *mut *mut c_void, length: *mut u32) -> i32;
 }
 
 #[link(name = "user32")]
@@ -578,42 +704,20 @@ unsafe extern "system" {
 mod tests {
     use super::*;
 
-    fn send(kind: u32) {
-        on_message(&Message { sender: std::ptr::null(), kind, length: 0, data: std::ptr::null() });
+    pub static FOLDER: OnceLock<PathBuf> = OnceLock::new();
+    const SAVED: &[u8] = b"Save1_ABC";
+
+    fn send(kind: u32, data: &[u8]) {
+        on_message(&SkseMessage { sender: std::ptr::null(), kind, length: data.len() as u32, data: if data.is_empty() { std::ptr::null() } else { data.as_ptr().cast() } });
     }
 
-    static FILE: Mutex<Vec<u8>> = Mutex::new(Vec::new());
-    static UNREAD: AtomicBool = AtomicBool::new(false);
-
-    extern "system" fn ignore_id(_: u32, _: u32) {}
-    extern "system" fn ignore(_: u32, _: SaveCallback) {}
-
-    extern "system" fn write(kind: u32, version: u32, data: *const c_void, length: u32) -> bool {
-        assert_eq!((SAVE_RECORD, SAVE_VERSION), (kind, version));
-        *FILE.lock().unwrap() = unsafe { std::slice::from_raw_parts(data.cast::<u8>(), length as usize) }.to_vec();
-        UNREAD.store(true, Ordering::Release);
-        true
+    /// Liest das installierte Spiel, falls NORDCORE_GAME auf seinen Ordner zeigt.
+    #[test]
+    fn version_comes_from_the_program() {
+        assert_eq!(None, version_of(Path::new("gibt-es-nicht.exe")));
+        let Some(game) = std::env::var_os("NORDCORE_GAME") else { return };
+        assert_eq!(Some(KNOWN_GAME), version_of(&Path::new(&game).join("SkyrimSE.exe")));
     }
-
-    extern "system" fn next(kind: *mut u32, version: *mut u32, length: *mut u32) -> bool {
-        unsafe { (*kind, *version, *length) = (SAVE_RECORD, SAVE_VERSION, FILE.lock().unwrap().len() as u32) };
-        UNREAD.swap(false, Ordering::AcqRel)
-    }
-
-    extern "system" fn read(target: *mut c_void, length: u32) -> u32 {
-        unsafe { std::ptr::copy_nonoverlapping(FILE.lock().unwrap().as_ptr(), target.cast(), length as usize) };
-        length
-    }
-
-    extern "system" fn resolve_form(id: u32, found: *mut u32) -> bool {
-        unsafe { *found = id + 0x0100_0000 };
-        true
-    }
-
-    static SAVES: SaveInterface = SaveInterface {
-        version: 4, set_id: ignore_id, on_revert: ignore, on_save: ignore, on_load: ignore, on_form_delete: 0, write, open: 0, write_data: 0,
-        next, read, resolve_handle: 0, resolve_form,
-    };
 
     /// So war es im echten Spiel: Geladen wird in einem Thread, gespielt in einem anderen.
     #[test]
@@ -621,6 +725,10 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("nordcore-threads-{}", std::process::id()));
         let example = folder.join("mods/a");
         std::fs::create_dir_all(&example).unwrap();
+        std::fs::create_dir_all(folder.join("Eigene")).unwrap();
+        std::fs::write(folder.join("Skyrim.ini"), "[General]\r\nsLanguage=GERMAN\r\nsLocalSavePath=Eigene\\\r\n").unwrap();
+        FOLDER.set(folder.clone()).unwrap();
+        PLUGINS.set(serde_json::from_str(r#"[[1,"A.esp"],[2,"B.esp"]]"#).unwrap()).unwrap();
         std::fs::write(example.join("mod.json"), r#"{"skmod":1,"id":"a","name":"A"}"#).unwrap();
         std::fs::write(example.join("main.lua"), r#"print("los") on("death", function() end) on_key("K", function() end)
             saved.count = (saved.count or 0) + 1 saved.item = saved.item or form(0x01000800) print("Stand " .. saved.count .. " " .. tostring(saved.item))"#).unwrap();
@@ -638,7 +746,7 @@ mod tests {
             run_task(&TASK);
             assert!(state().contains("ready"));
 
-            scope.spawn(|| send(NEW_GAME)).join().unwrap();
+            scope.spawn(|| send(NEW_GAME, &[])).join().unwrap();
             run_task(&TASK);
             assert!(state().contains("running") && log().contains("a: los"));
             assert_eq!(1, WANTED.load(Ordering::Acquire));
@@ -650,25 +758,40 @@ mod tests {
             assert_eq!(1, INCOMING.lock().unwrap().len());
             run_task(&TASK);
             assert_eq!(1 << (b'K' - 64), WANTED_KEYS[1].load(Ordering::Acquire));
-            on_save(&SAVES);
+            send(SAVE, SAVED);
+            let file = folder.join("Eigene/Save1_ABC.nordcore");
+            let content = std::fs::read_to_string(&file).unwrap();
+            // Seit dem Speichern ist ein Plugin dazugekommen, B.esp ist dadurch von 1 auf 2 gerückt.
+            std::fs::write(&file, content.replacen(r#"[1,"A.esp"],[2,"B.esp"]"#, r#"[1,"B.esp"]"#, 1)).unwrap();
 
-            scope.spawn(|| send(BEFORE_LOAD)).join().unwrap();
+            // Misslingt das Laden, bleibt es beim bisherigen Stand.
+            send(BEFORE_LOAD, b"GibtEsNicht.ess");
             assert_eq!(0, WANTED.load(Ordering::Acquire));
+            send(AFTER_LOAD, &[]);
+            assert!(with_store(|store| !store.data.is_empty()));
+
+            scope.spawn(|| send(BEFORE_LOAD, SAVED)).join().unwrap();
             // Der Auftrag dazwischen darf nichts vom alten Spielstand zurückschreiben.
-            on_revert(&SAVES);
             run_task(&TASK);
-            assert!(with_store(|store| store.data.is_empty()));
-            on_load(&SAVES);
-            scope.spawn(|| send(AFTER_LOAD)).join().unwrap();
+            scope.spawn(|| send(AFTER_LOAD, &[1])).join().unwrap();
             run_task(&TASK);
             assert_eq!(2, log().matches("a: los").count());
             // Gemerkt, und die Form aus Plugin 1 liegt jetzt an Stelle 2.
             assert!(log().contains("a: Stand 1 Form 01000800") && log().contains("a: Stand 2 Form 02000800"), "{}", log());
 
             // Ein neues Spiel erbt nichts.
-            send(NEW_GAME);
+            send(NEW_GAME, &[]);
             run_task(&TASK);
             assert_eq!(2, log().matches("a: Stand 1 ").count());
+
+            // Eine beschädigte Datei hält nichts auf, steht aber im Bericht.
+            std::fs::write(&file, "kaputt").unwrap();
+            send(BEFORE_LOAD, SAVED);
+            send(AFTER_LOAD, &[1]);
+            run_task(&TASK);
+            assert!(state().contains("nicht lesbar"));
+            send(DELETE, SAVED);
+            assert!(!file.exists());
         });
         *RUNTIME.lock().unwrap() = None;
         let _ = std::fs::remove_dir_all(&folder);

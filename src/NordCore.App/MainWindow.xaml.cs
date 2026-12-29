@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     private ProfileStore? _profiles;
     private bool _showingProfile;
     private bool _useSkse;
+    private string? _runtime;
     private bool _soundApplied;
     private string? _startWarning;
 
@@ -180,7 +181,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var error = GameLauncher.Start(game, _useSkse);
+        var error = GameLauncher.Start(game, _useSkse, _runtime);
         MessageText.Text = error ?? _startWarning ?? "";
         ReportButton.Visibility = Visibility.Collapsed;
         if (error is null)
@@ -240,7 +241,7 @@ public partial class MainWindow : Window
     // Bringt den Spielordner auf den Stand des aktiven Profils. Ohne Profil gibt es auch keine Mods.
     private async Task<bool> SyncMods(string failure, bool starting = false)
     {
-        _useSkse = false;
+        (_useSkse, _runtime) = (false, null);
         if (_game is not { } game || _profiles is not { } profiles)
         {
             return true;
@@ -262,7 +263,7 @@ public partial class MainWindow : Window
                 ? $"Dateien im Spiel werden ausgetauscht: {ImportWatch.CountOf(progress.Done, progress.Total)}"
                 : text;
             timer.Start();
-            _useSkse = await Task.Run(() =>
+            (_useSkse, _runtime) = await Task.Run(() =>
             {
                 if (starting && manager.Mods.Any(entry => entry.Enabled))
                 {
@@ -280,7 +281,7 @@ public partial class MainWindow : Window
                     }.OfType<string>());
                 }
 
-                return manager.ActiveSkse is not null;
+                return (manager.ActiveSkse is not null, manager.RuntimeToStart);
             });
             MessageText.Text = text;
             return true;

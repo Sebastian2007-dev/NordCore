@@ -243,14 +243,14 @@ Der Nutzer zieht ein übliches Skyrim-Modarchiv in die Anwendung, erhält einen 
 
 - [x] SKSE und erforderliche Komponenten erkennen und passend zur Spielversion einrichten.
 - [x] Einen überprüfbaren Spielstart über SKSE ermöglichen.
-- [ ] Eigenen Runtime-Code im Spiel initialisieren.
+- [x] Eigenen Runtime-Code im Spiel initialisieren, seit 2026-12-29 auch ohne SKSE.
 - [ ] Eine Debug-Meldung oder Benachrichtigung im Spiel anzeigen.
-- [ ] Ein erstes externes NordCore-Modpaket erkennen und laden.
-- [ ] Einen kleinen Mod-Lebenszyklus definieren und praktisch testen.
-- [ ] Einen tatsächlichen Spiel-Event an eine externe Mod weiterreichen.
+- [x] Ein erstes externes NordCore-Modpaket erkennen und laden.
+- [x] Einen kleinen Mod-Lebenszyklus definieren und praktisch testen.
+- [x] Einen tatsächlichen Spiel-Event an eine externe Mod weiterreichen.
 - [x] Runtime-Status und Fehler der Mods in der Desktop-Anwendung anzeigen (im Spielbericht).
 
-Die offenen Punkte sind gebaut und ohne Spiel getestet. Abgehakt werden sie erst nach dem ersten Lauf im echten Spiel.
+Der offene Punkt ist gebaut, aber im echten Spiel noch nicht angesehen.
 
 ### Erste Testmod: Bounty Hunter
 

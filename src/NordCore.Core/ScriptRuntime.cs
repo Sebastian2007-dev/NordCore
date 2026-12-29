@@ -4,13 +4,13 @@ using System.Text.Json.Serialization;
 namespace NordCore.Core;
 
 /// <summary>
-/// NordCores eigener Teil im Spiel, eine SKSE-Erweiterung aus dem Ordner „runtime“. Sie führt die Skripte aus .skmod-Mods aus
-/// und wird nur eingesetzt, wenn eine aktive Mod welche hat.
+/// NordCores eigener Teil im Spiel aus dem Ordner „runtime“. Er führt die Skripte aus .skmod-Mods aus und wird nur eingesetzt,
+/// wenn eine aktive Mod welche hat. Ist SKSE aktiv, lädt es ihn als Erweiterung, sonst bringt ihn der RuntimeStarter ins Spiel.
 /// </summary>
 public sealed class ScriptRuntime
 {
     public const string FileName = "NordCore.dll";
-    private const string Target = "SKSE/Plugins/" + FileName;
+    internal const string Target = "SKSE/Plugins/" + FileName;
 
     /// <summary>Für ältere Ausgaben ist der Spielteil nicht geprüft. In neueren prüft er sich beim Start selbst.</summary>
     private static readonly Version Oldest = new(1, 7, 104);

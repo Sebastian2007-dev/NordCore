@@ -238,7 +238,7 @@ Braucht eine Mod andere, die schon importiert, aber aus sind, schaltet NordCore 
 
 ## 2026-12-28: Skripte merken sich etwas und reagieren auf Tasten
 
-- **Im Spielstand, nicht in einer eigenen Datei:** `saved` geht über SKSEs Speicher-Schnittstelle in die `.skse`-Datei neben dem Spielstand. So passt es immer zum geladenen Stand, und SKSE ordnet Formen nach geänderter Ladereihenfolge neu zu.
+- **Im Spielstand, nicht in einer eigenen Datei** (geändert am 2026-12-29, siehe „Eigener Weg ins Spiel“)**:** `saved` geht über SKSEs Speicher-Schnittstelle in die `.skse`-Datei neben dem Spielstand. So passt es immer zum geladenen Stand, und SKSE ordnet Formen nach geänderter Ladereihenfolge neu zu.
 - **Eine gewöhnliche Tabelle:** kein Speichern-Befehl, den man vergessen kann. NordCore legt nach jedem Schritt eine fertige Kopie bereit, damit Skyrim beim Speichern nie auf ein Skript wartet.
 - **Nichts still verlieren:** Was sich nicht merken lässt, hält die Mod mit einer Meldung an, die die Stelle nennt. Daten ausgeschalteter Mods bleiben im Spielstand, solange NordCores Spielteil läuft.
 - **Tasten über Windows** statt über feste Adressen in Skyrim, nur für angemeldete Tasten und nur mit Skyrim im Vordergrund. Vor jedem Aufruf fragt NordCore, ob ein Menü offen ist.
@@ -313,3 +313,13 @@ Braucht eine Mod andere, die schon importiert, aber aus sind, schaltet NordCore 
 - **Fehlt eine Ersatzdatei,** läuft an ihrer Stelle Skyrims eigene Bewegung.
 - **Kürzel und Ereignisse gibt es nur einmal:** Verwenden zwei Mods dasselbe, zählt die erste, die andere wird gemeldet.
 - **Paare nach Skyrims Vorbild:** „HugA“ für Bewegungen zu zweit, „KillMoveH2HSneakNeckBreak“ für Todesstöße. Jedes Paar bekommt einen eigenen Bewegungssatz, damit Skyrim die Datei rechtzeitig lädt.
+
+## 2026-12-29: Eigener Weg ins Spiel, ohne SKSE
+
+- **Was:** Mods mit Skripten brauchen kein SKSE mehr. NordCore startet Skyrim angehalten, lädt `NordCore.dll` hinein und lässt das Spiel dann loslaufen. An den Dateien des Spiels ändert sich nichts.
+- **Warum:** SKSE darf nicht mitgeliefert werden, und für 1.7.104 gibt es es nur auf Nexus. Wer eine `.skmod` ausprobieren will, soll nur NordCore brauchen.
+- **Kein Ersatz für SKSE:** Fremde Mods mit eigenen SKSE-Erweiterungen, etwa RaceMenu, brauchen es weiterhin. Ist SKSE im Profil aktiv, startet NordCore wie bisher damit, und SKSE lädt denselben Spielteil.
+- **Nur acht Stellen:** Aufträge im Hauptthread (2), Plugins geladen, Speichern, Laden, neues Spiel, Löschen (2). Sie stehen in `mapping.rs` und werden vor dem Umbau geprüft. Passt eine nicht, ändert NordCore gar nichts und sagt es im Spielbericht.
+- **Eigene Datei neben dem Spielstand:** `saved` liegt jetzt in `<Spielstand>.nordcore`, mit und ohne SKSE. So geht beim Wechsel nichts verloren. Die Datei nennt die Plugins mit, damit FormIDs auch nach geänderter Ladereihenfolge stimmen. Daten aus `.skse`-Dateien früherer Entwicklungsstände liest NordCore nicht mehr.
+- **Lieber kein Start als ein halber:** Lässt sich der Spielteil nicht laden, startet Skyrim nicht. Sonst fehlte beim nächsten Speichern, was sich die Mods gemerkt haben.
+- **Eigener Code:** Von SKSE stammt nur Wissen über die Stellen im Programm.

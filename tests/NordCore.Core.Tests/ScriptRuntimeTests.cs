@@ -114,6 +114,30 @@ public sealed class ScriptRuntimeTests : IDisposable
     }
 
     [Fact]
+    public void Skripte_brauchen_kein_SKSE()
+    {
+        var manager = Manager(Supported);
+        Assert.Null(manager.RuntimeToStart);
+        var mod = AddExample(manager);
+        Assert.False(mod.NeedsSkse);
+        Assert.Empty(manager.ModsWithProblems());
+        Assert.Equal(Path.GetFullPath(Deployed(Dll)), manager.RuntimeToStart);
+        var report = manager.EndPlay(Start, Start.AddMinutes(5), _skse);
+        Assert.Contains(report.Findings, finding => finding.IsProblem && finding.Text.Contains("mit NordCore startest"));
+
+        // Mit SKSE bringt es den Spielteil selbst ins Spiel.
+        using (var archive = ModArchive.Open(Zip(_temp, "skse64_2_03_01.zip", ("skse64_2_03_01/skse64_loader.exe", Text("a")), ("skse64_2_03_01/skse64_1_7_104.dll", Text("b")))))
+        {
+            manager.SetEnabled(manager.Import(archive, ModAnalysis.Of(archive)), true);
+        }
+
+        Assert.NotNull(manager.ActiveSkse);
+        Assert.Null(manager.RuntimeToStart);
+        manager.SetEnabled(mod, false);
+        Assert.Null(manager.RuntimeToStart);
+    }
+
+    [Fact]
     public void Goettermodus_bringt_Skript_und_Plugin_mit()
     {
         var manager = Manager(Supported);

@@ -4,6 +4,5 @@
   "name": "Göttermodus",
   "version": "1.1",
   "author": "NordCore",
-  "description": "Unendlich Leben, Ausdauer und Magicka. Dazu der Zauber „Todesblitz“, der ohne Aufladen blitzt, solange du die Taste hältst, und sofort tötet.",
-  "needs": ["skse"]
+  "description": "Unendlich Leben, Ausdauer und Magicka. Dazu der Zauber „Todesblitz“, der ohne Aufladen blitzt, solange du die Taste hältst, und sofort tötet."
 }

@@ -5,7 +5,6 @@
   "version": "1.2",
   "author": "NordCore",
   "description": "Für jeden Gegner, den du selbst besiegst, bekommst du Kopfgeld. Stärkere Gegner bringen mehr ein. Mit K siehst du, was du insgesamt verdient hast.",
-  "needs": ["skse"],
   "settings": {
     "gold": { "value": 10, "name": "Kopfgeld", "hint": "Gold für jeden Gegner.", "min": 0, "max": 1000, "step": 5 },
     "gold_per_level": { "value": 2, "name": "Zuschlag je Stufe", "hint": "So viel kommt für jede Stufe des Gegners dazu.", "min": 0, "max": 100 },

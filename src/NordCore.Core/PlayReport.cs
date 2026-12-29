@@ -92,19 +92,20 @@ public sealed record PlayReport(DateTime Started, DateTime Ended, bool Crashed, 
         if (expectsScripts && active.Select(item => item.Mod).Where(mod => SkMod.HasScripts(mod.Files)).ToList() is { Count: > 0 } scripted)
         {
             var refused = skse?.Plugins.Any(entry => entry.Problem is not null && entry.File.Equals(ScriptRuntime.FileName, StringComparison.OrdinalIgnoreCase)) == true;
-            AddScripts(findings, scripts, scripted, isMissing: skse is not null && !crashed && !refused);
+            var ran = skse is not null || (!expectsSkse && ended - started >= GameSession.ShortRun);
+            AddScripts(findings, scripts, scripted, isMissing: ran && !crashed && !refused, startsItself: !expectsSkse);
         }
 
         return new PlayReport(started, ended, crashed, findings);
     }
 
-    private static void AddScripts(List<PlayFinding> findings, ScriptRuntime.Status? scripts, List<Mod> mods, bool isMissing)
+    private static void AddScripts(List<PlayFinding> findings, ScriptRuntime.Status? scripts, List<Mod> mods, bool isMissing, bool startsItself)
     {
         if (scripts is null)
         {
             if (isMissing)
             {
-                findings.Add(new("NordCores Teil im Spiel hat sich nicht gemeldet. Mods mit Skripten haben deshalb nicht funktioniert.", true));
+                findings.Add(new($"NordCores Teil im Spiel hat sich nicht gemeldet. Mods mit Skripten haben deshalb nicht funktioniert.{(startsItself ? " Sie laufen nur, wenn du Skyrim mit NordCore startest." : "")}", true));
             }
 
             return;

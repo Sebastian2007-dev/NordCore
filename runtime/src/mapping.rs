@@ -46,7 +46,79 @@ mappings! {
     value_destroy = 104296, 0x1491A00, "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 65 48 8B 04 25 58 00 00 00 48 8B F9 8B 15";
     find_static = 104311, 0x1492470, "4C 89 74 24 20 41 57 48 83 EC 20 8B 41 20 4D 8B F0 83 E0 03 4C 8B FA 83 F8 03 0F 84";
     find_method = 104847, 0x14B9750, "48 8B C4 48 89 50 10 48 89 48 08 55 56 57 41 54 41 55 41 56 41 57 48 83 EC 40 48 C7 40 C0";
+    vm_table = 252631, 0x1B299E8, "";
+    data_handler = 400269, 0x219DED8, "";
     skyrim_vm = 400475, 0x21A36E0, "";
+}
+
+/// Eine Stelle, an der Skyrim eine Funktion aufruft und an der sich NordCore ohne SKSE dazwischenschaltet.
+struct Call {
+    /// Die Funktion, in der der Aufruf steht, und sein Abstand vom Anfang.
+    caller: (usize, usize),
+    at: usize,
+    target: (usize, usize),
+}
+
+/// In der Reihenfolge von `engine::HANDLERS`.
+const CALLS: [Call; 8] = [
+    // Aufträge des Hauptthreads, einmal je Bild und einmal im Ladebildschirm.
+    Call { caller: (36564, 0x658870), at: 0xBAE, target: (36891, 0x667270) },
+    Call { caller: (36588, 0x65A3C0), at: 0x1C, target: (36891, 0x667270) },
+    // Der letzte Schritt nach dem Laden aller Plugins.
+    Call { caller: (36553, 0x655580), at: 0x3F7, target: (13766, 0x1C2170) },
+    Call { caller: (35727, 0x6227F0), at: 0x2B3, target: (35599, 0x618260) },
+    Call { caller: (442580, 0x627DE0), at: 0x34F, target: (35600, 0x618970) },
+    Call { caller: (52118, 0x959160), at: 0x59, target: (25003, 0x3D0CB0) },
+    // Löschen eines Spielstands, im Menü und von selbst.
+    Call { caller: (35533, 0x6145C0), at: 0x77, target: (35726, 0x622780) },
+    Call { caller: (35535, 0x614690), at: 0x17, target: (35726, 0x622780) },
+];
+pub const CALL_COUNT: usize = CALLS.len();
+
+/// Ein geprüfter Aufruf im laufenden Spiel: wo er steht und wohin er führt.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CallSite {
+    pub at: usize,
+    pub target: usize,
+}
+
+impl CallSite {
+    /// Findet alle Aufrufe. Steht an einer Stelle etwas anderes, gibt es gar keinen, denn halb eingebaut wäre schlimmer.
+    ///
+    /// # Safety
+    /// `base` muss das geladene SkyrimSE.exe in dieser Version sein.
+    pub unsafe fn find(base: usize, game: u32, plugins: &Path) -> Result<[Self; CALL_COUNT], String> {
+        // SAFETY: wie oben.
+        let module = unsafe { Module::read(base) }.ok_or(UNREADABLE)?;
+        let bytes = if game == KNOWN_GAME { Vec::new() } else { read_library(game, plugins)? };
+        let library = if game == KNOWN_GAME { None } else { Some(Library::read(&bytes, game).ok_or(WRONG_LIBRARY)?) };
+        let place = |(id, known)| library.as_ref().map_or(Some(known), |library| library.offset(id));
+        let mut sites = [Self { at: 0, target: 0 }; CALL_COUNT];
+        for (call, site) in CALLS.iter().zip(&mut sites) {
+            let found = place(call.caller).zip(place(call.target)).map(|(caller, target)| (caller + call.at, target));
+            // SAFETY: `contains` hält das Lesen innerhalb des Programms.
+            let (at, target) = found.filter(|&(at, target)| module.contains(at, 5) && unsafe { call_target(base + at) } == Some(base + target))
+                .ok_or_else(|| unknown(&format!("Aufruf {}", call.caller.0)))?;
+            *site = Self { at: base + at, target: base + target };
+        }
+        Ok(sites)
+    }
+}
+
+/// Wohin ein Aufruf führt (E8 und der Abstand zur nächsten Anweisung).
+pub unsafe fn call_target(at: usize) -> Option<usize> {
+    unsafe { (*(at as *const u8) == 0xE8).then(|| (at + 5).wrapping_add_signed((at as *const u8).add(1).cast::<i32>().read_unaligned() as isize)) }
+}
+
+const UNREADABLE: &str = "SkyrimSE.exe ist nicht lesbar.";
+const WRONG_LIBRARY: &str = "Die Address Library passt nicht zu dieser Skyrim-Version.";
+
+fn unknown(place: &str) -> String {
+    format!("NordCore kennt diese Skyrim-Version noch nicht und führt deshalb keine Skripte aus ({place}).")
+}
+
+fn read_library(game: u32, plugins: &Path) -> Result<Vec<u8>, String> {
+    std::fs::read(plugins.join(library_name(game))).map_err(|_| "Für diese Skyrim-Version braucht NordCore die passende Address Library. Sie fehlt.".to_string())
 }
 
 /// Welche Funktion in 1.7.104 an welchem Platz einer Funktionstabelle steht. Verschieben sich Plätze, fällt es hier auf.
@@ -68,18 +140,15 @@ impl Addresses {
     /// Die Adressen für das laufende Spiel.
     ///
     /// # Safety
-    /// `base` muss das geladene SkyrimSE.exe in dieser Version sein und `vm` die Papyrus-VM, die SKSE übergeben hat.
+    /// `base` muss das geladene SkyrimSE.exe in dieser Version sein und `vm` die Papyrus-VM, die SKSE übergeben hat. Ohne SKSE ist sie null.
     pub unsafe fn find(base: usize, game: u32, vm: *const c_void, plugins: &Path) -> Result<Self, String> {
         if game == KNOWN_GAME {
             return Ok(Self::known(base));
         }
-        let file = plugins.join(library_name(game));
-        let bytes = std::fs::read(&file)
-            .map_err(|_| "Für diese Skyrim-Version braucht NordCore die passende Address Library. Sie fehlt.".to_string())?;
-        let library = Library::read(&bytes, game).ok_or("Die Address Library passt nicht zu dieser Skyrim-Version.")?;
+        let bytes = read_library(game, plugins)?;
+        let library = Library::read(&bytes, game).ok_or(WRONG_LIBRARY)?;
         // SAFETY: Alle Stellen liegen laut `Module` innerhalb des geladenen Programms.
-        unsafe { Self::check(&Module::read(base).ok_or("SkyrimSE.exe ist nicht lesbar.")?, &library, vm) }
-            .map_err(|name| format!("NordCore kennt diese Skyrim-Version noch nicht und führt deshalb keine Skripte aus ({name})."))
+        unsafe { Self::check(&Module::read(base).ok_or(UNREADABLE)?, &library, vm) }.map_err(|name| unknown(&name))
     }
 
     unsafe fn check(module: &Module, library: &Library, vm: *const c_void) -> Result<Self, String> {
@@ -90,7 +159,7 @@ impl Addresses {
             })?;
             let table = |id: usize| library.offset(id).filter(|&offset| module.contains(offset, 0x40)).map(|offset| (module.base + offset) as *const usize);
             for (name, table, slots) in [
-                ("vm", (!vm.is_null()).then(|| *vm.cast::<*const usize>()), &VM_SLOTS[..]),
+                ("vm", if vm.is_null() { Some(result.vm_table as *const usize) } else { Some(*vm.cast::<*const usize>()) }, &VM_SLOTS[..]),
                 ("handle_policy", table(HANDLE_POLICY_TABLE), &HANDLE_SLOTS),
                 ("script_function", table(SCRIPT_FUNCTION_TABLE), &SCRIPT_FUNCTION_SLOTS),
                 ("native_function", table(NATIVE_FUNCTION_TABLE), &NATIVE_FUNCTION_SLOTS),
@@ -182,7 +251,7 @@ mod tests {
             update.image[0x80..0x84].copy_from_slice(b"PE\0\0");
             update.image[0xD0..0xD4].copy_from_slice(&(SIZE as u32).to_le_bytes());
             for (index, mapping) in MAPPINGS.iter().enumerate() {
-                let offset = 0x1000 + index * MOVED;
+                let offset = place_of(index);
                 update.offsets[mapping.id] = offset as u32;
                 for (at, part) in mapping.code.split_whitespace().enumerate() {
                     update.image[offset + at] = u8::from_str_radix(part, 16).unwrap_or(0x77);
@@ -220,11 +289,45 @@ mod tests {
             bytes
         }
 
+        fn calls(&mut self) {
+            for (index, call) in CALLS.iter().enumerate() {
+                let (caller, target) = (0x4_0000 + index * 0x1000, 0x5_0000 + call.target.0 % 0x1000 * 0x10);
+                (self.offsets[call.caller.0], self.offsets[call.target.0]) = (caller as u32, target as u32);
+                let at = caller + call.at;
+                self.image[at] = 0xE8;
+                self.image[at + 1..at + 5].copy_from_slice(&((target as i32) - (at as i32 + 5)).to_le_bytes());
+            }
+        }
+
         fn check(&self) -> Result<Addresses, String> {
             let bytes = self.library(NEXT_GAME);
             let library = Library::read(&bytes, NEXT_GAME).unwrap();
             unsafe { Addresses::check(&Module::read(self.base()).unwrap(), &library, (&raw const *self.vm).cast()) }
         }
+    }
+
+    fn place_of(index: usize) -> usize {
+        0x1000 + index * MOVED
+    }
+
+    #[test]
+    fn calls_are_found_after_an_update_or_refused_together() {
+        let folder = std::env::temp_dir().join(format!("nordcore-calls-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let mut update = Update { image: vec![0; SIZE], offsets: vec![0; 442_600], vm: Box::new(0) };
+        update.image[0x3C] = 0x80;
+        update.image[0x80..0x84].copy_from_slice(b"PE\0\0");
+        update.image[0xD0..0xD4].copy_from_slice(&(SIZE as u32).to_le_bytes());
+        update.calls();
+        std::fs::write(folder.join(library_name(NEXT_GAME)), update.library(NEXT_GAME)).unwrap();
+        let sites = unsafe { CallSite::find(update.base(), NEXT_GAME, &folder) }.unwrap();
+        assert_eq!(update.base() + 0x4_0000 + 0xBAE, sites[0].at);
+        assert_eq!(sites[0].target, sites[1].target);
+        assert_ne!(sites[0].target, sites[2].target);
+
+        update.image[0x4_7000 + 0x17] = 0xE9;
+        assert!(unsafe { CallSite::find(update.base(), NEXT_GAME, &folder) }.unwrap_err().contains("35535"));
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 
     #[test]
@@ -279,6 +382,11 @@ mod tests {
             // In der Datei liegt der Programmcode 0xC00 Bytes weiter vorn als im Speicher.
             let module = Module { base: program.as_ptr() as usize, size: program.len() };
             assert!(mapping.code.is_empty() || unsafe { module.has_code(mapping.known - 0xC00, mapping.code) }, "{}", mapping.name);
+        }
+        for Call { caller, at, target } in CALLS {
+            assert_eq!((Some(caller.1), Some(target.1)), (library.offset(caller.0), library.offset(target.0)));
+            let found = unsafe { call_target(program.as_ptr() as usize + caller.1 + at - 0xC00) };
+            assert_eq!(Some(program.as_ptr() as usize + target.1 - 0xC00), found, "{}", caller.0);
         }
     }
 }

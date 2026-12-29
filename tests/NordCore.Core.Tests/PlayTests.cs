@@ -42,7 +42,7 @@ public sealed class PlayTests : IDisposable
 
     private void Save(string name, string content, int hour)
     {
-        foreach (var type in new[] { ".ess", ".skse" })
+        foreach (var type in new[] { ".ess", ".nordcore", ".skse" })
         {
             File.WriteAllText(Path.Combine(_saves, name + type), content);
             File.SetLastWriteTimeUtc(Path.Combine(_saves, name + type), Start.AddHours(hour));
@@ -158,7 +158,7 @@ public sealed class PlayTests : IDisposable
         var mod = Add("Mod", true, ("textures/a.dds", Text("a")));
         Assert.Null(_manager.BeginPlay());
         var backup = Assert.Single(_manager.Saves.List());
-        Assert.Equal((SaveBackups.MaxSaves, 20), (backup.Saves, backup.Files.Count));
+        Assert.Equal((SaveBackups.MaxSaves, 30), (backup.Saves, backup.Files.Count));
         Assert.DoesNotContain(backup.Files, file => file.Name is "Save0.ess" or "Save1.ess");
 
         Save("Save12", "neu", 12);
@@ -180,7 +180,7 @@ public sealed class PlayTests : IDisposable
 
         Save("Quicksave", "schlecht", 2);
         Save("Neu", "neu", 3);
-        Assert.Equal(["Quicksave.ess", "Quicksave.skse"], SaveBackups.Replaced(backup, _saves));
+        Assert.Equal(["Quicksave.ess", "Quicksave.nordcore", "Quicksave.skse"], SaveBackups.Replaced(backup, _saves));
         saves.Restore(backup, _saves);
         Assert.Equal("gut", File.ReadAllText(Path.Combine(_saves, "Quicksave.ess")));
         Assert.Equal("neu", File.ReadAllText(Path.Combine(_saves, "Neu.ess")));

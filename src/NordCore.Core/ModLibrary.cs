@@ -46,7 +46,7 @@ public sealed record Mod(
     public bool IsSkse => Skse.IsSkse(Files);
 
     [JsonIgnore]
-    public bool NeedsSkse => Skse.IsNeededBy(Files) || SkMod.HasScripts(Files) || Package?.NeedsSkse == true;
+    public bool NeedsSkse => Skse.IsNeededBy(Files) || Package?.NeedsSkse == true;
 }
 
 /// <summary>Ein vollständig entpacktes Archiv, aus dem noch ausgewählt wird. Dispose räumt es weg.</summary>
