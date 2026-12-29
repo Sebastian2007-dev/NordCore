@@ -8,6 +8,18 @@ namespace NordCore.Core;
 /// <param name="Blend">Dauer des Übergangs in Sekunden.</param>
 internal sealed record FnisMove(string Event, string File, IReadOnlySet<string> Options, IReadOnlyList<string> Objects, float Blend)
 {
+    /// <summary>Wohin sich die Figur bewegt: je Zeile Zeitpunkt und Verschiebung, wie in Skyrims Bewegungsdaten.</summary>
+    public List<string> Shifts { get; } = [];
+
+    /// <summary>Wohin sie sich dreht: je Zeile Zeitpunkt und Drehung als Quaternion.</summary>
+    public List<string> Turns { get; } = [];
+
+    /// <summary>„T(Ereignis)/(Zeit)“ in den Optionen.</summary>
+    public IReadOnlyList<(string Event, float Time)> Triggers { get; } = Options.Where(option => option[0] is 'T' or 't')
+        .Select(option => (Text: option[1..], At: option.LastIndexOf('/') - 1)).Where(option => option.At > 0)
+        .Select(option => (Event: option.Text[..option.At], Time: FnisList.Number(option.Text[(option.At + 1)..]))).Where(trigger => trigger.Time is >= 0)
+        .Select(trigger => (trigger.Event, trigger.Time!.Value)).OrderBy(trigger => trigger.Value).ToList();
+
     public bool Has(string option) => Options.Contains(option);
 }
 
@@ -54,13 +66,17 @@ internal sealed class FnisList
     public List<FnisVariable> Variables { get; } = [];
 
     /// <summary>Bewegungen, die in der mitgelieferten Verhaltensdatei stehen müssten.</summary>
-    public int Simple { get; private set; }
+    public List<FnisMove> Simple { get; } = [];
 
     /// <summary>Bewegungen zu zweit und Todesstöße.</summary>
     public List<FnisPair> Pairs { get; } = [];
 
-    /// <summary>Die Liste nennt Strecken, die eine Figur während einer Bewegung zurücklegt. Das baut NordCore noch nicht ein.</summary>
-    public bool HasPaths { get; private set; }
+    /// <summary>Bewegungen auf Stühlen, zwischen denen Skyrim zufällig wechselt. Das baut NordCore noch nicht ein.</summary>
+    public bool HasChairs { get; private set; }
+
+    /// <summary>Alle Bewegungen, die etwas zurücklegen.</summary>
+    public IEnumerable<FnisMove> Moving => Simple.Concat(Furniture.SelectMany(sequence => sequence.Moves)).Concat(Arms).Concat(Pairs.Select(pair => pair.Move))
+        .Where(move => move.Shifts.Count + move.Turns.Count > 0);
 
     public FnisAlternatives Alternatives { get; private set; } = new("", "");
 
@@ -69,6 +85,8 @@ internal sealed class FnisList
     {
         var list = new FnisList { Alternatives = new FnisAlternatives(mod, "") };
         FnisSequence? sequence = null;
+        FnisMove? last = null;
+        var isOnChair = false;
         var triggers = new Dictionary<string, List<(string, float)>>(StringComparer.OrdinalIgnoreCase);
         // Die Listen stammen oft aus alten Windows-Programmen. Namen bestehen trotzdem fast nur aus einfachen Buchstaben.
         foreach (var line in Encoding.Latin1.GetString(content).Split('\n'))
@@ -95,8 +113,8 @@ internal sealed class FnisList
                 case "aaset" when words.Count > 2 && Number(words[2]) is >= 1 and <= AlternateMoves.MostMoves and var number:
                     list.Alternatives.Sets[words[1]] = (int)number;
                     break;
-                case "md" or "rd":
-                    list.HasPaths = true;
+                case "md" or "rd" when last is not null && Path(words) is { } point:
+                    (kind == "md" ? last.Shifts : last.Turns).Add(point);
                     break;
                 case "t" when words.Count > 3:
                     triggers[words[1]] = words.Skip(2).Chunk(2).Where(pair => pair.Length == 2 && Number(pair[1]) is not null).Select(pair => (pair[0], Number(pair[1])!.Value)).ToList();
@@ -105,6 +123,14 @@ internal sealed class FnisList
 
             if (kind is not ("b" or "o" or "s" or "so" or "fu" or "fuo" or "+" or "ofa" or "pa" or "km" or "ch") || Move(words, mod) is not { } move)
             {
+                continue;
+            }
+
+            last = move;
+            isOnChair = kind == "ch" || (kind == "+" && isOnChair);
+            if (isOnChair)
+            {
+                list.HasChairs = true;
                 continue;
             }
 
@@ -132,7 +158,7 @@ internal sealed class FnisList
             }
             else
             {
-                list.Simple++;
+                list.Simple.Add(move);
             }
         }
 
@@ -175,10 +201,26 @@ internal sealed class FnisList
     private static FnisPair Pair(bool isKill, FnisMove move)
     {
         var duration = move.Options.Where(option => option[0] is 'D' or 'd').Select(option => Number(option[1..])).FirstOrDefault(value => value is > 0);
-        var triggers = move.Options.Where(option => option[0] is 'T' or 't').Select(option => (Text: option[1..], At: option.LastIndexOf('/') - 1))
-            .Where(option => option.At > 0 && Number(option.Text[(option.At + 1)..]) is >= 0)
-            .Select(option => (Event: option.Text[..option.At], Time: Number(option.Text[(option.At + 1)..])!.Value)).ToLookup(trigger => !trigger.Event.StartsWith("2_"));
+        var triggers = move.Triggers.ToLookup(trigger => !trigger.Event.StartsWith("2_"));
         return new FnisPair(isKill, move, duration, [.. triggers[true]], [.. triggers[false]]);
+    }
+
+    // „MD Zeit x y z“ verschiebt, „RD Zeit x y z w“ dreht. „RD Zeit Winkel“ meint Grad um die Hochachse.
+    private static string? Path(List<string> words)
+    {
+        var numbers = words.Skip(1).Select(Number).ToList();
+        if (numbers.Contains(null))
+        {
+            return null;
+        }
+
+        if (words[0].Equals("rd", StringComparison.OrdinalIgnoreCase) && numbers.Count == 2)
+        {
+            var (sin, cos) = MathF.SinCos(numbers[1]!.Value * MathF.PI / 360);
+            return string.Create(CultureInfo.InvariantCulture, $"{numbers[0]} 0 0 {sin:0.######} {cos:0.######}");
+        }
+
+        return numbers.Count == (words[0].Equals("md", StringComparison.OrdinalIgnoreCase) ? 4 : 5) ? string.Join(' ', words.Skip(1)) : null;
     }
 
     private static FnisVariable? Variable(List<string> words)
@@ -197,5 +239,5 @@ internal sealed class FnisList
         };
     }
 
-    private static float? Number(string text) => float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && float.IsFinite(value) ? value : null;
+    internal static float? Number(string text) => float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && float.IsFinite(value) ? value : null;
 }

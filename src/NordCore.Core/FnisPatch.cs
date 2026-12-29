@@ -84,7 +84,7 @@ internal static class FnisPatch
         var furniture = Named(image, "Furniture_BehaviorGraph");
         var model = States(image, furniture).Called(Lean, image);
         var machine = image.Target(model + StateGenerator) ?? throw Unknown();
-        var events = Events(image, sequences.SelectMany(sequence => sequence.Moves.Select(move => move.Event)
+        var events = Events(image, sequences.SelectMany(sequence => sequence.Moves.SelectMany(move => move.Triggers.Select(trigger => trigger.Event).Prepend(move.Event))
             .Append(Done(sequence))).Concat([Sitting, StandUp, Left, LookOn, LookOff, Load, Draw, Unequip]));
         var way = Transitions(image).Where(item => image.Int(item.Item + TransitionNested) == image.Int(model + StateId)
             && image.Int(item.Item + TransitionEvent) == EventOf(image, "IdleWallLeanStart")).ToList() is [var one] ? one : throw Unknown();
@@ -159,6 +159,9 @@ internal static class FnisPatch
         }
     }
 
+    /// <summary>So heißt der Clip einer Bewegung in Skyrims Bewegungsdaten.</summary>
+    public static string NameOf(string mod, FnisMove move) => $"{mod}_{move.Event}";
+
     private static string Done(FnisSequence sequence) => sequence.Moves[^1].Event + "_DONE";
 
     private static IEnumerable<(string, string?)> Objects(IEnumerable<string> names) => names.SelectMany(name => ((string, string?)[])[(Load, name), (Draw, name)]);
@@ -166,7 +169,7 @@ internal static class FnisPatch
     /// <summary>Ergänzt Armhaltungen, die neben Gehen und Stehen laufen, nach dem Vorbild des getragenen Korbs.</summary>
     public static void AddArms(HavokImage image, string mod, IReadOnlyList<FnisMove> moves)
     {
-        var events = Events(image, moves.Select(move => move.Event).Concat([Load, Draw, Unequip]));
+        var events = Events(image, moves.SelectMany(move => move.Triggers.Select(trigger => trigger.Event).Prepend(move.Event)).Concat([Load, Draw, Unequip]));
         var maker = new Maker(image, events);
         var basket = Named(image, "CarryRightArmBehavior");
         var clip = image.Target(States(image, basket).Called("RightOffsetCarryBasket", image) + StateGenerator) is { } found && image.Objects("hkbClipGenerator").Contains(found) ? found : throw Unknown();
@@ -325,16 +328,17 @@ internal static class FnisPatch
             return list;
         }
 
-        /// <param name="triggers">Ereignisse mit ihrem Abstand zum Ende der Bewegung.</param>
+        /// <param name="triggers">Zusätzliche Ereignisse. Negative Zeiten zählen vom Ende der Bewegung.</param>
         public int Clip(int model, string mod, FnisMove move, IReadOnlyList<(float Time, string Event)> triggers)
         {
             var clip = image.Clone(model, ClipSize);
-            image.SetText(clip + ClipName, $"{mod}_{move.Event}");
+            image.SetText(clip + ClipName, NameOf(mod, move));
             image.SetText(clip + ClipFile, move.File);
             image.Set(clip + ClipSpeed, 1f);
             image.Set(clip + ClipMode, (byte)(move.Has("a") ? 0 : 1));
             image.SetTarget(clip + Binding, null);
             image.SetTarget(clip + ClipTriggers, null);
+            triggers = [.. move.Triggers.Select(trigger => (trigger.Time, trigger.Event)), .. triggers];
             if (triggers.Count > 0)
             {
                 var list = NewList("hkbClipTriggerArray");
@@ -342,7 +346,7 @@ internal static class FnisPatch
                 {
                     image.Set(item, trigger.Time);
                     image.Set(item + TriggerEvent, events[trigger.Event]);
-                    image.Set(item + TriggerFromEnd, (byte)1);
+                    image.Set(item + TriggerFromEnd, (byte)(trigger.Time < 0 ? 1 : 0));
                 }
 
                 image.SetTarget(clip + ClipTriggers, list);

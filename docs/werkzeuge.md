@@ -53,12 +53,16 @@ Skyrim kennt nur Animationen, die in seinen Verhaltensdateien (`.hkx`) stehen. D
 | Was die Mod mitbringt | Stand |
 |---|---|
 | FNIS: Bewegungen, Folgen, Möbel, Armhaltungen, Tiere, Variablen | eingebaut |
-| FNIS: Bewegungen zu zweit und Todesstöße (`pa`, `km`) | eingebaut, nur mit einer selbst geschriebenen Liste geprüft |
+| FNIS: Bewegungen zu zweit und Todesstöße für Menschen (`pa`, `km`) | eingebaut, laufen im Spiel, melden aber kein Ende (Ursache offen) |
+| FNIS: dasselbe für Tiere und Monster | fehlt, wird gemeldet |
+| FNIS: Bewegungen auf Stühlen (`ch`) | fehlt, wird gemeldet |
 | FNIS: wechselnder Ersatz für Skyrims Bewegungen (`AAset`), samt den Skripten `FNIS` und `FNIS_aa` | eingebaut |
-| FNIS: Strecken (`MD`, `RD`) | fehlt, wird im Fenster „Mods“ gemeldet |
+| FNIS: Strecken (`MD`, `RD`) | eingebaut, mit der Test-Mod unten geprüft |
 | Nemesis: Patches, Bewegungsdaten und Bewegungssätze | eingebaut, mit 16 echten Mods geprüft |
-| Pandora: Patches, Bewegungsdaten und Bewegungssätze | eingebaut, nur mit eigenen Probe-Mods geprüft |
+| Pandora: Patches, Bewegungsdaten und Bewegungssätze | eingebaut, mit der Test-Mod unten geprüft |
 | Pandora: Mods mit eigenem Programmcode (`native`) | nicht möglich, wird gemeldet |
+
+**Prüfstein:** [Patching Tool Test Status](https://github.com/SARDONYX-sard/patching_tool_test_status) enthält alle diese Fälle und zeigt im Spiel für jeden an, ob er klappt. NordCore baut sie ohne Fehlermeldung ein, bis auf Stühle und Tierpaare. Im Spiel klappen alle einzelnen Bewegungen. Paare laufen sichtbar ab, die Test-Mod wertet sie aber als fehlgeschlagen, weil die Meldung über das Ende ausbleibt. Das gilt auch für Paare aus Nemesis-Mods.
 
 **So funktionieren Patches:** Sie nennen Objekte einer Verhaltensdatei nach Nummern wie `#0085`. Das Programm hkxcmd vergibt sie beim Umwandeln in Text, in den Dateien selbst stehen sie nicht. NordCore zählt deshalb genauso wie hkxcmd. Ändern mehrere Mods dieselbe Liste, bleiben alle Einträge erhalten. Eine Mod, die nicht passt, bleibt ganz weg.
 

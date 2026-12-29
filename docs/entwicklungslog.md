@@ -192,3 +192,15 @@ Nach jeder Sitzung kurz notieren: Was funktioniert, was ist offen, womit geht es
 - **Dauer:** Mit allen 20 Mods zusammen 15 bis 25 Sekunden, ohne Änderung unter einer. Nur mit FNIS-Mods etwa 2 Sekunden.
 - **Offen:** Nichts davon ist bisher im echten Spiel gelaufen. Paare sind nur mit einer selbst geschriebenen Liste geprüft, Pandoras eigenes Format nur mit Probe-Mods. Strecken in FNIS-Listen (`MD`, `RD`) fehlen und werden gemeldet.
 - **Nächste Quest:** Pamas Möbel und eine Nemesis-Mod im Spiel ausprobieren.
+
+## 2026-12-28: Geprüft mit einer fremden Test-Mod
+
+- **Gefunden:** [Patching Tool Test Status](https://github.com/SARDONYX-sard/patching_tool_test_status) deckt FNIS, Nemesis und Pandora ab, auch alles, wofür bisher keine echte Mod da war.
+- **Behoben:** Skyrim enthält drei Verhaltensdateien doppelt, NordCore nahm die unbenutzte. Mods, die das Skelett der Draugr ändern, fielen deshalb ganz weg. Eigene Auslöser (`T`) an Möbeln und Armhaltungen gingen still verloren.
+- **Neu:** Strecken aus FNIS-Listen (`MD`, `RD`). Bewegungen auf Stühlen (`ch`) fehlten ohne Hinweis, jetzt stehen sie im Fenster „Mods“.
+- **Im echten Spiel:** Die Test-Mod lief automatisch und stumm. Alle einzelnen Bewegungen und Folgen von FNIS, Nemesis und Pandora klappen bei Menschen und elf Tieren und Monstern, dazu Strecken nach vorn und zurück, wechselnder Ersatz und eigene Variablen. Möbel spielen ihre Bewegungen, die Figur setzt sich aber nicht von selbst.
+- **Lua behoben:** Aufrufe wie `Activate(player, false)` lehnte Skyrim ab, wenn die Funktion eine allgemeinere Art von Form erwartet. Das betraf jede solche Funktion und fiel erst im Spiel auf.
+- **Paare:** Sie laufen im Spiel sichtbar ab, mit Listen von FNIS und Nemesis, auch als Todesstoß. Skyrims eigene Umarmung verhält sich im selben Test genauso: Beide Figuren sind nur kurz verbunden. Jedes Ereignis eines Paars hat jetzt wie bei Skyrim einen eigenen Bewegungssatz.
+- **Offen:** Die Test-Mod wertet Paare trotzdem als fehlgeschlagen, weil die Meldung über das Ende ausbleibt. Ob das am Einbau oder am Testaufbau liegt, ist noch unklar. Beim Draugr-Paar aus Nemesis blieb der Partner danach verbunden. Drehungen (`RD`) sind im Spiel nicht nachgemessen. Es fehlen weiter Stühle und Bewegungen zu zweit für Tiere aus FNIS-Listen.
+- **Für Tests im Spiel:** Skyrim spielt Bewegungen nur ab, wenn die Kamera hinschaut. „Alternate Start“ holt die Figur zurück, bis eine Wahl getroffen ist, und wird dafür durch eine leere Datei gleichen Namens ersetzt. Schaltet man es nur ab, fragt Skyrim beim Laden nach.
+- **Nächste Quest:** Klären, warum Paare kein Ende melden, danach Bewegungen auf Stühlen.

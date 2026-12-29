@@ -199,7 +199,7 @@ public sealed class FnisTests : IDisposable
             AnimVar Broken TEXT x
             b OhneDatei
             """), "Demo");
-        Assert.Equal(3, list.Simple);
+        Assert.Equal(3, list.Simple.Count);
         Assert.Equal([2, 1], list.Furniture.Select(sequence => sequence.Moves.Count));
         Assert.Equal([false, true], list.Furniture.Select(sequence => sequence.KeepsObjects));
         var (enter, sit) = (list.Furniture[0].Moves[0], list.Furniture[0].Moves[1]);
@@ -210,6 +210,28 @@ public sealed class FnisTests : IDisposable
         Assert.Equal("Pair", Assert.Single(list.Pairs).Move.Event);
         Assert.Equal(3, list.Alternatives.Sets["idle"]);
         Assert.Equal([("MyBool", 0, 1), ("MyInt", 3, 7), ("MyReal", 4, BitConverter.SingleToInt32Bits(0.5f))], list.Variables.Select(item => (item.Name, (int)item.Type, item.Value)));
+    }
+
+    [Fact]
+    public void Strecken_gehoeren_zur_Bewegung_davor()
+    {
+        var list = FnisList.Read(Text("""
+            MD 1 1 1 1
+            b Walk w.hkx
+            MD 1.25 0 60 0
+            MD kaputt 0 0 0
+            RD 1.25 90
+            RD 2 0 0 0 1
+            ch Eat eat.hkx
+            + Drink drink.hkx
+            MD 1 0 0 5
+            b Wave wave.hkx
+            """), "Demo");
+        var walk = Assert.Single(list.Moving);
+        Assert.Equal(["1.25 0 60 0"], walk.Shifts);
+        Assert.Equal(["1.25 0 0 0.707107 0.707107", "2 0 0 0 1"], walk.Turns);
+        Assert.Equal(["Walk", "Wave"], list.Simple.Select(move => move.Event));
+        Assert.True(list.HasChairs);
     }
 
     [Fact]
@@ -286,6 +308,21 @@ public sealed class FnisTests : IDisposable
             ways.Select(way => (names[image.Int(way + 48)]!, image.Int(way + 52), image.Int(way + 60))));
         // Das Vorbild selbst bleibt, wie es war.
         Assert.Equal(["Exit", "Loop"], States(image, Machine(image, "WallLeanBehavior")).Select(state => image.Text(state + 96)));
+    }
+
+    [Fact]
+    public void Moebel_und_Armhaltungen_senden_eigene_Ausloeser()
+    {
+        var (files, missing) = Build((Folder + "FNIS_Demo_List.txt", Text("fu -a Enter e.hkx\n+ -a,TBam/1.5 Leave l.hkx\nofa -TClick/0.5 Hold h.hkx\nch Eat eat.hkx")));
+        Assert.Equal(["Demo (Bewegungen auf Stühlen)"], missing);
+        var image = files[Moves];
+        var names = Texts(image, 16);
+        (string?, float, int)[] Of(string clip) => image.Items(image.Target(image.Objects("hkbClipGenerator").First(item => image.Text(item + 56) == clip) + 80)!.Value + 16, 32)
+            .Select(item => (names[image.Int(item + 8)], BitConverter.Int32BitsToSingle(image.Int(item)), image.Int(item + 24) & 1)).ToArray();
+        Assert.Equal(("Bam", 1.5f, 0), Of("Demo_Leave")[0]);
+        // Was NordCore selbst ergänzt, zählt vom Ende der Bewegung.
+        Assert.All(Of("Demo_Leave")[1..], trigger => Assert.Equal(1, trigger.Item3));
+        Assert.Equal([("Click", 0.5f, 0)], Of("Demo_Hold"));
     }
 
     [Fact]

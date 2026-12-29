@@ -11,7 +11,7 @@ namespace NordCore.Core;
 internal sealed partial class BehaviorBuilder(string root, string data)
 {
     // Steigt, wenn dieselben Mods andere Dateien ergeben sollen.
-    private const int Edition = 3;
+    private const int Edition = 5;
     private const int CharacterFiles = 48, CharacterBehavior = 184;
 
     private readonly GeneratedFiles _store = new(root, "behaviors");
@@ -96,7 +96,8 @@ internal sealed partial class BehaviorBuilder(string root, string data)
 
     /// <param name="File">Beschreibt die Figur und zählt ihre Bewegungen auf.</param>
     /// <param name="Behavior">Die Verhaltensdatei der Figur.</param>
-    private sealed record Character(string File, string Behavior);
+    /// <param name="Project">So heißt die Figur in Skyrims Bewegungsdaten.</param>
+    private sealed record Character(string File, string Behavior, string Project);
 
     /// <summary>Sammelt, was in welche Datei gehört, damit jede nur einmal gelesen und geschrieben wird.</summary>
     private sealed class Plan(IReadOnlyDictionary<string, DeployFile> files, List<string> archives)
@@ -113,6 +114,7 @@ internal sealed partial class BehaviorBuilder(string root, string data)
         private readonly SortedDictionary<string, List<string>> _names = new(StringComparer.OrdinalIgnoreCase);
         private readonly SortedDictionary<string, List<FnisVariable>> _variables = new(StringComparer.OrdinalIgnoreCase);
         private readonly List<(string Mod, FnisList List)> _moves = [];
+        private readonly List<(string Mod, string Project, string Clip, FnisMove Move)> _paths = [];
         private readonly List<FnisAlternatives> _alternatives = [];
         private readonly List<(string Mod, List<FnisPair> Pairs)> _pairs = [];
         private bool _hasLists;
@@ -140,9 +142,16 @@ internal sealed partial class BehaviorBuilder(string root, string data)
             _hasLists = true;
             var characters = CharactersOf(actor);
             var isHuman = $"{actor}/".Equals(BehaviorPatch.Folder, StringComparison.OrdinalIgnoreCase);
-            if (list.HasPaths)
+            if (list.HasChairs)
             {
-                Miss(mod, "Strecken");
+                Miss(mod, "Bewegungen auf Stühlen");
+            }
+
+            if (isHuman)
+            {
+                var made = list.Furniture.SelectMany(sequence => sequence.Moves).Concat(list.Arms).Select(move => (Clip: FnisPatch.NameOf(mod, move), Move: move))
+                    .Concat(list.Pairs.SelectMany(pair => PairedMoves.ClipsOf(pair).Select(clip => (Clip: clip, pair.Move))));
+                _paths.AddRange(made.Where(item => list.Moving.Contains(item.Move)).SelectMany(item => characters.Select(owner => (mod, owner.Project, item.Clip, item.Move))));
             }
 
             if (list.Pairs.Count > 0)
@@ -186,12 +195,12 @@ internal sealed partial class BehaviorBuilder(string root, string data)
             {
                 var folder = attached.Groups["folder"].Value;
                 var owners = characters.Where(character => folder.Equals(Path.GetFileName(Path.GetDirectoryName(character.Behavior)), StringComparison.OrdinalIgnoreCase)).ToList();
-                List<string> names;
+                List<(string Clip, string File)> clips;
                 try
                 {
                     // Nur was diese Datei wirklich abspielt, muss die Figur kennen.
                     var image = new HavokImage(File.ReadAllBytes(files[attached.Value].Source));
-                    names = image.Objects("hkbClipGenerator").Select(clip => image.Text(clip + BehaviorPatch.ClipFile)).OfType<string>().ToList();
+                    clips = image.Objects("hkbClipGenerator").Select(clip => (image.Text(clip + BehaviorPatch.ClipName) ?? "", image.Text(clip + BehaviorPatch.ClipFile) ?? "")).Where(clip => clip.Item2 != "").ToList();
                     BehaviorPatch.Single(image, "hkbBehaviorGraph");
                 }
                 catch (InvalidDataException e)
@@ -202,7 +211,8 @@ internal sealed partial class BehaviorBuilder(string root, string data)
 
                 foreach (var owner in owners)
                 {
-                    To(_names, owner.File).AddRange(names);
+                    To(_names, owner.File).AddRange(clips.Select(clip => clip.File));
+                    _paths.AddRange(from move in list.Moving from clip in clips where clip.File.Equals(move.File, StringComparison.OrdinalIgnoreCase) select (mod, owner.Project, clip.Clip, move));
                 }
 
                 foreach (var behavior in owners.Select(owner => owner.Behavior).Distinct(StringComparer.OrdinalIgnoreCase))
@@ -213,7 +223,7 @@ internal sealed partial class BehaviorBuilder(string root, string data)
                 }
             }
 
-            if (!linked && list.Simple > 0)
+            if (!linked && list.Simple.Count > 0)
             {
                 Miss(mod, null, $"Zu {file.Value} fehlt die Verhaltensdatei oder die Figur.");
             }
@@ -300,7 +310,10 @@ internal sealed partial class BehaviorBuilder(string root, string data)
                     {
                         foreach (var project in new[] { "DefaultMale", "DefaultFemale" })
                         {
-                            sets.AddSet(project, pair.Move.Event + ".txt", PairedMoves.EventsOf(pair), [BehaviorPatch.Folder.Replace('/', '\\') + pair.Move.File]);
+                            foreach (var trigger in PairedMoves.EventsOf(pair))
+                            {
+                                sets.AddSet(project, trigger + ".txt", [trigger], [BehaviorPatch.Folder.Replace('/', '\\') + pair.Move.File]);
+                            }
                         }
                     }
 
@@ -310,6 +323,20 @@ internal sealed partial class BehaviorBuilder(string root, string data)
                 {
                     To(_names, character.File).AddRange(added.Select(pair => pair.Move.File));
                 }
+            }
+
+            foreach (var group in _paths.GroupBy(path => path.Mod))
+            {
+                ChangeAll(BehaviorMods.Motions, group.Key, "Strecken", content =>
+                {
+                    var motions = new MotionData(Encoding.UTF8.GetString(content));
+                    foreach (var (_, project, clip, move) in group.DistinctBy(path => (path.Project, path.Clip)))
+                    {
+                        motions.AddPath(project, clip, move.Shifts, move.Turns);
+                    }
+
+                    return Encoding.UTF8.GetBytes(motions.Write());
+                });
             }
 
             foreach (var (file, links) in _links)
@@ -395,7 +422,7 @@ internal sealed partial class BehaviorBuilder(string root, string data)
                         if (Read(file) is { } content && new HavokImage(content) is var character
                             && character.Text(BehaviorPatch.Single(character, "hkbCharacterStringData") + CharacterBehavior) is { } behavior)
                         {
-                            result.Add(new Character(file, $"{actor}/{behavior.Replace('\\', '/')}"));
+                            result.Add(new Character(file, $"{actor}/{behavior.Replace('\\', '/')}", Path.GetFileNameWithoutExtension(project)));
                         }
                     }
                 }

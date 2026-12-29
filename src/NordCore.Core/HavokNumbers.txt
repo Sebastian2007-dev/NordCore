@@ -22,7 +22,6 @@
 60 meshes/actors/canine/behaviors/forwardlocomotion.hkx
 57 meshes/actors/canine/behaviors/noncombatidle.hkx
 75 meshes/actors/canine/behaviors/quadrupedbehavior.hkx
-44 meshes/actors/canine/behaviors/wolfbehavior.hkx
 27 meshes/actors/canine/characters dog/dog.hkx
 27 meshes/actors/canine/characters wolf/wolf.hkx
 94 meshes/actors/character/_1stperson/behaviors/0_master.hkx
@@ -83,7 +82,6 @@
 22 meshes/actors/dlc01/vampirebrute/characters/vampirebrutecharacter.hkx
 92 meshes/actors/dlc02/benthiclurker/behaviors/benthiclurkerbehavior.hkx
 22 meshes/actors/dlc02/benthiclurker/characters/benthiclurkercharacter.hkx
-77 meshes/actors/dlc02/boarriekling/behaviors/bearbehavior.hkx
 44 meshes/actors/dlc02/boarriekling/behaviors/behavior00.hkx
 92 meshes/actors/dlc02/boarriekling/behaviors/boarbehavior.hkx
 60 meshes/actors/dlc02/boarriekling/behaviors/forwardlocomotion.hkx
@@ -106,7 +104,6 @@
 27 meshes/actors/dragonpriest/characters/dragon_priest.hkx
 91 meshes/actors/draugr/behaviors/draugrbehavior.hkx
 22 meshes/actors/draugr/characters/draugr.hkx
-22 meshes/actors/draugr/characters/draugr_skeleton.hkx
 22 meshes/actors/draugr/characterskeleton/draugr_skeleton.hkx
 84 meshes/actors/dwarvenspherecenturion/behaviors/scbehavior.hkx
 22 meshes/actors/dwarvenspherecenturion/characters/spherecenturion.hkx

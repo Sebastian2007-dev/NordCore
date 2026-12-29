@@ -158,6 +158,17 @@ internal sealed class MotionData
         }
     }
 
+    /// <summary>Trägt ein, wie weit sich die Figur bei einem Clip bewegt und dreht.</summary>
+    /// <exception cref="InvalidDataException">Die Figur ist unbekannt.</exception>
+    public void AddPath(string name, string clip, IReadOnlyList<string> shifts, IReadOnlyList<string> turns)
+    {
+        // Die letzte Zeile nennt zugleich die Dauer.
+        var end = (shifts.Count > 0 ? shifts : turns)[^1].Split(' ')[0];
+        const string id = "new$";
+        Apply(name, [($"{clip}~{id}", $"{clip}\n{id}\n1\n0\n0\n0"),
+            (id, string.Join('\n', [id, end, .. shifts.DefaultIfEmpty($"{end} 0 0 0"), .. turns.DefaultIfEmpty($"{end} 0 0 0 1")]))]);
+    }
+
     // Die ersten Zeilen sagen, um welchen Eintrag es geht.
     private static void Put(List<List<string>> entries, List<string> entry, int keys)
     {

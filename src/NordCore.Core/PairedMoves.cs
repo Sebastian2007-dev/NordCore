@@ -25,6 +25,11 @@ internal static class PairedMoves
     /// <summary>Die beiden Ereignisse eines Paars.</summary>
     public static string[] EventsOf(FnisPair pair) => [pair.Move.Event, Lead + pair.Move.Event];
 
+    /// <summary>So heißen die beiden Clips.</summary>
+    public static string[] ClipsOf(FnisPair pair) => [NameOf(pair, true), NameOf(pair, false)];
+
+    private static string NameOf(FnisPair pair, bool isLead) => $"{(isLead ? "" : "NPC")}Paired_{pair.Move.Event}";
+
     /// <exception cref="InvalidDataException">Die Datei ist beschädigt oder zu stark verändert.</exception>
     public static byte[] Apply(byte[] content, IReadOnlyList<FnisPair> pairs)
     {
@@ -109,7 +114,7 @@ internal static class PairedMoves
                 copy["pClipGenerator"] = Next("pClipGenerator");
                 break;
             case "hkbClipGenerator":
-                copy["name"] = PatchText.Bytes($"{(isLead ? "" : "NPC")}Paired_{pair.Move.Event}");
+                copy["name"] = PatchText.Bytes(NameOf(pair, isLead));
                 copy["animationName"] = PatchText.Bytes(pair.Move.File);
                 copy["triggers"] = Triggers(pair, isLead, kind, events);
                 break;

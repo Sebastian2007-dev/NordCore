@@ -11,8 +11,7 @@ namespace NordCore.Core;
 /// <param name="game">Skyrims eigene Animationen. Die Nummern in den Patches gelten nur für diese Dateien.</param>
 internal sealed partial class BehaviorMods(GameArchives game)
 {
-    internal const string Sets = "meshes/animationsetdatasinglefile.txt";
-    private const string Motions = "meshes/animationdatasinglefile.txt";
+    internal const string Motions = "meshes/animationdatasinglefile.txt", Sets = "meshes/animationsetdatasinglefile.txt";
     private const string Human = "meshes/actors/character/";
 
     // Beide gehören zum jeweiligen Programm und ändern im Spiel nichts, was andere Mods brauchen.

@@ -97,12 +97,16 @@ impl Papyrus {
             // Skyrim prüft bei statischen Aufrufen nicht, ob es die Funktion gibt, und stürzt sonst ab.
             let kinds = self.parameters(target, function, object)?;
             if kinds.len() != args.len() {
-                let expected = if kinds.is_empty() { "keine Werte".into() } else { kinds.iter().map(|kind| kind.name()).collect::<Vec<_>>().join(", ") };
+                let expected = if kinds.is_empty() { "keine Werte".into() } else { kinds.iter().map(|(kind, _)| kind.name()).collect::<Vec<_>>().join(", ") };
                 return Err(format!("{function} braucht {} Werte ({expected}), bekommen hat es {}.", kinds.len(), args.len()));
             }
-            for (index, (kind, arg)) in kinds.into_iter().zip(args).enumerate() {
+            for (index, ((kind, class), arg)) in kinds.into_iter().zip(args).enumerate() {
                 let arg = kind.convert(arg).ok_or_else(|| format!("{function}: Der {}. Wert passt nicht, erwartet wird: {}.", index + 1, kind.name()))?;
                 packed.push(self.pack(&arg)?);
+                if matches!(arg, Value::Form(_)) && !self.cast(packed.last_mut().unwrap(), class) {
+                    let name = CStr::from_ptr(*class.cast::<u8>().add(8).cast::<*const c_char>()).to_string_lossy();
+                    return Err(format!("{function}: Der {}. Wert ist keine Form der Art {name}.", index + 1));
+                }
             }
             let mut arguments = Arguments { table: &ARGUMENTS, values: packed, resize: self.addresses.resize_arguments };
             let arguments = (&raw mut arguments).cast();
@@ -139,9 +143,32 @@ impl Papyrus {
         }
     }
 
-    /// Schlägt eine Funktion nach und liefert, welche Werte sie erwartet. Beide Suchen sind die, mit denen auch
+    /// Skyrim lehnt eine Figur ab, wo irgendein Objekt erwartet wird, solange die Variable nicht genau diese Klasse nennt.
+    /// Das Objekt dahinter bleibt dasselbe. Nur für Skripte von Mods gibt es an derselben Form ein eigenes.
+    unsafe fn cast(&self, value: &mut Variable, wanted: Ptr) -> bool {
+        unsafe {
+            let mut class = value.kind as Ptr;
+            while !class.is_null() && class != wanted {
+                class = *class.cast::<u8>().add(0x10).cast::<Ptr>();
+            }
+            if class.is_null() {
+                let mut object: Ptr = null_mut();
+                let handle = *(value.data as *const u8).add(0x20).cast::<u64>();
+                let name = *wanted.cast::<u8>().add(8).cast::<*const c_char>();
+                if !virtual_call!(self.vm, slot::FIND_OBJECT, fn(u64, *const c_char, *mut Ptr) -> bool, handle, name, &mut object) || object.is_null() {
+                    return false;
+                }
+                self.destroy(value);
+                value.data = object as u64;
+            }
+            value.kind = wanted as u64;
+            true
+        }
+    }
+
+    /// Schlägt eine Funktion nach und liefert, welche Werte sie erwartet, bei Formen samt ihrer Klasse. Beide Suchen sind die, mit denen auch
     /// `DispatchStaticCall` und `DispatchMethodCall1` arbeiten.
-    unsafe fn parameters(&self, target: &Target, function: &str, object: &Variable) -> Result<Vec<Kind>, String> {
+    unsafe fn parameters(&self, target: &Target, function: &str, object: &Variable) -> Result<Vec<(Kind, Ptr)>, String> {
         unsafe {
             let mut class: Ptr = null_mut();
             let mut found: Ptr = null_mut();
@@ -189,7 +216,8 @@ impl Papyrus {
                 let mut kind = 0u64;
                 virtual_call!(found, slot::PARAMETER, fn(u32, *mut *const c_char, *mut u64), index, &mut parameter.0, &mut kind);
                 self.release_string(parameter);
-                kinds.push(match kind {
+                let class = kind as Ptr;
+                let kind = match kind {
                     TYPE_STRING => Kind::Text,
                     TYPE_INT => Kind::Int,
                     TYPE_FLOAT => Kind::Float,
@@ -197,7 +225,8 @@ impl Papyrus {
                     TYPE_OBJECT => Kind::Object,
                     kind if kind > TYPE_ARRAYS_END && kind & TYPE_OBJECT == 0 => Kind::Object,
                     _ => Kind::Array,
-                });
+                };
+                kinds.push((kind, class));
             }
             // Die Klasse behält ihre Funktionen, unser Verweis ist nie der letzte.
             (*found.cast::<u8>().add(8).cast::<AtomicU32>()).fetch_sub(1, Ordering::AcqRel);

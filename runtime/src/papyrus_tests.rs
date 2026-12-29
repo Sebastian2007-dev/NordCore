@@ -111,9 +111,14 @@ extern "system" fn create_object(_: Ptr, name: *const *const c_char, output: *mu
     true
 }
 
-extern "system" fn find_object(_: Ptr, handle: u64, _: *const c_char, _: *mut Ptr) -> bool {
+extern "system" fn find_object(_: Ptr, handle: u64, name: *const c_char, output: *mut Ptr) -> bool {
     assert_eq!(HANDLE, handle);
-    false
+    if unsafe { CStr::from_ptr(name) } != c"MyScript" {
+        return false;
+    }
+    add_reference(world().object);
+    unsafe { *output = world().object as Ptr };
+    true
 }
 
 extern "system" fn bind_object(policy: Ptr, object: *mut Ptr, handle: u64) {
@@ -162,13 +167,16 @@ extern "system" fn find_method(_: Ptr, class: *const Ptr, name: *const *const c_
     true
 }
 
+static WANTED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
 extern "system" fn parameter_count(_: Ptr) -> u32 {
     3
 }
 
 extern "system" fn parameter(_: Ptr, index: u32, name: *mut *const c_char, kind: *mut u64) {
     string_create(name, c"parameter".as_ptr());
-    unsafe { *kind = [world().class as u64, TYPE_FLOAT, TYPE_STRING][index as usize] };
+    // Erwartet wird die Klasse über „Actor“, so wie bei vielen Funktionen in Skyrim.
+    unsafe { *kind = [WANTED.load(Ordering::Acquire) as u64, TYPE_FLOAT, TYPE_STRING][index as usize] };
 }
 
 unsafe fn run(name: String, arguments: Ptr, callback: *mut Ptr) -> bool {
@@ -176,7 +184,8 @@ unsafe fn run(name: String, arguments: Ptr, callback: *mut Ptr) -> bool {
         let mut output = [0usize; 4];
         assert!(virtual_call!(arguments, 1, fn(*mut u8) -> bool, output.as_mut_ptr().cast()));
         let values = std::slice::from_raw_parts_mut(output[1] as *mut Variable, 3);
-        fake(|_| ());
+        // Skyrim vergleicht die Klassen genau.
+        assert!(values[0].kind == 0 || values[0].kind == WANTED.load(Ordering::Acquire) as u64, "Type mismatch");
         let shown: Vec<_> = values.iter().map(|value| unpack(value)).collect();
         fake(|fake| fake.calls.push(format!("{name} {shown:?}")));
         values.iter_mut().for_each(|value| value_destroy(value));
@@ -210,6 +219,7 @@ struct World {
     base: usize,
     vm: usize,
     class: usize,
+    parent: usize,
     object: usize,
     function: usize,
     policy: usize,
@@ -264,6 +274,11 @@ fn world() -> &'static World {
         let class = leak(8);
         *class = 1;
         *class.add(1) = c"Actor".as_ptr() as usize;
+        let parent = leak(8);
+        *parent = 1;
+        *parent.add(1) = c"ObjectReference".as_ptr() as usize;
+        *class.add(2) = parent as usize;
+        WANTED.store(parent as usize, Ordering::Release);
         let object = leak(8);
         *object = 1;
         *object.add(1) = class as usize;
@@ -271,7 +286,7 @@ fn world() -> &'static World {
         form[0x14] = FORM as u8;
         form[0x1A] = 62;
         World {
-            base, vm: vm as usize, class: class as usize, object: object as usize, function: function as usize,
+            base, vm: vm as usize, class: class as usize, parent: parent as usize, object: object as usize, function: function as usize,
             policy: policy as usize, events: leak(0x200) as usize, form,
         }
     })
@@ -303,7 +318,16 @@ fn bridge_follows_skyrims_rules() {
     assert_eq!("Work braucht 3 Werte (Form, Zahl, Text), bekommen hat es 0.", error(&game, "Work", vec![]));
     assert_eq!("Work: Der 2. Wert passt nicht, erwartet wird: Zahl.",
         error(&game, "Work", vec![Value::Form(FORM), Value::Bool(true), Value::None]));
+    // Eine fremde Klasse passt nur, wenn ihr Skript an der Form hängt.
+    let other = leak(8);
+    unsafe { [*other, *other.add(1)] = [1, c"Weapon".as_ptr() as usize] };
+    WANTED.store(other as usize, Ordering::Release);
+    assert_eq!("Work: Der 1. Wert ist keine Form der Art Weapon.", error(&game, "Work", args()));
     assert_eq!(3, fake(|fake| fake.calls.len()), "Fehlerhafte Aufrufe dürfen Papyrus nie erreichen");
+
+    unsafe { *other.add(1) = c"MyScript".as_ptr() as usize };
+    papyrus.call(&game, "Work", args(), None, answer).unwrap();
+    assert_eq!(1, unsafe { *(world.parent as *const usize) });
 
     let count = |address: usize| unsafe { (*(address as *const AtomicU32)).load(Ordering::Acquire) };
     assert_eq!((1, 1, 1), (count(world.class), count(world.object), count(world.function + 8)));

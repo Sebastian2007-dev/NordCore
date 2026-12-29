@@ -315,7 +315,7 @@ public sealed class BehaviorTests : IDisposable
     {
         const string folder = Human + "animations/Duo/";
         var (files, missing) = Build(
-            (folder + "FNIS_Duo_List.txt", "pa Hold hold.hkx\nkm -o,D4,TBam/2.5,T2_KillActor/3 Slay slay.hkx Sword/1 Shield/2"),
+            (folder + "FNIS_Duo_List.txt", "pa Hold hold.hkx\nkm -o,D4,TBam/2.5,T2_KillActor/3 Slay slay.hkx Sword/1 Shield/2\nMD 4 0 50 0"),
             (Human + "animations/Late/FNIS_Late_List.txt", "pa Hold other.hkx"));
         Assert.Equal(["Late (Bewegungen zu zweit)"], missing);
         var all = Objects(files[Master]);
@@ -350,7 +350,12 @@ public sealed class BehaviorTests : IDisposable
         Assert.Equal(["Animations\\Male\\mt_idle.hkx", "Animations\\Duo\\hold.hkx", "Animations\\Duo\\slay.hkx"], Names(MovesOf(files[Male])));
         var sets = Encoding.UTF8.GetString(files[Sets]).ReplaceLineEndings("\n");
         var file = $"{MotionSets.Checksum("meshes\\actors\\character\\animations\\duo")}\n{MotionSets.Checksum("slay")}\n7891816";
-        Assert.Equal(3, sets.Split($"V3\n2\nSlay\npa_Slay\n0\n0\n1\n{file}\n").Length);
+        // Beide Hälften legen die Strecke zurück, die Drehung bleibt dabei leer.
+        var motions = Encoding.UTF8.GetString(files[Motions]).ReplaceLineEndings("\n");
+        Assert.All(["\nPaired_Slay\n", "\nNPCPaired_Slay\n"], clip => Assert.Contains(clip, motions));
+        Assert.Equal(3, motions.Split("\n4\n1\n4 0 50 0\n1\n4 0 0 0 1\n").Length);
+        // Wie bei Skyrims eigenen Paaren hat jedes Ereignis seinen Satz.
+        Assert.All(["Slay", "pa_Slay"], trigger => Assert.Equal(3, sets.Split($"V3\n1\n{trigger}\n0\n0\n1\n{file}\n").Length));
     }
 
     [Fact]
@@ -395,6 +400,10 @@ public sealed class BehaviorTests : IDisposable
         });
 
         static IEnumerable<(string, int)> Kinds(List<HavokObject> all) => all.CountBy(item => item.Type.Name).Select(item => (item.Key, item.Value)).Order();
+
+        // Skyrim enthält einige Dateien doppelt, benutzt aber nur eine davon.
+        Assert.Equal(216, Names(((HavokObject)Objects(archives.Read(BehaviorMods.Files.Single(file => file.EndsWith("/draugr_skeleton.hkx")))!)
+            .Single(item => item.Type.Name == "hkbCharacterStringData"))["animationNames"]).Count);
 
         // Diese Nummern nennen viele Mods.
         var (root, all) = HavokPackfile.ReadAll(archives.Read(Master)!);
